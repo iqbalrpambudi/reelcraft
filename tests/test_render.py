@@ -56,6 +56,7 @@ def test_pipeline_renders_a_vertical_video_with_the_narration(sample_video, back
         media.add(s, pid, str(sample_video))
         settings.put(s, "background", background)
         settings.put(s, "watermark", "@reelcraft: 100%")  # ':' and '%' are special in drawtext
+        settings.put(s, "subscribe_name", "Reelcraft: 100% fakta")
     status = runner.run(pid)
     with session_scope() as s:
         errors = [r.error for r in runner.ensure_runs(s, pid) if r.error]

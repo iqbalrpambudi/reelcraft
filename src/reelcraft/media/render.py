@@ -12,6 +12,7 @@ MUSIC_VOLUME = 0.35  # under the voice even before ducking
 FADE = 1.5  # seconds the music fades out at the end
 LUFS = -14  # what YouTube, Reels and TikTok normalise to
 PEAK = 0.84  # -1.5 dBTP, headroom for the AAC encoder
+SUBSCRIBE_AT, SUBSCRIBE_FOR = 9, 3.5  # seconds before the end it shows, and for how long
 PREVIEW = 2  # a preview is this many times smaller each way, and encoded for speed
 WATERMARK_HOP = 5  # seconds the watermark stays in one spot
 # Top-left, top-right, centre: a moving mark can't be cropped or blurred out in one go
@@ -95,6 +96,7 @@ def finish(
     duration: float,
     dest: Path,
     preview: bool = False,
+    subscribe: str | None = None,
 ) -> None:
     """work/video.mp4 + voice (+ music ducked under it) + work/subs.ass (+ watermark) -> dest,
     its sound at -14 LUFS.
@@ -108,6 +110,8 @@ def finish(
             ":bordercolor=black@0.5:fontsize=h/48:borderw=2"
             f":x={WATERMARK_X}:y={WATERMARK_Y}"
         )
+    if subscribe:
+        video += _subscribe(work, subscribe, max(duration - SUBSCRIBE_AT, 0))
     inputs = ["-i", "video.mp4", "-i", str(voice.resolve())]
     audio = "[1:a]anull[mix]"
     if music:
@@ -132,6 +136,22 @@ def finish(
         *_encode(preview, "veryfast", 20),
         *("-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(dest.resolve())),
         cwd=work,
+    )
+
+
+def _subscribe(work: Path, name: str, start: float) -> str:
+    """A white card with the channel name and a red SUBSCRIBE button, mid-screen above the
+    subtitles, for SUBSCRIBE_FOR seconds from `start`."""
+    # shortcut: fixed-size card, so long names are cut; measure the text if names often run long
+    (work / "subscribe.txt").write_text(name if len(name) <= 14 else name[:13] + "…")
+    on = f"enable='between(t,{start:.2f},{start + SUBSCRIBE_FOR:.2f})'"
+    return (
+        f",drawbox=x=iw*0.22:y=ih*0.58:w=iw*0.56:h=ih*0.058:color=white@0.95:t=fill:{on}"
+        f",drawbox=x=iw*0.545:y=ih*0.5915:w=iw*0.215:h=ih*0.035:color=0xE62117:t=fill:{on}"
+        ",drawtext=textfile=subscribe.txt:expansion=none:fontcolor=black:fontsize=h/52"
+        f":x=w*0.25:y=h*0.609-th/2:{on}"
+        ",drawtext=text=SUBSCRIBE:fontcolor=white:fontsize=h/64"
+        f":x=w*0.6525-tw/2:y=h*0.609-th/2:{on}"
     )
 
 

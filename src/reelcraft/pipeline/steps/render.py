@@ -50,6 +50,7 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
         color = settings.get(s, "subtitle_color") or "#FFE600"
         words = settings.get(s, "subtitle_words") or "1"
         watermark = settings.get(s, "watermark")
+        subscribe = settings.get(s, "subscribe_name")
         project = s.get(Project, ctx.project_id)
         assert project is not None
         mood = project.music
@@ -95,7 +96,14 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
     render.concat(chunks, work / "video.mp4")
     ctx.progress(90, "Subtitle, watermark, suara, dan musik")
     render.finish(
-        work, ctx.dir / voice.AUDIO, track, watermark, timeline["duration"], work / output, preview
+        work,
+        ctx.dir / voice.AUDIO,
+        track,
+        watermark,
+        timeline["duration"],
+        work / output,
+        preview,
+        subscribe,
     )
     (work / output).replace(ctx.dir / output)  # the old render stays until the new one is whole
     shutil.rmtree(work)

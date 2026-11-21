@@ -94,6 +94,11 @@ _GROUPS: dict[str, list[Spec]] = {
             "Watermark",
             help="Text that hops between the top corners and the centre. Leave empty for none.",
         ),
+        Spec(
+            "subscribe_name",
+            "Subscribe popup",
+            help="Channel name on a subscribe button shown near the end. Leave empty for none.",
+        ),
     ],
     "Footage search": [
         Spec(

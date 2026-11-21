@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     subtitle_words: str | None = None
     subtitle_color: str | None = None
     watermark: str | None = None
+    subscribe_name: str | None = None
 
     @property
     def database_url(self) -> str:
