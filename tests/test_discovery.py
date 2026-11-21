@@ -163,3 +163,21 @@ def test_cli_find_lists_and_imports(monkeypatch):
     added = cli(app, ["media", "find", pid[:8], "pantai", "--source", "youtube", "--add", "1"])
     assert added.exit_code == 0 and "Ditambahkan" in added.output
     assert "youtube.com" in cli(app, ["media", "list", pid[:8]]).output
+
+
+def test_rights_come_from_the_host_or_the_stated_licence():
+    from reelcraft.media.discover import rights
+
+    yt = "https://www.youtube.com/watch?v=x"
+    assert rights("https://videos.pexels.com/v.mp4", None) == ("free", "Pexels License")
+    assert rights("https://cdn.pixabay.com/v.mp4", None)[0] == "free"
+    assert rights("https://evilpexels.com/v.mp4", None)[0] == "unknown"
+    cc = "Creative Commons Attribution license (reuse allowed)"
+    assert rights(yt, cc) == ("credit", cc)
+    assert rights(yt, None)[0] == "unknown"  # YouTube's standard licence: ask the owner
+    archive = "https://archive.org/details/x"
+    assert rights(archive, "http://creativecommons.org/licenses/by/4.0/")[0] == "credit"
+    assert rights(archive, "http://creativecommons.org/licenses/by-sa/4.0/")[0] == "unknown"
+    assert rights(archive, "http://creativecommons.org/licenses/by-nc/4.0/")[0] == "unknown"
+    assert rights(archive, "http://creativecommons.org/publicdomain/zero/1.0/")[0] == "free"
+    assert rights("/home/me/clip.mp4", None)[0] == "unknown"

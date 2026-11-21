@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 from yt_dlp import YoutubeDL
@@ -11,8 +12,10 @@ from reelcraft.core.errors import ReelcraftError
 
 TIMEOUT = 20.0
 SOURCES = ("youtube", "pexels", "pixabay", "archive")
-# Licences that allow editing and monetised use: public domain, CC BY, CC BY-SA (not NC / ND)
-REUSABLE = ("publicdomain", "licenses/by/", "licenses/by-sa/")
+# Licences that allow editing and monetised use: public domain, CC BY. Not NC / ND, and not
+# BY-SA: it would put the whole video under BY-SA, which credits alone don't do
+REUSABLE = ("publicdomain", "licenses/by/")
+FREE_HOSTS = {"pexels.com": "Pexels License", "pixabay.com": "Pixabay Content License"}
 
 
 @dataclass
@@ -46,6 +49,22 @@ def search(
     if source == "pexels":  # the only API that can ask for portrait footage
         return _pexels(query, limit, key, vertical_only)
     return {"youtube": _youtube, "pixabay": _pixabay}[source](query, limit, key)
+
+
+def rights(url: str, license: str | None) -> tuple[str, str | None]:
+    """What a downloaded video may be used for, from its host or stated licence: free, credit
+    (CC BY, the author named), or unknown; and the licence to show for it."""
+    host = urlparse(url).hostname or ""
+    for domain, name in FREE_HOSTS.items():
+        if host == domain or host.endswith(f".{domain}"):
+            return "free", name
+    text = (license or "").lower()
+    if "publicdomain" in text or "public domain" in text:
+        return "free", license
+    # YouTube states CC BY as "Creative Commons Attribution license (reuse allowed)"
+    if "licenses/by/" in text or text.startswith("creative commons attribution "):
+        return "credit", license
+    return "unknown", license
 
 
 def _get_json(url: str, params: dict[str, Any], headers: dict[str, str] | None = None) -> Any:

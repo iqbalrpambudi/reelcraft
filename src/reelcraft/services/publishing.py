@@ -1,3 +1,4 @@
+import json
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -9,12 +10,13 @@ from sqlalchemy.orm import Session
 
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.core.secrets import decrypt, encrypt
+from reelcraft.pipeline.steps.edit import TIMELINE
 from reelcraft.pipeline.steps.render import OUTPUT
 from reelcraft.publish import facebook, youtube
 from reelcraft.storage import settings
 from reelcraft.storage.db import session_scope, utcnow
 from reelcraft.storage.files import project_file
-from reelcraft.storage.models import Account, Post, Project, StepRun
+from reelcraft.storage.models import Account, Media, Post, Project, StepRun
 
 log = structlog.get_logger(__name__)
 Platform = Literal["youtube", "facebook"]
@@ -123,9 +125,25 @@ def create(session: Session, project_id: str, data: PostIn) -> PostOut:
         if publish_at < datetime.now(UTC) - timedelta(minutes=1):
             raise ReelcraftError("Waktu posting sudah lewat")
     post = Post(project_id=project_id, **data.model_dump())
+    if (lines := credits(session, project_id)) and lines not in post.description:
+        post.description = f"{post.description}\n\n{lines}".strip()
     session.add(post)
     session.flush()
     return _out(post, project.name)
+
+
+def credits(session: Session, project_id: str) -> str:
+    """Who to name for the footage in the video: CC BY needs it, permission deserves it."""
+    timeline = project_file(project_id, TIMELINE)
+    used = {c["media_id"] for c in json.loads(timeline.read_text())["clips"]} if timeline else set()
+    lines = []
+    for m in session.scalars(select(Media).where(Media.id.in_(used)).order_by(Media.created_at)):
+        if m.rights == "credit":
+            license = m.license if (m.license or "").startswith("http") else "CC BY"
+            lines.append(f"- {m.author or 'Tanpa nama'}, {license}: {m.source}")
+        elif m.rights == "permission" and m.author:
+            lines.append(f"- {m.author} (dengan izin)")
+    return "Sumber footage:\n" + "\n".join(lines) if lines else ""
 
 
 def _out(post: Post, project_name: str) -> PostOut:

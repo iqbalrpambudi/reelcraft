@@ -43,6 +43,10 @@ class Media(Base):
     height: Mapped[int | None] = mapped_column(Integer)
     fps: Mapped[float | None] = mapped_column(Float)
     error: Mapped[str | None] = mapped_column(Text)
+    # free (reuse as is), credit (reuse naming the author), permission (the user's word), unknown
+    rights: Mapped[str] = mapped_column(String(20), default="unknown", server_default="unknown")
+    license: Mapped[str | None] = mapped_column(Text)  # as the source states it
+    author: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

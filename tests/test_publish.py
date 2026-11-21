@@ -16,7 +16,7 @@ from reelcraft.services.projects import ProjectCreate
 from reelcraft.storage import settings
 from reelcraft.storage.db import session_scope
 from reelcraft.storage.files import project_dir
-from reelcraft.storage.models import Account, Post, StepRun
+from reelcraft.storage.models import Account, Media, Post, StepRun
 
 
 def test_youtube_resumes_chunks_and_schedules(tmp_path, monkeypatch):
@@ -182,3 +182,36 @@ def test_cli_publish_and_posts(monkeypatch):
     assert "youtube.com/shorts/vid3" in out.output and "2999-01-01 09:00" in out.output
     listed = cli(app, ["posts"])
     assert "Keris" in listed.output and "done" in listed.output
+
+
+def test_permission_and_cc_footage_are_credited_in_the_post():
+    pid = _rendered_project()
+    with session_scope() as s:
+        cc = Media(
+            project_id=pid,
+            source="https://youtu.be/a",
+            rights="credit",
+            author="Blender",
+            license="Creative Commons Attribution license (reuse allowed)",
+        )
+        mine = Media(project_id=pid, source="https://youtu.be/b", author="Pak Tani")
+        unused = Media(project_id=pid, source="https://youtu.be/c", rights="credit", author="X")
+        s.add_all([cc, mine, unused])
+        s.flush()
+        ids = cc.id, mine.id
+        s.add(Account(platform="youtube", remote_id="ch", name="Ch", token=encrypt("t")))
+    clips = [{"media_id": i} for i in ids]
+    (project_dir(pid) / "timeline.json").write_text(json.dumps({"clips": clips}))
+    client = TestClient(create_app())
+    url = f"/api/v1/projects/{pid}/media/{ids[1]}/permission"
+    assert client.put(url, json={"granted": True, "author": ""}).json()["rights"] == "permission"
+
+    post = client.post(
+        f"/api/v1/projects/{pid}/posts",
+        json={"platform": "youtube", "title": "T", "description": "Halo"},
+    ).json()
+    assert post["description"] == (
+        "Halo\n\nSumber footage:\n- Blender, CC BY: https://youtu.be/a\n- Pak Tani (dengan izin)"
+    )
+    # Taken back, it falls to what the site's licence allows: here, nothing known
+    assert client.put(url, json={"granted": False}).json()["rights"] == "unknown"

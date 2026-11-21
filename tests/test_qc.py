@@ -15,7 +15,7 @@ from reelcraft.services.projects import ProjectCreate
 from reelcraft.storage import script
 from reelcraft.storage.db import session_scope
 from reelcraft.storage.files import project_dir
-from reelcraft.storage.models import Media, Scene, StepRun
+from reelcraft.storage.models import Media, Project, Scene, StepRun
 
 LONG = (
     "Batang kayu mentah diolah mesin berkecepatan tinggi menjadi ribuan bilah tipis, "
@@ -63,10 +63,10 @@ def test_timeline_gate_finds_gaps_flashes_repeats_and_bad_footage(tmp_path):
         bad = Scene(media_id=m.id, position=1, start=5, end=9, description="Gambar buram dan gelap")
         s.add_all([good, bad])
         s.flush()
-        ids = good.id, bad.id
+        ids, media_id = (good.id, bad.id), m.id
 
     def clip(scene, start, end):
-        return {"scene_id": scene, "start": start, "end": end}
+        return {"media_id": media_id, "scene_id": scene, "start": start, "end": end}
 
     clips = [clip(ids[0], 0, 3), clip(ids[0], 3, 3.5), clip(ids[1], 3.8, 11), clip("gone", 11, 13)]
     (tmp_path / "timeline.json").write_text(json.dumps({"duration": 15, "clips": clips}))
@@ -79,6 +79,16 @@ def test_timeline_gate_finds_gaps_flashes_repeats_and_bad_footage(tmp_path):
         ("low-quality", 2),
         ("missing-scene", 3),
         ("length-mismatch", None),
+        ("unlicensed", None),  # footage of unknown licence: a person decides
+    }
+    # Nobody reviews an Autopilot video, so there it stops the pipeline
+    project_dir(pid).mkdir(parents=True)
+    (project_dir(pid) / "timeline.json").write_text(json.dumps({"duration": 15, "clips": clips}))
+    with session_scope() as s:
+        s.get(Project, pid).autopilot = True
+    assert {i.check for i in timeline_gate.check(project_dir(pid)) if i.severity == "blocker"} == {
+        "missing-scene",
+        "unlicensed",
     }
 
 

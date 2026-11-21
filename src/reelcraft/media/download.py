@@ -11,8 +11,11 @@ def is_url(source: str) -> bool:
     return source.startswith(("http://", "https://"))
 
 
-def download(url: str, dest_stem: Path, on_progress: Callable[[int], None]) -> Path:
-    """Best video up to 1080p merged to mp4 (needs ffmpeg); returns the final file path."""
+def download(
+    url: str, dest_stem: Path, on_progress: Callable[[int], None]
+) -> tuple[Path, dict[str, Any]]:
+    """Best video up to 1080p merged to mp4 (needs ffmpeg); the final file path and what the
+    site says about the video (license, uploader, ...)."""
 
     def hook(d: dict[str, Any]) -> None:
         total = d.get("total_bytes") or d.get("total_bytes_estimate")
@@ -37,7 +40,7 @@ def download(url: str, dest_stem: Path, on_progress: Callable[[int], None]) -> P
     files = [d["filepath"] for d in (info or {}).get("requested_downloads") or []]
     if not files:
         raise ReelcraftError(f"Gagal mengunduh {url}")
-    return Path(files[0])
+    return Path(files[0]), dict(info or {})
 
 
 def about(url: str) -> tuple[str, str]:

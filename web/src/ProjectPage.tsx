@@ -18,6 +18,12 @@ import { QcPanel } from './Qc'
 import { Empty } from './ui'
 
 const BUSY = ['reserved', 'queued', 'running']
+const RIGHTS: Record<string, [string, string]> = {
+  free: ['Free license', 'badge-success'],
+  credit: ['CC BY · credited', 'badge-success'],
+  permission: ['Permission', 'badge-info'],
+  unknown: ['License unknown', 'badge-warning'],
+}
 
 const formatTime = (sec: number) =>
   `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
@@ -401,6 +407,16 @@ function MediaPanel({
     finish(error)
   }
 
+  const permit = async (m: Media, granted: boolean) => {
+    const author = granted ? prompt('Owner to credit (channel or name)', m.author ?? '') : null
+    if (granted && author === null) return
+    const { error } = await api.PUT('/api/v1/projects/{project_id}/media/{media_id}/permission', {
+      params: { path: { ...path, media_id: m.id } },
+      body: { granted, author },
+    })
+    finish(error)
+  }
+
   return (
     <section aria-labelledby="media-title" className="space-y-3">
       <h3 id="media-title" className="font-semibold">
@@ -450,6 +466,22 @@ function MediaPanel({
                   {m.width ? ` · ${m.width}×${m.height}` : ''}
                   {` · ${m.scene_count} scenes`}
                   {m.error ? ` · ${m.error}` : ''}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                  <span className={`badge badge-sm ${RIGHTS[m.rights]?.[1] ?? 'badge-ghost'}`}>
+                    {RIGHTS[m.rights]?.[0] ?? m.rights}
+                  </span>
+                  {m.author && <span className="text-base-content/60">{m.author}</span>}
+                  {(m.rights === 'unknown' || m.rights === 'permission') && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs"
+                      onClick={() => permit(m, m.rights === 'unknown')}
+                      disabled={disabled}
+                    >
+                      {m.rights === 'unknown' ? 'I have permission' : 'Remove permission'}
+                    </button>
+                  )}
                 </div>
                 {m.file && (
                   <details className="mt-1">

@@ -1,6 +1,7 @@
 import shutil
 
 import pytest
+from sqlalchemy import select
 from typer.testing import CliRunner
 
 from reelcraft.cli import app
@@ -12,7 +13,7 @@ from reelcraft.services import media, pipeline, projects
 from reelcraft.services.projects import ProjectCreate
 from reelcraft.storage.db import session_scope
 from reelcraft.storage.files import project_dir
-from reelcraft.storage.models import StepRun
+from reelcraft.storage.models import Media, StepRun
 
 
 def _project_with(source) -> str:
@@ -67,12 +68,16 @@ def test_url_media_goes_through_downloader(sample_video, monkeypatch):
     def fake_download(url, stem, on_progress):
         on_progress(50)
         stem.parent.mkdir(parents=True, exist_ok=True)
-        return shutil.copy(sample_video, stem.with_suffix(".mp4"))
+        site = {"license": "Creative Commons Attribution license (reuse allowed)", "channel": "C"}
+        return shutil.copy(sample_video, stem.with_suffix(".mp4")), site
 
     monkeypatch.setattr(ingest, "download", fake_download)
     pid = _project_with("https://example.com/video")
     assert runner.run(pid, end="ingest") == "done"
     assert _statuses(pid)["analyze"] == "pending"
+    with session_scope() as s:
+        m = s.scalars(select(Media).where(Media.project_id == pid)).one()
+        assert (m.rights, m.author) == ("credit", "C")  # the site's licence, kept for credits
 
 
 def test_cancel_request_stops_at_next_progress(sample_video, monkeypatch):

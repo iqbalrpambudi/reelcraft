@@ -1,4 +1,5 @@
-"""Timeline checks before rendering: continuity, cut lengths, repeats, footage quality."""
+"""Timeline checks before rendering: continuity, cut lengths, repeats, footage quality and
+whether the footage may be used."""
 
 import json
 from itertools import pairwise
@@ -9,7 +10,7 @@ from sqlalchemy import select
 from reelcraft.pipeline.qc import Issue
 from reelcraft.pipeline.steps.edit import TIMELINE
 from reelcraft.storage.db import session_scope
-from reelcraft.storage.models import Scene
+from reelcraft.storage.models import Media, Project, Scene
 
 FLASH, STATIC = 0.8, 6.5  # seconds: shorter reads as a glitch, longer as a still
 TOLERANCE = 0.05  # more than a frame and a bit
@@ -62,7 +63,24 @@ def check(project_dir: Path) -> list[Issue]:
         found = s.execute(
             select(Scene.id, Scene.description).where(Scene.id.in_({c["scene_id"] for c in clips}))
         ).all()
+        unclear = s.scalars(
+            select(Media.source).where(
+                Media.id.in_({c["media_id"] for c in clips}), Media.rights == "unknown"
+            )
+        ).all()
+        project = s.get(Project, project_dir.name)
+        unattended = bool(project and project.autopilot)
     descriptions = {scene_id: (text or "").lower() for scene_id, text in found}
+    if unclear:
+        # Nobody reviews an Autopilot video before it goes out, so it may not guess
+        issues.append(
+            Issue(
+                "unlicensed",
+                "blocker" if unattended else "major",
+                f"{len(unclear)} footage tanpa lisensi bebas atau izin: {', '.join(unclear)[:300]}."
+                " Tandai izinnya di Media lalu jalankan ulang Edit, atau ganti footage.",
+            )
+        )
     for i, c in enumerate(clips):
         if c["scene_id"] not in descriptions:
             issues.append(

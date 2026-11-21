@@ -113,6 +113,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/media/{media_id}/permission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Media Permission
+         * @description Mark footage as used with its owner's permission (or the user's own), or undo that.
+         */
+        put: operations["set_media_permission_api_v1_projects__project_id__media__media_id__permission_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/media/{media_id}": {
         parameters: {
             query?: never;
@@ -864,6 +884,12 @@ export interface components {
             fps: number | null;
             /** Error */
             error: string | null;
+            /** Rights */
+            rights: string;
+            /** License */
+            license: string | null;
+            /** Author */
+            author: string | null;
             /**
              * Created At
              * Format: date-time
@@ -879,6 +905,13 @@ export interface components {
         OrderIn: {
             /** Order */
             order: number[];
+        };
+        /** PermissionIn */
+        PermissionIn: {
+            /** Granted */
+            granted: boolean;
+            /** Author */
+            author?: string | null;
         };
         /** PoolItem */
         PoolItem: {
@@ -1436,6 +1469,42 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_media_permission_api_v1_projects__project_id__media__media_id__permission_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PermissionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
