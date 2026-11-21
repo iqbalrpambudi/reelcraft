@@ -1018,6 +1018,8 @@ export interface components {
             label: string;
             /** Help */
             help: string;
+            /** Group */
+            group: string;
             /** Secret */
             secret: boolean;
             /** Value */

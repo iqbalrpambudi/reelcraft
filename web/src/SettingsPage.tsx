@@ -16,6 +16,7 @@ export function SettingsPage() {
   const [status, setStatus] = useState('')
   const [checks, setChecks] = useState<AICheck[]>()
   const [checking, setChecking] = useState(false)
+  const [tab, setTab] = useState('')
 
   useEffect(() => {
     api.GET('/api/v1/settings').then(({ data }) => setItems(data))
@@ -47,6 +48,8 @@ export function SettingsPage() {
   }
 
   if (!items) return <span className="loading loading-spinner" aria-label="Memuat" />
+  const groups = [...new Set(items.map((it) => it.group))]
+  const open = tab || groups[0]
 
   return (
     <>
@@ -62,8 +65,27 @@ export function SettingsPage() {
         }
       >
         <form onSubmit={save} className="space-y-1">
-          <div className="grid gap-x-6 md:grid-cols-2">
-            {items.map((it) => (
+          <div role="tablist" aria-label="Kategori" className="tabs tabs-border overflow-x-auto">
+            {groups.map((g) => {
+              // Unsaved edits survive switching tabs; the count keeps them visible
+              const edited = items.filter((it) => it.group === g && it.key in draft).length
+              return (
+                <button
+                  key={g}
+                  type="button"
+                  role="tab"
+                  aria-selected={g === open}
+                  className={`tab gap-1.5 whitespace-nowrap ${g === open ? 'tab-active' : ''}`}
+                  onClick={() => setTab(g)}
+                >
+                  {g}
+                  {edited > 0 && <span className="badge badge-xs badge-primary">{edited}</span>}
+                </button>
+              )
+            })}
+          </div>
+          <div role="tabpanel" aria-label={open} className="grid gap-x-6 pt-2 md:grid-cols-2">
+            {items.filter((it) => it.group === open).map((it) => (
               <fieldset key={it.key} className="fieldset">
                 <label htmlFor={`setting-${it.key}`} className="fieldset-legend">
                   {it.label}

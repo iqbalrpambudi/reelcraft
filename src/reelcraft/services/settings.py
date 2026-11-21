@@ -13,6 +13,7 @@ class SettingOut(BaseModel):
     key: str
     label: str
     help: str
+    group: str
     secret: bool
     value: str | None  # secrets are masked
     source: settings.Source
@@ -35,6 +36,7 @@ def list_all(session: Session) -> list[SettingOut]:
                 key=spec.key,
                 label=spec.label,
                 help=spec.help,
+                group=spec.group,
                 secret=spec.secret,
                 value=mask(value) if spec.secret and value else value,
                 source=source,

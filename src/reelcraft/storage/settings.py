@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from sqlalchemy.orm import Session
@@ -18,11 +18,12 @@ class Spec:
     secret: bool = False
     default: str | None = None
     help: str = ""
+    group: str = ""
 
 
-SPECS: dict[str, Spec] = {
-    s.key: s
-    for s in [
+# Grouped as the settings page shows them
+_GROUPS: dict[str, list[Spec]] = {
+    "AI": [
         Spec(
             "gemini_api_key",
             "Gemini API key",
@@ -30,6 +31,61 @@ SPECS: dict[str, Spec] = {
             help="Buat di aistudio.google.com/apikey",
         ),
         Spec("openai_api_key", "OpenAI-compatible API key", secret=True),
+        Spec(
+            "openai_base_url",
+            "OpenAI-compatible base URL",
+            help="Kosongkan untuk api.openai.com; isi untuk OpenRouter, Ollama, LM Studio, dll.",
+        ),
+        Spec(
+            "text_model",
+            "Model teks",
+            default="google:gemini-flash-latest",
+            help="Format provider:model, provider = google atau openai. Dipakai untuk naskah.",
+        ),
+        Spec(
+            "vision_model",
+            "Model vision",
+            default="google:gemini-flash-lite-latest",
+            help="Format provider:model. Dipakai untuk mendeskripsikan scene.",
+        ),
+    ],
+    "Voice & subtitles": [
+        Spec(
+            "tts_model",
+            "Model suara (TTS)",
+            default="google:gemini-3.8-flash-tts",
+            help="Format provider:model. Saat ini provider = google.",
+        ),
+        Spec(
+            "tts_voice",
+            "Suara TTS",
+            default="Kore",
+            help="Nama voice Gemini, mis. Kore, Puck, Charon, Aoede.",
+        ),
+        Spec(
+            "whisper_model",
+            "Model faster-whisper",
+            default="small",
+            help="Untuk timestamp per kata: tiny, base, small, medium, large-v3. Diunduh sekali.",
+        ),
+        Spec("subtitle_font", "Font subtitle", default="Arial", help="Font yang terpasang."),
+        Spec(
+            "subtitle_color",
+            "Warna kata aktif",
+            default="#FFE600",
+            help="Warna kata yang sedang dibacakan, #RRGGBB.",
+        ),
+    ],
+    "Video": [
+        Spec(
+            "background",
+            "Background video",
+            default="blur",
+            help="Isi frame 9:16: blur (video diburamkan), cover (dipotong penuh), atau #RRGGBB.",
+        ),
+        Spec("watermark", "Watermark", help="Teks di pojok kanan atas. Kosongkan jika tidak ada."),
+    ],
+    "Footage search": [
         Spec(
             "pexels_api_key",
             "Pexels API key",
@@ -42,6 +98,8 @@ SPECS: dict[str, Spec] = {
             secret=True,
             help="Untuk cari footage. Gratis di pixabay.com/api/docs",
         ),
+    ],
+    "Publishing": [
         Spec(
             "youtube_client_id",
             "YouTube OAuth client ID",
@@ -54,6 +112,8 @@ SPECS: dict[str, Spec] = {
             help="developers.facebook.com, produk Facebook Login. Redirect URI: lihat di atas.",
         ),
         Spec("facebook_app_secret", "Facebook App secret", secret=True),
+    ],
+    "Autopilot": [
         Spec(
             "autopilot",
             "Autopilot",
@@ -90,56 +150,10 @@ SPECS: dict[str, Spec] = {
             default="4",
             help="Maksimal video yang dibuat tapi belum dijadwalkan; produksi berhenti saat penuh.",
         ),
-        Spec(
-            "openai_base_url",
-            "OpenAI-compatible base URL",
-            help="Kosongkan untuk api.openai.com; isi untuk OpenRouter, Ollama, LM Studio, dll.",
-        ),
-        Spec(
-            "text_model",
-            "Model teks",
-            default="google:gemini-flash-latest",
-            help="Format provider:model, provider = google atau openai. Dipakai untuk naskah.",
-        ),
-        Spec(
-            "vision_model",
-            "Model vision",
-            default="google:gemini-flash-lite-latest",
-            help="Format provider:model. Dipakai untuk mendeskripsikan scene.",
-        ),
-        Spec(
-            "tts_model",
-            "Model suara (TTS)",
-            default="google:gemini-3.8-flash-tts",
-            help="Format provider:model. Saat ini provider = google.",
-        ),
-        Spec(
-            "tts_voice",
-            "Suara TTS",
-            default="Kore",
-            help="Nama voice Gemini, mis. Kore, Puck, Charon, Aoede.",
-        ),
-        Spec(
-            "background",
-            "Background video",
-            default="blur",
-            help="Isi frame 9:16: blur (video diburamkan), cover (dipotong penuh), atau #RRGGBB.",
-        ),
-        Spec("subtitle_font", "Font subtitle", default="Arial", help="Font yang terpasang."),
-        Spec(
-            "subtitle_color",
-            "Warna kata aktif",
-            default="#FFE600",
-            help="Warna kata yang sedang dibacakan, #RRGGBB.",
-        ),
-        Spec("watermark", "Watermark", help="Teks di pojok kanan atas. Kosongkan jika tidak ada."),
-        Spec(
-            "whisper_model",
-            "Model faster-whisper",
-            default="small",
-            help="Untuk timestamp per kata: tiny, base, small, medium, large-v3. Diunduh sekali.",
-        ),
-    ]
+    ],
+}
+SPECS: dict[str, Spec] = {
+    s.key: replace(s, group=group) for group, specs in _GROUPS.items() for s in specs
 }
 
 
