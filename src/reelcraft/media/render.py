@@ -10,6 +10,8 @@ from reelcraft.media.tools import require
 FPS = 30
 MUSIC_VOLUME = 0.35  # under the voice even before ducking
 FADE = 1.5  # seconds the music fades out at the end
+LUFS = -14  # what YouTube, Reels and TikTok normalise to
+PEAK = 0.84  # -1.5 dBTP, headroom for the AAC encoder
 PREVIEW = 2  # a preview is this many times smaller each way, and encoded for speed
 WATERMARK_HOP = 5  # seconds the watermark stays in one spot
 # Top-left, top-right, centre: a moving mark can't be cropped or blurred out in one go
@@ -94,7 +96,8 @@ def finish(
     dest: Path,
     preview: bool = False,
 ) -> None:
-    """work/video.mp4 + voice (+ music ducked under it) + work/subs.ass (+ watermark) -> dest.
+    """work/video.mp4 + voice (+ music ducked under it) + work/subs.ass (+ watermark) -> dest,
+    its sound at -14 LUFS.
 
     Runs inside `work` so the filter graph names its files relatively: no path escaping."""
     video = "[0:v]ass=subs.ass"
@@ -106,7 +109,7 @@ def finish(
             f":x={WATERMARK_X}:y={WATERMARK_Y}"
         )
     inputs = ["-i", "video.mp4", "-i", str(voice.resolve())]
-    audio = "[1:a]anull[a]"
+    audio = "[1:a]anull[mix]"
     if music:
         inputs += ["-stream_loop", "-1", "-i", str(music.resolve())]  # loops if shorter
         fade = max(duration - FADE, 0)
@@ -115,8 +118,13 @@ def finish(
             f"[2:a]volume={MUSIC_VOLUME},afade=t=out:st={fade:.3f}:d={FADE}[bed];"
             # The bed drops while the voice speaks and comes back in the pauses
             "[bed][key]sidechaincompress=threshold=0.035:ratio=5:attack=15:release=260[duck];"
-            "[vo][duck]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]"
+            "[vo][duck]amix=inputs=2:duration=first:normalize=0[mix]"
         )
+    # Measured first, then one fixed gain: single-pass loudnorm pumps, and turns silence into NaN
+    measure = f"{audio};[mix]ebur128=framelog=quiet[m]"
+    loudness = _loudness([*inputs, "-filter_complex", measure, "-t", f"{duration:.3f}"], work)
+    gain = LUFS - loudness if loudness > -70 else 0  # -70 is ebur128's floor: silence
+    audio += f";[mix]volume={gain:.2f}dB,alimiter=limit={PEAK}:level=false[a]"
     _ffmpeg(
         *inputs,
         *("-filter_complex", f"{video}[v];{audio}", "-map", "[v]", "-map", "[a]"),
@@ -125,6 +133,21 @@ def finish(
         *("-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(dest.resolve())),
         cwd=work,
     )
+
+
+def _loudness(args: list[str], cwd: Path) -> float:
+    """Integrated loudness (LUFS) of the [m] stream `args` builds."""
+    out = subprocess.run(
+        [require("ffmpeg"), "-nostats", *args, "-map", "[m]", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=cwd,
+    )
+    found = re.findall(r"I:\s+(-?[\d.]+|-inf) LUFS", out.stderr)
+    if out.returncode != 0 or not found:
+        raise ReelcraftError(f"ffmpeg gagal mengukur loudness: {out.stderr.strip()[-500:]}")
+    return float(found[-1])
 
 
 def _ffmpeg(*args: str, cwd: Path | None = None) -> None:

@@ -1,3 +1,4 @@
+import re
 import subprocess
 
 import pysubs2
@@ -125,3 +126,19 @@ def test_watermark_hops_between_spots(tmp_path):
     top_left = "120:50:0:0"  # a plain grey crop has one or two shades; text adds more
     assert len(set(_pixels(tmp_path / "o.mp4", 1, top_left))) > 3
     assert len(set(_pixels(tmp_path / "o.mp4", render.WATERMARK_HOP + 1, top_left))) <= 3
+
+
+def test_finish_brings_quiet_narration_to_minus_14_lufs(tmp_path):
+    lavfi = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i"]
+    subprocess.run([*lavfi, "color=c=gray:s=540x960:d=4", str(tmp_path / "video.mp4")], check=True)
+    subprocess.run([*lavfi, "sine=d=4,volume=0.05", str(tmp_path / "voice.wav")], check=True)
+    subtitles.karaoke([], "Arial", "#FFE600", tmp_path / "subs.ass")
+    render.finish(tmp_path, tmp_path / "voice.wav", None, None, 4, tmp_path / "o.mp4")
+    report = subprocess.run(
+        ["ffmpeg", "-i", str(tmp_path / "o.mp4"), "-af", "ebur128", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stderr
+    lufs = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", report)[-1])
+    assert lufs == pytest.approx(-14, abs=1.5)
