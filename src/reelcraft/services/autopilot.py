@@ -186,9 +186,11 @@ def produce(niche: str) -> str:
         pid = project.id
     try:
         with session_scope() as s:
-            found = discovery.search(s, pid, idea.query, limit=6, min_duration=5, max_duration=600)
-            # Reusable licences first, vertical before landscape, then the sources' ranking
-            picked = sorted(found.results, key=lambda r: (not r.free, not r.vertical))[:CLIPS]
+            # Only footage it may use: nobody reviews an Autopilot video before it goes out
+            found = discovery.search(
+                s, pid, idea.query, limit=6, min_duration=5, max_duration=600, free_only=True
+            )
+            picked = found.results[:CLIPS]  # vertical first, then the sources' ranking
             if not picked:
                 problems = "; ".join(found.errors.values())
                 raise ReelcraftError(f"Footage untuk '{idea.query}' tidak ditemukan. {problems}")

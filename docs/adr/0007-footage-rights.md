@@ -25,6 +25,8 @@ langsung dari pemiliknya. Efek visual (panah, pop-up, zoom) tidak mengubah statu
    (tidak ada orang yang meninjau), `major` untuk project manual (pengguna yang memutuskan).
 4. Membuat postingan menambahkan "Sumber footage:" ke deskripsi: footage `credit` dengan nama,
    lisensi, dan URL; footage `permission` dengan nama pemiliknya.
+5. "Free licenses only" pada pencarian YouTube memakai filter Creative Commons milik YouTube.
+   Autopilot selalu mencari dengan filter itu dan tidak lagi jatuh ke video YouTube biasa.
 
 ## Konsekuensi
 

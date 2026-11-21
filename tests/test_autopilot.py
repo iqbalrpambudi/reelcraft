@@ -46,12 +46,13 @@ def ai_and_search(monkeypatch):
 
     monkeypatch.setattr(autopilot, "model_for", lambda task: None)
     monkeypatch.setattr(ideas, "suggest", suggest)
-    results = [_footage(f"https://yt/{i}", False, vertical=i == 2) for i in range(3)] + [
-        _footage("https://px/1", True)
-    ]
-    monkeypatch.setattr(
-        discovery, "search", lambda *a, **k: DiscoverOut(results=results, errors={})
-    )
+    results = [_footage(f"https://px/{i}", True) for i in range(4)]
+
+    def search(*a, **k):
+        seen["search"] = k
+        return DiscoverOut(results=results, errors={})
+
+    monkeypatch.setattr(discovery, "search", search)
     monkeypatch.setattr(autopilot, "_last_attempt", None)
     with session_scope() as s:
         settings.put(s, "autopilot", "on")
@@ -69,8 +70,9 @@ def test_production_runs_once_per_window_and_stops_at_a_full_pool(ai_and_search,
         (project,) = s.query(Project).all()
         assert (project.name, project.autopilot) == ("Ide 1", True)
         sources = [m.source for m in s.query(Media).order_by(Media.created_at)]
-        # Free licences first, then vertical footage
-        assert sources[:2] == ["https://px/1", "https://yt/2"] and len(sources) == autopilot.CLIPS
+        # Only licensed footage is asked for; the first few as the search ranked them
+        assert ai_and_search["search"]["free_only"] is True
+        assert sources == [f"https://px/{i}" for i in range(autopilot.CLIPS)]
         assert s.get(StepRun, (project.id, "ingest")).status == "queued"
 
     monkeypatch.setattr(autopilot.time, "monotonic", lambda: 10_000.0)

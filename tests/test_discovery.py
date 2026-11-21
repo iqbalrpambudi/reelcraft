@@ -94,7 +94,7 @@ def _offline(monkeypatch, calls: list) -> None:
         return next(v for host, v in answers.items() if host in url)
 
     monkeypatch.setattr(discover, "_get_json", get_json)
-    monkeypatch.setattr(discover, "_ytsearch", lambda q, n: YOUTUBE)
+    monkeypatch.setattr(discover, "_ytsearch", lambda q, n, cc=False: YOUTUBE)
 
 
 def test_sources_normalise_to_importable_footage(monkeypatch):
@@ -112,6 +112,8 @@ def test_sources_normalise_to_importable_footage(monkeypatch):
     assert r"licenseurl:*licenses\/by\/*" in calls[-1][1]["q"]
     yt, short = discover.search("youtube", "pantai", 5)
     assert not yt.free
+    cc, _ = discover.search("youtube", "pantai", 5, free_only=True)  # YouTube's CC filter
+    assert cc.free and cc.license == "Creative Commons BY (YouTube)"
     assert (pexels.vertical, pixabay.vertical, yt.vertical, short.vertical) == (
         False,
         True,
@@ -141,7 +143,11 @@ def test_search_filters_marks_imported_and_reports_missing_keys(monkeypatch):
 
     params = {"q": "pantai", "max_duration": 60, "free_only": True, "hide_imported": True}
     out = client.get(f"{base}/discover", params=params).json()
-    assert [r["url"] for r in out["results"]] == ["https://archive.org/details/a"]
+    # Pexels already imported, archive's non-commercial item dropped, YouTube asked for CC only
+    assert {r["source"] for r in out["results"]} == {"youtube", "archive"}
+    assert [r["url"] for r in out["results"] if r["source"] == "archive"] == [
+        "https://archive.org/details/a"
+    ]
     assert client.get(f"{base}/discover", params={"q": " "}).status_code == 400
 
     # Vertical footage fills 9:16 without a crop: listed first, or only it on request

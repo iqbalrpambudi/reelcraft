@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import httpx
 from yt_dlp import YoutubeDL
@@ -12,6 +12,7 @@ from reelcraft.core.errors import ReelcraftError
 
 TIMEOUT = 20.0
 SOURCES = ("youtube", "pexels", "pixabay", "archive")
+YOUTUBE_CC = "EgIwAQ%253D%253D"  # YouTube's own search filter: Creative Commons only
 # Licences that allow editing and monetised use: public domain, CC BY. Not NC / ND, and not
 # BY-SA: it would put the whole video under BY-SA, which credits alone don't do
 REUSABLE = ("publicdomain", "licenses/by/")
@@ -48,7 +49,9 @@ def search(
         return _archive(query, limit, free_only)
     if source == "pexels":  # the only API that can ask for portrait footage
         return _pexels(query, limit, key, vertical_only)
-    return {"youtube": _youtube, "pixabay": _pixabay}[source](query, limit, key)
+    if source == "youtube":
+        return _youtube(query, limit, free_only)
+    return _pixabay(query, limit, key)
 
 
 def rights(url: str, license: str | None) -> tuple[str, str | None]:
@@ -79,15 +82,22 @@ def _get_json(url: str, params: dict[str, Any], headers: dict[str, str] | None =
     return response.json()
 
 
-def _ytsearch(query: str, limit: int) -> list[dict[str, Any]]:
-    opts = {"extract_flat": True, "quiet": True, "noprogress": True}
+def _ytsearch(query: str, limit: int, cc: bool = False) -> list[dict[str, Any]]:
+    opts = {"extract_flat": True, "quiet": True, "noprogress": True, "playlistend": limit}
+    target = (
+        f"https://www.youtube.com/results?search_query={quote(query)}&sp={YOUTUBE_CC}"
+        if cc
+        else f"ytsearch{limit}:{query}"
+    )
     with YoutubeDL(opts) as ydl:  # pyright: ignore[reportArgumentType]
-        info = ydl.extract_info(f"ytsearch{limit}:{query}", download=False)
+        info = ydl.extract_info(target, download=False)
     # A search answers with a plain list; the stubs also allow lazy paged playlists
     return list((info or {}).get("entries") or [])  # pyright: ignore[reportArgumentType]
 
 
-def _youtube(query: str, limit: int, _key: str | None = None) -> list[Footage]:
+def _youtube(query: str, limit: int, cc: bool = False) -> list[Footage]:
+    """With cc, only videos licensed Creative Commons BY (YouTube's only CC option): reusable
+    with credit. Ingest reads each video's licence again before it counts."""
     return [
         Footage(
             source="youtube",
@@ -96,12 +106,12 @@ def _youtube(query: str, limit: int, _key: str | None = None) -> list[Footage]:
             title=e.get("title") or e["url"],
             thumbnail=next((t["url"] for t in e.get("thumbnails") or []), None),
             duration=e.get("duration"),
-            license="YouTube (cek izin pemilik)",
-            free=False,
+            license="Creative Commons BY (YouTube)" if cc else "YouTube (cek izin pemilik)",
+            free=cc,
             author=e.get("channel"),
             vertical=True if "/shorts/" in e["url"] else None,  # flat search has no size
         )
-        for e in _ytsearch(query, limit)
+        for e in _ytsearch(query, limit, cc)[:limit]
         if e.get("url")
     ]
 
