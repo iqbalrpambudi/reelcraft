@@ -30,7 +30,7 @@ export function Projects() {
   }
 
   const remove = async (p: Project) => {
-    if (!confirm(`Hapus project "${p.name}"?`)) return
+    if (!confirm(`Delete project "${p.name}"?`)) return
     const { error } = await api.DELETE('/api/v1/projects/{project_id}', {
       params: { path: { project_id: p.id } },
     })
@@ -41,24 +41,24 @@ export function Projects() {
   return (
     <section aria-labelledby="projects-title" className="space-y-4">
       <h1 id="projects-title" className="text-2xl font-bold">
-        Project
+        Projects
       </h1>
 
       <label htmlFor="project-name" className="sr-only">
-        Nama project
+        Project name
       </label>
       <form onSubmit={create} className="join w-full">
         <input
           id="project-name"
           className="input join-item w-full"
-          placeholder="Nama project baru"
+          placeholder="New project name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={200}
           required
         />
         <button type="submit" className="btn btn-primary join-item" disabled={busy}>
-          Buat
+          Create
         </button>
       </form>
 
@@ -69,9 +69,9 @@ export function Projects() {
       )}
 
       {projects === undefined ? (
-        <span className="loading loading-spinner" aria-label="Memuat" />
+        <span className="loading loading-spinner" aria-label="Loading" />
       ) : projects.length === 0 ? (
-        <p className="text-base-content/60">Belum ada project.</p>
+        <p className="text-base-content/60">No projects yet.</p>
       ) : (
         <ul className="list rounded-box border border-base-300 bg-base-100">
           {projects.map((p) => (
@@ -81,11 +81,11 @@ export function Projects() {
                   {p.name}
                 </Link>
                 <div className="text-xs text-base-content/60">
-                  {p.id.slice(0, 8)} · dibuat {new Date(p.created_at).toLocaleString()}
+                  {p.id.slice(0, 8)} · created {new Date(p.created_at).toLocaleString()}
                 </div>
               </div>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => remove(p)}>
-                Hapus<span className="sr-only"> {p.name}</span>
+                Delete<span className="sr-only"> {p.name}</span>
               </button>
             </li>
           ))}

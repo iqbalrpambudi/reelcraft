@@ -1,22 +1,22 @@
 // Shown in the UI for the pipeline's step and status names
 export const STEP_LABEL: Record<string, string> = {
-  ingest: 'Ambil media',
-  analyze: 'Analisis scene',
-  tag: 'Deskripsi AI',
-  script: 'Naskah',
-  voice: 'Suara',
-  edit: 'Susun klip',
-  preview: 'Pratinjau',
+  ingest: 'Ingest media',
+  analyze: 'Scene analysis',
+  tag: 'AI description',
+  script: 'Script',
+  voice: 'Voice',
+  edit: 'Assemble clips',
+  preview: 'Preview',
   render: 'Render',
 }
 export const STATUS_LABEL: Record<string, string> = {
-  pending: 'belum',
-  reserved: 'disiapkan',
-  queued: 'antre',
-  running: 'berjalan',
-  done: 'selesai',
-  failed: 'gagal',
-  cancelled: 'dibatalkan',
+  pending: 'not run',
+  reserved: 'reserved',
+  queued: 'queued',
+  running: 'running',
+  done: 'done',
+  failed: 'failed',
+  cancelled: 'cancelled',
 }
 
 // Steps with a quality gate (pipeline/qc GATES)

@@ -6,12 +6,12 @@ import { PostList } from './Posts'
 import { Card, Empty } from './ui'
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })
+  new Date(iso).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
 
 const took = (job: Job) => {
   if (!job.finished_at) return ''
   const sec = (Date.parse(job.finished_at) - Date.parse(job.started_at)) / 1000
-  return sec < 60 ? `${Math.round(sec)} dtk` : `${Math.round(sec / 60)} mnt`
+  return sec < 60 ? `${Math.round(sec)}s` : `${Math.round(sec / 60)} min`
 }
 
 export function JobsPage() {
@@ -29,9 +29,9 @@ export function JobsPage() {
     <>
       <h1 className="text-2xl font-bold">Jobs</h1>
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card id="queue-title" title="Antrean">
+        <Card id="queue-title" title="Queue">
           {queue.length === 0 ? (
-            <Empty>Tidak ada yang berjalan atau menunggu.</Empty>
+            <Empty>Nothing running or waiting.</Empty>
           ) : (
             <ol className="list">
               {queue.map((q) => (
@@ -67,19 +67,19 @@ export function JobsPage() {
         <AutopilotPanel refreshKey={queueKey} />
       </div>
 
-      <Card id="posts-title" title="Posting">
+      <Card id="posts-title" title="Posts">
         {posts?.length ? (
           <PostList posts={posts} onChange={reloadPosts} showProject />
         ) : (
-          <Empty>Belum ada posting.</Empty>
+          <Empty>No posts yet.</Empty>
         )}
       </Card>
 
-      <Card id="history-title" title="Riwayat">
+      <Card id="history-title" title="History">
         {!jobs ? (
-          <span className="loading loading-spinner" aria-label="Memuat" />
+          <span className="loading loading-spinner" aria-label="Loading" />
         ) : jobs.length === 0 ? (
-          <Empty>Belum ada run.</Empty>
+          <Empty>No runs yet.</Empty>
         ) : (
           <ol className="list">
             {jobs.map((j) => (
@@ -123,9 +123,9 @@ export function JobsPage() {
 }
 
 const POOL_STATE: Record<string, string> = {
-  producing: 'diproduksi',
-  ready: 'siap, menunggu slot',
-  failed: 'gagal',
+  producing: 'producing',
+  ready: 'ready, waiting for a slot',
+  failed: 'failed',
 }
 
 function AutopilotPanel({ refreshKey }: { refreshKey: string }) {
@@ -144,10 +144,10 @@ function AutopilotPanel({ refreshKey }: { refreshKey: string }) {
 
   const produce = async () => {
     setBusy(true)
-    setMessage('Mencari ide dan footage...')
+    setMessage('Finding an idea and footage...')
     const { error } = await api.POST('/api/v1/autopilot/produce')
     setBusy(false)
-    setMessage(error ? errorMessage(error) : 'Video baru masuk antrean.')
+    setMessage(error ? errorMessage(error) : 'New video queued.')
     load()
   }
 
@@ -157,7 +157,7 @@ function AutopilotPanel({ refreshKey }: { refreshKey: string }) {
       title="Autopilot"
       actions={
         <button type="button" className="btn btn-sm" onClick={produce} disabled={busy}>
-          Buat video sekarang
+          Make a video now
         </button>
       }
     >
@@ -165,15 +165,15 @@ function AutopilotPanel({ refreshKey }: { refreshKey: string }) {
         <>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className={`badge ${status.enabled ? 'badge-success' : 'badge-ghost'}`}>
-              {status.enabled ? 'Aktif' : 'Mati'}
+              {status.enabled ? 'On' : 'Off'}
             </span>
             <span>
               {status.platforms.length
-                ? `posting ke ${status.platforms.join(', ')}`
-                : 'belum ada akun terhubung'}
+                ? `posts to ${status.platforms.join(', ')}`
+                : 'no account connected'}
             </span>
             <Link to="/settings" className="link ml-auto">
-              atur
+              configure
             </Link>
           </div>
           <div className="stats stats-vertical border border-base-300 sm:stats-horizontal">
@@ -185,14 +185,14 @@ function AutopilotPanel({ refreshKey }: { refreshKey: string }) {
             </div>
             {status.enabled && status.next_production && (
               <div className="stat py-3">
-                <div className="stat-title">Produksi berikutnya</div>
+                <div className="stat-title">Next production</div>
                 <div className="stat-value text-base">{when(status.next_production)}</div>
               </div>
             )}
           </div>
           {status.free_slots.length > 0 && (
             <p className="text-xs text-base-content/60">
-              Slot kosong: {status.free_slots.slice(0, 3).map(when).join(', ')}
+              Free slots: {status.free_slots.slice(0, 3).map(when).join(', ')}
             </p>
           )}
           {status.pool.length > 0 && (

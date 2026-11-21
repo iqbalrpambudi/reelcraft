@@ -5,16 +5,16 @@ import { STATUS_TONE } from './labels'
 
 const PLATFORM_LABEL: Record<string, string> = { youtube: 'YouTube', facebook: 'Facebook' }
 const POST_STATUS: Record<string, string> = {
-  queued: 'antre',
-  uploading: 'mengunggah',
-  done: 'terunggah',
-  failed: 'gagal',
+  queued: 'queued',
+  uploading: 'uploading',
+  done: 'uploaded',
+  failed: 'failed',
 }
 
 const when = (iso: string | null) =>
   iso
-    ? new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
-    : 'langsung'
+    ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    : 'immediately'
 
 export function PublishPanel({
   projectId,
@@ -56,14 +56,14 @@ export function PublishPanel({
       }
     }
     setBusy(false)
-    setStatus('Masuk antrean unggah.')
+    setStatus('Added to the upload queue.')
     reload()
   }
 
   return (
     <section aria-labelledby="publish-title" className="space-y-3 border-t border-base-300 pt-6">
       <h3 id="publish-title" className="font-semibold">
-        Posting
+        Publish
       </h3>
       <form onSubmit={submit} className="space-y-1">
         <fieldset className="flex flex-wrap gap-4">
@@ -86,7 +86,7 @@ export function PublishPanel({
         </fieldset>
         <fieldset className="fieldset">
           <label htmlFor="post-title" className="fieldset-legend">
-            Judul
+            Title
           </label>
           <input
             id="post-title"
@@ -99,7 +99,7 @@ export function PublishPanel({
         </fieldset>
         <fieldset className="fieldset">
           <label htmlFor="post-description" className="fieldset-legend">
-            Deskripsi
+            Description
           </label>
           <textarea
             id="post-description"
@@ -112,7 +112,7 @@ export function PublishPanel({
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <fieldset className="fieldset">
             <label htmlFor="post-at" className="fieldset-legend">
-              Tayang
+              Publish at
             </label>
             <input
               id="post-at"
@@ -124,7 +124,7 @@ export function PublishPanel({
           </fieldset>
           <fieldset className="fieldset">
             <label htmlFor="post-privacy" className="fieldset-legend">
-              Privasi YouTube
+              YouTube privacy
             </label>
             <select
               id="post-privacy"
@@ -132,9 +132,9 @@ export function PublishPanel({
               value={privacy}
               onChange={(e) => setPrivacy(e.target.value as typeof privacy)}
             >
-              <option value="public">publik</option>
-              <option value="unlisted">tidak publik</option>
-              <option value="private">pribadi</option>
+              <option value="public">public</option>
+              <option value="unlisted">unlisted</option>
+              <option value="private">private</option>
             </select>
           </fieldset>
           <button
@@ -142,11 +142,11 @@ export function PublishPanel({
             className="btn btn-primary mb-1"
             disabled={busy || platforms.length === 0}
           >
-            {at ? 'Jadwalkan' : 'Unggah sekarang'}
+            {at ? 'Schedule' : 'Upload now'}
           </button>
         </div>
         <p className="text-xs text-base-content/60">
-          Video diunggah segera; bila ada jadwal, platform yang menayangkannya pada waktu itu.
+          The video uploads right away; with a schedule, the platform publishes it at that time.
         </p>
       </form>
       {status && (
@@ -191,7 +191,7 @@ export function PostList({
               )}
               <strong>{PLATFORM_LABEL[p.platform]}</strong> · {p.title}
             </div>
-            <div className="text-xs text-base-content/60">Tayang {when(p.publish_at)}</div>
+            <div className="text-xs text-base-content/60">Publishes {when(p.publish_at)}</div>
             {p.error && <div className="text-xs text-error">{p.error}</div>}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-1">
@@ -201,17 +201,17 @@ export function PostList({
             </span>
             {p.url && (
               <a href={p.url} target="_blank" rel="noreferrer" className="btn btn-ghost btn-xs">
-                Buka
+                Open
               </a>
             )}
             {p.status === 'failed' && (
               <button type="button" className="btn btn-xs" onClick={() => act(p, 'retry')}>
-                Ulangi
+                Retry
               </button>
             )}
             {(p.status === 'queued' || p.status === 'failed') && (
               <button type="button" className="btn btn-ghost btn-xs" onClick={() => act(p, 'cancel')}>
-                Batalkan
+                Cancel
               </button>
             )}
           </div>

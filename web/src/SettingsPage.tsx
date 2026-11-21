@@ -4,10 +4,10 @@ import { api, errorMessage, type Account, type AICheck, type SettingItem } from 
 import { Card } from './ui'
 
 const SOURCE_LABEL: Record<string, string> = {
-  db: 'tersimpan',
-  env: 'dari environment / .env',
-  default: 'bawaan',
-  unset: 'belum diatur',
+  db: 'saved',
+  env: 'from environment / .env',
+  default: 'default',
+  unset: 'not set',
 }
 
 export function SettingsPage() {
@@ -28,14 +28,14 @@ export function SettingsPage() {
     if (error) return setStatus(errorMessage(error))
     setItems(data)
     setDraft({})
-    setStatus('Tersimpan.')
+    setStatus('Saved.')
   }
 
   const reset = async (key: string) => {
     const { data, error } = await api.PATCH('/api/v1/settings', { body: { [key]: null } })
     if (error) return setStatus(errorMessage(error))
     setItems(data)
-    setStatus('Dikembalikan ke nilai environment / bawaan.')
+    setStatus('Reverted to the environment / default value.')
   }
 
   const check = async () => {
@@ -47,7 +47,7 @@ export function SettingsPage() {
     setChecks(data)
   }
 
-  if (!items) return <span className="loading loading-spinner" aria-label="Memuat" />
+  if (!items) return <span className="loading loading-spinner" aria-label="Loading" />
   const groups = [...new Set(items.map((it) => it.group))]
   const open = tab || groups[0]
 
@@ -57,15 +57,15 @@ export function SettingsPage() {
       <Accounts />
       <Card
         id="settings-title"
-        title="Konfigurasi"
+        title="Configuration"
         actions={
           <button type="button" className="btn btn-sm" onClick={check} disabled={checking}>
-            {checking ? 'Menguji...' : 'Uji koneksi AI'}
+            {checking ? 'Testing...' : 'Test AI connection'}
           </button>
         }
       >
         <form onSubmit={save} className="space-y-1">
-          <div role="tablist" aria-label="Kategori" className="tabs tabs-border overflow-x-auto">
+          <div role="tablist" aria-label="Categories" className="tabs tabs-border overflow-x-auto">
             {groups.map((g) => {
               // Unsaved edits survive switching tabs; the count keeps them visible
               const edited = items.filter((it) => it.group === g && it.key in draft).length
@@ -121,7 +121,7 @@ export function SettingsPage() {
               className="btn btn-primary"
               disabled={Object.keys(draft).length === 0}
             >
-              Simpan
+              Save
             </button>
             {status && (
               <p role="status" className="text-sm">
@@ -131,11 +131,11 @@ export function SettingsPage() {
           </div>
         </form>
         {checks && (
-          <ul className="list rounded-box border border-base-300" aria-label="Hasil uji koneksi">
+          <ul className="list rounded-box border border-base-300" aria-label="Connection test results">
             {checks.map((c) => (
               <li key={c.task} className="list-row items-center">
                 <span className={`badge badge-sm ${c.ok ? 'badge-success' : 'badge-error'}`}>
-                  {c.ok ? 'OK' : 'Gagal'}
+                  {c.ok ? 'OK' : 'Failed'}
                 </span>
                 <div className="list-col-grow min-w-0">
                   <div>
@@ -159,7 +159,7 @@ function Accounts() {
   const [params] = useSearchParams()
   const [status, setStatus] = useState(
     params.get('error') ??
-      (params.get('connected') ? `${PLATFORM_LABEL[params.get('connected')!]} terhubung.` : ''),
+      (params.get('connected') ? `${PLATFORM_LABEL[params.get('connected')!]} connected.` : ''),
   )
 
   const load = () => api.GET('/api/v1/accounts').then(({ data }) => setAccounts(data))
@@ -178,7 +178,7 @@ function Accounts() {
   const disconnect = async (platform: string) => {
     if (
       !confirm(
-        `Putuskan ${PLATFORM_LABEL[platform]}? Post terjadwal yang sudah terunggah tetap tayang.`,
+        `Disconnect ${PLATFORM_LABEL[platform]}? Scheduled posts already uploaded still go live.`,
       )
     )
       return
@@ -187,7 +187,7 @@ function Accounts() {
   }
 
   return (
-    <Card id="accounts-title" title="Akun posting">
+    <Card id="accounts-title" title="Posting accounts">
       <ul className="grid gap-3 sm:grid-cols-2">
         {Object.entries(PLATFORM_LABEL).map(([platform, label]) => {
           const account = accounts?.find((a) => a.platform === platform)
@@ -199,16 +199,16 @@ function Accounts() {
               <div className="min-w-0">
                 <strong>{label}</strong>
                 <div className="truncate text-xs text-base-content/60">
-                  {account ? account.name : 'Belum terhubung'}
+                  {account ? account.name : 'Not connected'}
                 </div>
               </div>
               {account ? (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => disconnect(platform)}>
-                  Putuskan
+                  Disconnect
                 </button>
               ) : (
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => connect(platform)}>
-                  Hubungkan
+                  Connect
                 </button>
               )}
             </li>
@@ -216,7 +216,7 @@ function Accounts() {
         })}
       </ul>
       <p className="text-xs text-base-content/60">
-        Isi client ID dan secret di Konfigurasi dulu. Redirect URI:{' '}
+        Fill in the client ID and secret under Configuration › Publishing first. Redirect URI:{' '}
         <code className="break-all">{`${window.location.origin}/api/v1/accounts/<platform>/callback`}</code>
       </p>
       {status && (

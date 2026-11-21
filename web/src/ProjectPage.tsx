@@ -89,13 +89,13 @@ export function ProjectPage() {
   if (project === null)
     return (
       <p>
-        Project tidak ditemukan.{' '}
+        Project not found.{' '}
         <Link to="/" className="link">
-          Kembali
+          Back
         </Link>
       </p>
     )
-  if (!project) return <span className="loading loading-spinner" aria-label="Memuat" />
+  if (!project) return <span className="loading loading-spinner" aria-label="Loading" />
 
   return (
     <>
@@ -104,7 +104,7 @@ export function ProjectPage() {
           <div className="breadcrumbs p-0 text-sm">
             <ul>
               <li>
-                <Link to="/">Project</Link>
+                <Link to="/">Projects</Link>
               </li>
               <li className="truncate">{project.name}</li>
             </ul>
@@ -113,15 +113,15 @@ export function ProjectPage() {
         </div>
         {busy ? (
           <button type="button" className="btn btn-outline btn-error" onClick={cancel}>
-            Batalkan
+            Cancel
           </button>
         ) : (
           <div className="flex gap-2">
             <button type="button" className="btn" onClick={() => run(previewFrom, 'preview')}>
-              Pratinjau
+              Preview
             </button>
             <button type="button" className="btn btn-primary" onClick={() => run()}>
-              Jalankan
+              Run
             </button>
           </div>
         )}
@@ -132,7 +132,7 @@ export function ProjectPage() {
         </p>
       )}
 
-      <nav aria-label="Segment pipeline">
+      <nav aria-label="Pipeline steps">
         <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {steps.map((s, i) => (
             <li key={s.step}>
@@ -176,7 +176,7 @@ export function ProjectPage() {
               </h2>
               {!busy && (
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => run(current.step)}>
-                  Jalankan ulang dari sini
+                  Rerun from here
                 </button>
               )}
             </div>
@@ -245,11 +245,11 @@ function SceneGrid({
   scenes: Scene[]
   described?: boolean
 }) {
-  if (scenes.length === 0) return <Empty>Scene muncul setelah analisis selesai.</Empty>
+  if (scenes.length === 0) return <Empty>Scenes appear once analysis is done.</Empty>
   return (
     <ul
       className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4"
-      aria-label={`${scenes.length} scene`}
+      aria-label={`${scenes.length} scenes`}
     >
       {scenes.map((sc) => (
         <li key={sc.id} className="grid content-start gap-1 text-sm">
@@ -271,7 +271,7 @@ function SceneGrid({
                 <span className="text-xs text-base-content/60">{sc.tags?.join(', ')}</span>
               </>
             ) : (
-              <span className="text-error">{sc.tag_error ?? 'Belum dideskripsi'}</span>
+              <span className="text-error">{sc.tag_error ?? 'Not described yet'}</span>
             ))}
         </li>
       ))}
@@ -293,7 +293,7 @@ function VoicePanel({ projectId, run }: { projectId: string; run: StepRun }) {
       .then((data) => setSegments(data?.segments ?? []))
   }, [projectId, version])
 
-  if (!version) return <Empty>Narasi muncul setelah step ini selesai.</Empty>
+  if (!version) return <Empty>Narration appears once this step is done.</Empty>
   const seek = (t: number) => {
     if (!audio.current) return
     audio.current.currentTime = t
@@ -306,7 +306,7 @@ function VoicePanel({ projectId, run }: { projectId: string; run: StepRun }) {
         controls
         className="w-full"
         src={`${fileUrl(projectId, 'voice.wav')}?v=${version}`}
-        aria-label="Narasi"
+        aria-label="Narration"
       />
       <ol className="list rounded-box border border-base-300">
         {segments.map((seg, i) => (
@@ -327,7 +327,7 @@ function VoicePanel({ projectId, run }: { projectId: string; run: StepRun }) {
 }
 
 function VideoResult({ projectId, run, name }: { projectId: string; run: StepRun; name: string }) {
-  if (run.status !== 'done') return <Empty>Video muncul setelah step ini selesai.</Empty>
+  if (run.status !== 'done') return <Empty>Video appears once this step is done.</Empty>
   const url = `${fileUrl(projectId, `${run.step}.mp4`)}?v=${run.finished_at}`
   return (
     <div className="flex flex-col items-center gap-4">
@@ -339,7 +339,7 @@ function VideoResult({ projectId, run, name }: { projectId: string; run: StepRun
       />
       {run.step === 'render' && (
         <a href={url} download={`${name}.mp4`} className="btn btn-primary">
-          Unduh video
+          Download video
         </a>
       )}
     </div>
@@ -407,21 +407,21 @@ function MediaPanel({
       </h3>
       <form onSubmit={addSource} className="flex flex-wrap gap-2">
         <label htmlFor="media-source" className="sr-only">
-          URL atau path file
+          URL or file path
         </label>
         <input
           id="media-source"
           className="input min-w-0 flex-1 basis-64"
-          placeholder="URL video (YouTube, dll.) atau path file di komputer ini"
+          placeholder="Video URL (YouTube, etc.) or a file path on this computer"
           value={source}
           onChange={(e) => setSource(e.target.value)}
           required
         />
         <button type="submit" className="btn btn-primary" disabled={busy || disabled}>
-          Tambah
+          Add
         </button>
         <label className={`btn ${busy || disabled ? 'btn-disabled' : ''}`}>
-          Unggah
+          Upload
           <input
             type="file"
             accept="video/*"
@@ -431,7 +431,7 @@ function MediaPanel({
           />
         </label>
       </form>
-      {busy && <span className="loading loading-dots loading-sm" aria-label="Memproses" />}
+      {busy && <span className="loading loading-dots loading-sm" aria-label="Processing" />}
       {error && (
         <p role="alert" className="alert alert-error">
           {error}
@@ -447,12 +447,12 @@ function MediaPanel({
                   {m.status}
                   {m.duration ? ` · ${formatTime(m.duration)}` : ''}
                   {m.width ? ` · ${m.width}×${m.height}` : ''}
-                  {` · ${m.scene_count} scene`}
+                  {` · ${m.scene_count} scenes`}
                   {m.error ? ` · ${m.error}` : ''}
                 </div>
                 {m.file && (
                   <details className="mt-1">
-                    <summary className="cursor-pointer text-sm link link-hover">Putar</summary>
+                    <summary className="cursor-pointer text-sm link link-hover">Play</summary>
                     <video
                       controls
                       preload="none"
@@ -469,7 +469,7 @@ function MediaPanel({
                 onClick={() => remove(m)}
                 disabled={disabled}
               >
-                Hapus<span className="sr-only"> media</span>
+                Delete<span className="sr-only"> media</span>
               </button>
             </li>
           ))}
@@ -528,7 +528,7 @@ function ScriptPanel({
       body: brief,
     })
     if (data) onProject(data)
-    setStatus(error ? errorMessage(error) : 'Bahan naskah disimpan.')
+    setStatus(error ? errorMessage(error) : 'Script brief saved.')
   }
 
   const saveScript = async () => {
@@ -541,23 +541,23 @@ function ScriptPanel({
       setText(saved.current)
       setSavedText(saved.current)
     }
-    setStatus(error ? errorMessage(error) : 'Naskah disimpan. Jalankan lagi untuk membuat suara.')
+    setStatus(error ? errorMessage(error) : 'Script saved. Run again to generate the voice.')
   }
 
   return (
     <section aria-labelledby="script-title" className="grid gap-6 lg:grid-cols-[2fr_3fr]">
       <form onSubmit={saveBrief} className="space-y-1">
         <h3 id="script-title" className="font-semibold">
-          Bahan naskah
+          Script brief
         </h3>
         <fieldset className="fieldset">
           <label htmlFor="brief-topic" className="fieldset-legend">
-            Topik
+            Topic
           </label>
           <input
             id="brief-topic"
             className="input w-full"
-            placeholder="Kosongkan agar AI menentukan dari scene"
+            placeholder="Leave empty to let AI pick one from the scenes"
             value={brief.topic}
             onChange={(e) => setBrief({ ...brief, topic: e.target.value })}
           />
@@ -579,12 +579,12 @@ function ScriptPanel({
             ))}
           </select>
           <span className="label whitespace-normal">
-            {templates[brief.template] || 'Pakai instruksi di bawah.'}
+            {templates[brief.template] || 'Uses the instructions below.'}
           </span>
         </fieldset>
         <fieldset className="fieldset">
           <label htmlFor="brief-instructions" className="fieldset-legend">
-            Instruksi tambahan
+            Extra instructions
           </label>
           <textarea
             id="brief-instructions"
@@ -596,7 +596,7 @@ function ScriptPanel({
         </fieldset>
         <fieldset className="fieldset">
           <label htmlFor="brief-music" className="fieldset-legend">
-            Musik latar
+            Background music
           </label>
           <select
             id="brief-music"
@@ -604,7 +604,7 @@ function ScriptPanel({
             value={brief.music}
             onChange={(e) => setBrief({ ...brief, music: e.target.value })}
           >
-            <option value="">Tanpa musik</option>
+            <option value="">No music</option>
             {moods.map((m) => (
               <option key={m} value={m}>
                 {m}
@@ -612,29 +612,29 @@ function ScriptPanel({
             ))}
           </select>
           <span className="label whitespace-normal">
-            Mood = folder lagu di data dir, <code>music/&lt;mood&gt;/</code>.
+            Mood = a song folder in the data dir, <code>music/&lt;mood&gt;/</code>.
           </span>
         </fieldset>
         <button type="submit" className="btn mt-3" disabled={disabled}>
-          Simpan bahan
+          Save brief
         </button>
       </form>
 
       <div className="space-y-1">
         <fieldset className="fieldset">
           <label htmlFor="script-text" className="fieldset-legend text-base">
-            Naskah
+            Script
           </label>
           <textarea
             id="script-text"
             className="textarea w-full font-mono"
             rows={14}
-            placeholder={'# Judul\n\nParagraf pertama narasi.\n\nParagraf kedua.'}
+            placeholder={'# Title\n\nFirst narration paragraph.\n\nSecond paragraph.'}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
           <span className="label whitespace-normal">
-            Baris pertama judul (# ...), lalu satu paragraf per segmen.
+            First line is the title (# ...), then one paragraph per segment.
           </span>
         </fieldset>
         <button
@@ -643,7 +643,7 @@ function ScriptPanel({
           onClick={saveScript}
           disabled={disabled || text === savedText}
         >
-          Simpan naskah
+          Save script
         </button>
         {status && (
           <p role="status" className="text-sm">
@@ -700,14 +700,14 @@ function TimelinePanel({
       setOrder(data.clips.map((_, i) => i))
       onSaved()
     }
-    setStatus(error ? errorMessage(error) : 'Urutan disimpan. Jalankan pratinjau untuk melihat.')
+    setStatus(error ? errorMessage(error) : 'Order saved. Run preview to see it.')
   }
 
   return (
     <section aria-labelledby="timeline-title" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="timeline-title" className="font-semibold">
-          Timeline ({timeline.clips.length} klip)
+          Timeline ({timeline.clips.length} clips)
         </h3>
         <button
           type="button"
@@ -715,11 +715,11 @@ function TimelinePanel({
           onClick={save}
           disabled={disabled || !changed}
         >
-          Simpan urutan
+          Save order
         </button>
       </div>
       <p className="text-sm text-base-content/60">
-        Narasi tetap di tempatnya; tombol naik/turun menukar footage yang tampil.
+        Narration stays in place; up/down swaps the footage shown.
       </p>
       {status && (
         <p role="status" className="text-sm">
@@ -754,7 +754,7 @@ function TimelinePanel({
                   className="btn btn-sm join-item"
                   onClick={() => move(i, -1)}
                   disabled={disabled || i === 0}
-                  aria-label={`Naikkan klip ${i + 1}`}
+                  aria-label={`Move clip ${i + 1} up`}
                 >
                   ↑
                 </button>
@@ -763,7 +763,7 @@ function TimelinePanel({
                   className="btn btn-sm join-item"
                   onClick={() => move(i, 1)}
                   disabled={disabled || i === order.length - 1}
-                  aria-label={`Turunkan klip ${i + 1}`}
+                  aria-label={`Move clip ${i + 1} down`}
                 >
                   ↓
                 </button>
@@ -839,7 +839,7 @@ function DiscoverPanel({
     setBusy(false)
     if (error) return setStatus(errorMessage(error))
     setResults(results?.map((r) => (picked.includes(r.url) ? { ...r, imported: true } : r)))
-    setStatus(`${picked.length} klip ditambahkan. Jalankan untuk mengunduh.`)
+    setStatus(`${picked.length} clips added. Run to download them.`)
     setPicked([])
     onImported()
   }
@@ -850,17 +850,17 @@ function DiscoverPanel({
   return (
     <section aria-labelledby="discover-title" className="space-y-3 border-t border-base-300 pt-6">
       <h3 id="discover-title" className="font-semibold">
-        Cari footage
+        Find footage
       </h3>
       <form onSubmit={search} className="space-y-3 rounded-box bg-base-200 p-4">
         <label htmlFor="discover-q" className="sr-only">
-          Kata kunci
+          Keywords
         </label>
         <div className="join w-full">
           <input
             id="discover-q"
             className="input join-item w-full"
-            placeholder="Kata kunci, mis. pembuatan keris"
+            placeholder="Keywords, e.g. keris forging"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             required
@@ -870,11 +870,11 @@ function DiscoverPanel({
             className="btn btn-primary join-item"
             disabled={busy || sources.length === 0}
           >
-            {busy ? 'Mencari...' : 'Cari'}
+            {busy ? 'Searching...' : 'Search'}
           </button>
         </div>
         <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
-          <legend className="sr-only">Sumber</legend>
+          <legend className="sr-only">Sources</legend>
           {SOURCES.map((src) => (
             <label key={src} className="label cursor-pointer text-sm text-base-content">
               <input
@@ -889,13 +889,13 @@ function DiscoverPanel({
         </fieldset>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
           <label className="flex items-center gap-2">
-            Durasi
+            Duration
             <input
               type="number"
               min={0}
               className="input input-sm w-20"
               placeholder="min"
-              aria-label="Durasi minimum (detik)"
+              aria-label="Minimum duration (seconds)"
               value={minDuration}
               onChange={(e) => setMinDuration(e.target.value)}
             />
@@ -904,12 +904,12 @@ function DiscoverPanel({
               type="number"
               min={0}
               className="input input-sm w-20"
-              placeholder="maks"
-              aria-label="Durasi maksimum (detik)"
+              placeholder="max"
+              aria-label="Maximum duration (seconds)"
               value={maxDuration}
               onChange={(e) => setMaxDuration(e.target.value)}
             />
-            detik
+            sec
           </label>
           <label className="label cursor-pointer whitespace-normal text-base-content">
             <input
@@ -918,7 +918,7 @@ function DiscoverPanel({
               checked={freeOnly}
               onChange={() => setFreeOnly(!freeOnly)}
             />
-            Hanya lisensi bebas (boleh diedit & dimonetisasi)
+            Free licenses only (editable & monetizable)
           </label>
           <label className="label cursor-pointer whitespace-normal text-base-content">
             <input
@@ -927,7 +927,7 @@ function DiscoverPanel({
               checked={hideImported}
               onChange={() => setHideImported(!hideImported)}
             />
-            Sembunyikan yang sudah diimpor
+            Hide already imported
           </label>
         </div>
       </form>
@@ -941,18 +941,18 @@ function DiscoverPanel({
           {status}
         </p>
       )}
-      {results && results.length === 0 && <Empty>Tidak ada hasil.</Empty>}
+      {results && results.length === 0 && <Empty>No results.</Empty>}
       {results && results.length > 0 && (
         <>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm text-base-content/60">{results.length} hasil</span>
+            <span className="text-sm text-base-content/60">{results.length} results</span>
             <button
               type="button"
               className="btn btn-primary btn-sm"
               onClick={importPicked}
               disabled={disabled || busy || picked.length === 0}
             >
-              Impor {picked.length || ''} klip
+              Import {picked.length || ''} clips
             </button>
           </div>
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
@@ -991,16 +991,16 @@ function DiscoverPanel({
                   </span>
                   <div className="flex flex-wrap items-center gap-1">
                     <span className={`badge badge-sm ${f.free ? 'badge-success' : 'badge-ghost'}`}>
-                      {f.free ? 'Lisensi bebas' : f.license}
+                      {f.free ? 'Free license' : f.license}
                     </span>
-                    {f.imported && <span className="badge badge-sm badge-info">sudah diimpor</span>}
+                    {f.imported && <span className="badge badge-sm badge-info">imported</span>}
                     <a
                       className="link link-hover ml-auto"
                       href={f.page}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      Buka sumber
+                      View source
                     </a>
                   </div>
                 </div>

@@ -25,11 +25,11 @@ export default function App() {
             </Link>
             {version && <span className="text-xs text-base-content/60">v{version}</span>}
           </div>
-          <nav aria-label="Utama">
+          <nav aria-label="Main">
             <ul className="menu menu-horizontal menu-sm gap-1 p-0">
               <li>
                 <NavLink to="/" end className={navClass}>
-                  Project
+                  Projects
                 </NavLink>
               </li>
               <li>
@@ -50,7 +50,7 @@ export default function App() {
           <Route path="/projects/:id" element={<ProjectPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/jobs" element={<JobsPage />} />
-          <Route path="*" element={<p>Halaman tidak ditemukan.</p>} />
+          <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>
     </div>
@@ -66,7 +66,7 @@ function QueueIndicator() {
       Jobs
       {queue.length > 0 && (
         <span className={`badge badge-sm ${running ? 'badge-primary' : 'badge-ghost'}`}>
-          {running} berjalan · {waiting} antre
+          {running} running · {waiting} queued
         </span>
       )}
     </NavLink>

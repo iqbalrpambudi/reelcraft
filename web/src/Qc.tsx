@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { api, errorMessage, type QcReport } from './api/client'
 
 const SEVERITY_LABEL: Record<string, string> = {
-  blocker: 'penghalang',
-  major: 'penting',
-  minor: 'saran',
+  blocker: 'blocker',
+  major: 'major',
+  minor: 'minor',
 }
 const SEVERITY_TONE: Record<string, string> = {
   blocker: 'badge-error',
@@ -50,7 +50,7 @@ export function QcPanel({
     if (error) return setStatus(errorMessage(error))
     setReport(data)
     setStatus(
-      data.fixes.length ? `Diperbaiki: ${data.fixes.join('; ')}.` : 'Tidak ada yang diubah.',
+      data.fixes.length ? `Fixed: ${data.fixes.join('; ')}.` : 'Nothing changed.',
     )
     onFixed()
   }
@@ -67,20 +67,20 @@ export function QcPanel({
         <div className="flex gap-2">
           {step === 'script' && fixable && (
             <button type="button" className="btn btn-sm" onClick={fix} disabled={disabled}>
-              Perbaiki otomatis
+              Auto-fix
             </button>
           )}
           <button type="button" className="btn btn-ghost btn-sm" onClick={recheck} disabled={disabled}>
-            Cek ulang
+            Recheck
           </button>
         </div>
       </div>
       {!report ? (
         <p className="text-sm text-base-content/60">
-          Belum dicek. QC jalan otomatis setelah step ini selesai.
+          Not checked yet. QC runs automatically once this step is done.
         </p>
       ) : report.issues.length === 0 ? (
-        <p className="text-sm text-success">Lolos, tidak ada catatan.</p>
+        <p className="text-sm text-success">Passed, no notes.</p>
       ) : (
         <ul className="space-y-1 text-sm">
           {report.issues.map((i, n) => (
@@ -95,7 +95,7 @@ export function QcPanel({
       )}
       {report && report.fixes.length > 0 && !status && (
         <p className="text-sm text-base-content/60">
-          Diperbaiki otomatis: {report.fixes.join('; ')}.
+          Auto-fixed: {report.fixes.join('; ')}.
         </p>
       )}
       {status && (
