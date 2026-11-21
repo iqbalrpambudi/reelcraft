@@ -66,7 +66,7 @@ Bila model teks sering lambat atau tidak menjawab, ganti ke `google:gemini-flash
 
 Klik kartu step untuk melihat dan mengubah hasilnya: edit naskah, putar suara per kalimat, ubah urutan klip, putar pratinjau. **Jalankan ulang dari sini** mengulang step itu dan semua sesudahnya. **Pratinjau** menjalankan sampai pratinjau saja, untuk mengecek potongan sebelum render penuh.
 
-Musik latar: taruh file audio di `~/.reelcraft/music/<mood>/`, misalnya `~/.reelcraft/music/santai/lagu.mp3`. Setiap folder menjadi satu pilihan mood. Tampilan subtitle, background (blur, cover, atau warna), watermark, dan model whisper diatur di Settings.
+Musik latar: taruh file audio di `~/.reelcraft/music/<mood>/`, misalnya `~/.reelcraft/music/santai/lagu.mp3`. Setiap folder menjadi satu pilihan mood. Tampilan subtitle, background (smart: crop otomatis ke subjek, blur, cover, atau warna), watermark, dan model whisper diatur di Settings.
 
 ### QC (kontrol kualitas)
 

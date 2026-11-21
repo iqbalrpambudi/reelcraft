@@ -49,24 +49,41 @@ def sample_video(tmp_path_factory) -> Path:
 
 
 def _describe_every_image(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-    images = sum(
+    scenes = [
+        {"image": i, "description": f"Gambar {i}", "tags": ["uji"]}
+        for i in range(1, _count_images(messages) + 1)
+    ]
+    return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"scenes": scenes})])
+
+
+def _count_images(messages: list[ModelMessage]) -> int:
+    return sum(
         isinstance(c, BinaryContent)
         for part in messages[-1].parts
         for c in (getattr(part, "content", None) or [])
         if not isinstance(getattr(part, "content", None), str)
     )
-    scenes = [
-        {"image": i, "description": f"Gambar {i}", "tags": ["uji"]} for i in range(1, images + 1)
+
+
+def _frame_every_image(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    region = {"label": "uji", "box": [0, 500, 1000, 1000], "weight": 3}
+    items = [
+        {"image": i, "focus": "process", "regions": [region]}
+        for i in range(1, _count_images(messages) + 1)
     ]
-    return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"scenes": scenes})])
+    return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"items": items})])
 
 
 @pytest.fixture(autouse=True)
 def offline_vision(monkeypatch) -> None:
-    """Pipeline runs in tests never reach a real AI provider; tests may override this."""
-    from reelcraft.pipeline.steps import tag
+    """Pipeline runs in tests never reach a real AI provider or download a model; tests may
+    override this."""
+    from reelcraft.media import framing
+    from reelcraft.pipeline.steps import render, tag
 
     monkeypatch.setattr(tag, "model_for", lambda task: FunctionModel(_describe_every_image))
+    monkeypatch.setattr(render, "model_for", lambda task: FunctionModel(_frame_every_image))
+    monkeypatch.setattr(framing, "_face_model", lambda: None)
 
 
 FAKE_SCRIPT = {"title": "Judul uji", "segments": ["Tahukah kamu warna ini?", "Ini scene kedua."]}

@@ -7,7 +7,7 @@ from reelcraft.core.errors import ReelcraftError
 from reelcraft.media import render, subtitles
 from reelcraft.media.probe import probe
 from reelcraft.pipeline import runner
-from reelcraft.pipeline.steps.render import OUTPUT, PREVIEW
+from reelcraft.pipeline.steps.render import FRAMING, OUTPUT, PREVIEW
 from reelcraft.services import media, projects
 from reelcraft.services.projects import ProjectCreate, ProjectUpdate
 from reelcraft.storage import music, settings
@@ -39,7 +39,7 @@ def test_background_must_be_known():
         render.check_background("hijau")
 
 
-@pytest.mark.parametrize("background", ["blur", "#000000"])
+@pytest.mark.parametrize("background", ["smart", "blur", "#000000"])
 def test_pipeline_renders_a_vertical_video_with_the_narration(sample_video, background):
     with session_scope() as s:
         pid = projects.create(s, ProjectCreate(name="p")).id
@@ -56,6 +56,8 @@ def test_pipeline_renders_a_vertical_video_with_the_narration(sample_video, back
     assert info.duration == pytest.approx(1.0, abs=0.1)  # the narration, not the 4 s source
     assert probe(project_dir(pid) / PREVIEW).width == 540
     assert sorted(p.name for p in project_dir(pid).iterdir() if p.suffix == ".work") == []
+    # smart: the AI's focus is asked once and the crop cached for the next render
+    assert (project_dir(pid) / FRAMING).is_file() == (background == "smart")
 
 
 def _track(mood: str, seconds: float = 0.4) -> None:

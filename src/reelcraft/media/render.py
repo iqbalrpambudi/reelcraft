@@ -3,6 +3,7 @@ import subprocess
 from pathlib import Path
 
 from reelcraft.core.errors import ReelcraftError
+from reelcraft.media.framing import Frame
 from reelcraft.media.subtitles import HEIGHT, WIDTH
 from reelcraft.media.tools import require
 
@@ -22,9 +23,11 @@ def _encode(preview: bool, preset: str, crf: int) -> tuple[str, ...]:
 
 
 def check_background(background: str) -> None:
-    if background not in ("blur", "cover") and not re.fullmatch(r"#[0-9a-fA-F]{6}", background):
+    if background not in ("smart", "blur", "cover") and not re.fullmatch(
+        r"#[0-9a-fA-F]{6}", background
+    ):
         raise ReelcraftError(
-            f"Background '{background}' tidak dikenal. Pilihan: blur, cover, #RRGGBB"
+            f"Background '{background}' tidak dikenal. Pilihan: smart, blur, cover, #RRGGBB"
         )
 
 
@@ -36,21 +39,27 @@ def clip(
     slot: float,
     background: str,
     preview: bool = False,
+    frame: Frame | None = None,
 ) -> None:
     """`length` s of `src` from `start`, sped up or slowed to fill `slot` s, as a 9:16 frame:
-    blur (the clip over a blurred copy of itself), cover (cropped to fill), or a #RRGGBB colour."""
+    blur (the clip over a blurred copy of itself), smart (blur, the clip first cropped to `frame`),
+    cover (cropped to fill), or a #RRGGBB colour."""
     w, h = _size(preview)
     cover = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}"
     contain = f"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2"
     fit = f"trim=duration={length:.4f},setpts={slot / length:.5f}*(PTS-STARTPTS)"
     # A source ending early would leave the slot short and the voice drifting: hold the last frame
     tail = f"setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration={slot:.3f}"
-    if background == "blur":
+    if background in ("blur", "smart"):
+        crop = ""
+        if background == "smart" and frame and frame.width < 1:
+            x = f"{frame.start:.4f}+{frame.end - frame.start:.4f}*min(t/{slot:.3f}\\,1)"
+            crop = f"crop=trunc(iw*{frame.width:.4f}/2)*2:ih:'iw*({x})':0,"
         graph = (
             f"[0:v]{fit},split[a][b];"
             f"[a]{cover},boxblur={28 // (PREVIEW if preview else 1)}:6,"
             "eq=brightness=-0.08:saturation=0.85[bg];"
-            f"[b]{contain}[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,{tail}[v]"
+            f"[b]{crop}{contain}[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,{tail}[v]"
         )
     elif background == "cover":
         graph = f"[0:v]{fit},{cover},{tail}[v]"

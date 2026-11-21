@@ -80,8 +80,8 @@ _GROUPS: dict[str, list[Spec]] = {
         Spec(
             "background",
             "Video background",
-            default="blur",
-            help="Fills the 9:16 frame: blur (blurred video), cover (cropped to fill), or #RRGGBB.",
+            default="smart",
+            help="smart (crops to the subject), blur, cover (cropped to fill), or #RRGGBB.",
         ),
         Spec("watermark", "Watermark", help="Text in the top-right corner. Leave empty for none."),
     ],

@@ -1,10 +1,18 @@
+import asyncio
+import hashlib
 import json
 import shutil
+from dataclasses import asdict
+from itertools import batched
+from pathlib import Path
 
+import structlog
 from sqlalchemy import select
 
+from reelcraft.ai import framing as ai_framing
+from reelcraft.ai.models import model_for
 from reelcraft.core.errors import ReelcraftError
-from reelcraft.media import render, subtitles
+from reelcraft.media import framing, render, subtitles
 from reelcraft.pipeline.context import StepContext
 from reelcraft.pipeline.steps import edit, voice
 from reelcraft.storage import music, settings
@@ -12,6 +20,10 @@ from reelcraft.storage.db import session_scope
 from reelcraft.storage.models import Media, Project
 
 OUTPUT, PREVIEW = "render.mp4", "preview.mp4"
+FRAMING = "framing.json"  # crop per clip, shared by preview and render
+BATCH = 8  # shots per AI request
+
+log = structlog.get_logger(__name__)
 
 
 def preview(ctx: StepContext) -> None:
@@ -52,23 +64,29 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
         json.loads(timings_file.read_text())["segments"], font, color, work / "subs.ass"
     )
     clips = timeline["clips"]
-    chunks = []
-    for i, c in enumerate(clips):
-        ctx.progress(i * 85 // len(clips), f"Klip {i + 1}/{len(clips)}")
+    sources = []
+    for c in clips:
         src = files.get(c["media_id"])
         if not src:
             raise ReelcraftError(
                 "Media untuk timeline ini sudah dihapus. Jalankan ulang step edit."
             )
+        sources.append(ctx.dir / src)
+    frames = _frames(ctx, clips, sources) if background == "smart" else [None] * len(clips)
+    base = 40 if background == "smart" else 0
+    chunks = []
+    for i, (c, src) in enumerate(zip(clips, sources, strict=True)):
+        ctx.progress(base + i * (85 - base) // len(clips), f"Klip {i + 1}/{len(clips)}")
         chunks.append(work / f"{i:04d}.mp4")
         render.clip(
-            ctx.dir / src,
+            src,
             chunks[-1],
             c["source_start"],
             c["source_end"] - c["source_start"],
             c["end"] - c["start"],
             background,
             preview,
+            frames[i],
         )
     ctx.progress(85, "Menggabung klip")
     render.concat(chunks, work / "video.mp4")
@@ -78,3 +96,65 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
     )
     (work / output).replace(ctx.dir / output)  # the old render stays until the new one is whole
     shutil.rmtree(work)
+
+
+def _frames(ctx: StepContext, clips: list[dict], sources: list[Path]) -> list[framing.Frame]:
+    """A crop per clip, cached by footage and narration so preview and render share it."""
+    keys = [
+        f"{c['media_id']}|{c['source_start']:.3f}|{c['source_end']:.3f}|"
+        + hashlib.sha1(c["text"].encode()).hexdigest()[:8]
+        for c in clips
+    ]
+    cache_file = ctx.dir / FRAMING
+    cache = json.loads(cache_file.read_text()) if cache_file.is_file() else {}
+    todo = [i for i, k in enumerate(keys) if k not in cache]
+    if todo:
+        ctx.progress(0, "Menilai fokus tiap klip (AI)")
+        focus = _focus(clips, sources, todo)
+        for n, i in enumerate(todo):
+            ctx.progress(5 + n * 35 // len(todo), f"Membingkai klip {n + 1}/{len(todo)}")
+            c, f = clips[i], focus.get(i)
+            regions = [
+                framing.Region(r.box[1] / 1000, r.box[3] / 1000, r.weight)
+                for r in (f.regions if f else [])
+                if len(r.box) == 4
+            ]
+            frame = framing.plan(
+                sources[i],
+                c["source_start"],
+                c["source_end"] - c["source_start"],
+                f.focus if f else None,
+                regions,
+            )
+            cache[keys[i]] = asdict(frame)
+        cache_file.write_text(json.dumps({k: cache[k] for k in keys}))
+    return [framing.Frame(**cache[k]) for k in keys]
+
+
+def _focus(clips: list[dict], sources: list[Path], todo: list[int]) -> dict[int, ai_framing.Focus]:
+    """What matters in each shot, per the vision model; empty where it can't say, so the crop
+    falls back to the image signals alone."""
+    shots = []
+    for i in todo:
+        c = clips[i]
+        image = framing.snapshot(sources[i], (c["source_start"] + c["source_end"]) / 2)
+        if image:
+            shots.append((i, image, c["text"]))
+    if not shots:
+        return {}
+    try:
+        model = model_for("vision")
+
+        async def ask() -> list[list[ai_framing.Focus | None]]:
+            return await asyncio.gather(
+                *(
+                    ai_framing.focus(model, [(img, text) for _, img, text in b])
+                    for b in batched(shots, BATCH)
+                )
+            )
+
+        answers = [a for batch in asyncio.run(ask()) for a in batch]
+    except ReelcraftError as e:
+        log.warning("render.framing_ai_failed", error=str(e))
+        return {}
+    return {i: a for (i, _, _), a in zip(shots, answers, strict=True) if a}
