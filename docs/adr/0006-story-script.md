@@ -38,3 +38,18 @@ Target narasi 40 dtk (9 kalimat, 4,5 dtk per kalimat).
 - Bila AI menulis jumlah kalimat yang berbeda, pasangan tidak disimpan dan pencocokan kata dipakai.
 - Pada salinan Reels 3: rentang memilih seluruh proses masak (scene 22-120), naskah 39,5 dtk,
   setiap segmen dibuka dengan scene yang sesuai.
+
+## Revisi: format naskah cliper-pro
+
+QC lanjutan: hook terbaik ("Mengapa memanggang ayam di luar saat musim dingin?") berakhir sebagai
+judul, yang tidak dibacakan, sehingga narasi terasa mulai dari baris kedua. Diselaraskan dengan
+cliper-pro:
+
+- AI naskah tidak menulis judul, hanya `core` (inti, tidak dibacakan) dan tepat N kalimat. Judul
+  `script.md` diambil dari kalimat pembuka.
+- Template hanya catatan gaya, terutama bentuk pembukanya: `auto` (AI memilih "Kenapa ...?",
+  "Alih-alih ..., justru ...", atau "Ini adalah cara ..."), `kenapa`, `proses`, `fakta`
+  (paradoks), `bebas`. Struktur dan aturan sama untuk semua gaya. Default project baru `auto`;
+  template lama (cerita, listicle, edukasi) diperlakukan sebagai `auto`.
+- Aturan cliper-pro dipakai utuh: penutup menjawab pembuka (bukan pertanyaan ke penonton), orang
+  ketiga, nada informatif, tanpa slang dan kata lebay.

@@ -87,7 +87,7 @@ def test_a_blocker_fails_the_step(sample_video, monkeypatch):
         pid = projects.create(s, ProjectCreate(name="p")).id
         media.add(s, pid, str(sample_video))
     # Everything the model wrote is a label: nothing is left to voice
-    nothing = {"core": "c", "title": "t", "segments": ["[MUSIK]", "Narator:"]}
+    nothing = {"core": "c", "lines": ["[MUSIK]", "Narator:"]}
     monkeypatch.setattr(
         script_step, "model_for", lambda task: TestModel(custom_output_args=nothing)
     )

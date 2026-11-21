@@ -18,7 +18,7 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(200))
     # Brief for the Script step: what the video is about and how to tell it
     topic: Mapped[str | None] = mapped_column(Text)
-    template: Mapped[str] = mapped_column(String(40), default="fakta")  # preset key
+    template: Mapped[str] = mapped_column(String(40), default="auto")  # preset key
     instructions: Mapped[str | None] = mapped_column(Text)  # custom, added to the preset
     music: Mapped[str | None] = mapped_column(String(100))  # mood folder; None = no music
     autopilot: Mapped[bool] = mapped_column(Boolean, default=False)  # made by, and posted by, it

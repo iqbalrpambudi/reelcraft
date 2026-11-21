@@ -86,11 +86,7 @@ def offline_vision(monkeypatch) -> None:
     monkeypatch.setattr(framing, "_face_model", lambda: None)
 
 
-FAKE_SCRIPT = {
-    "core": "Inti uji",
-    "title": "Judul uji",
-    "segments": ["Tahukah kamu warna ini?", "Ini scene kedua."],
-}
+FAKE_SCRIPT = {"core": "Inti uji", "lines": ["Tahukah kamu warna ini?", "Ini scene kedua."]}
 
 
 @pytest.fixture(autouse=True)

@@ -75,10 +75,11 @@ def run(ctx: StepContext) -> None:
             )
         )
     )
-    segments = [" ".join(seg.split()) for seg in draft.segments if seg.strip()]
+    segments = [" ".join(seg.split()) for seg in draft.lines if seg.strip()]
     if not segments:
         raise ReelcraftError("AI mengembalikan naskah kosong. Jalankan ulang step ini.")
-    script.save(ctx.project_id, script.Script(draft.title.strip(), segments))
+    # The opener is the hook, so it names the video too
+    script.save(ctx.project_id, script.Script(segments[0][:80], segments))
     # A model that added or merged a line would put every later line on the wrong shot
     same = len(segments) == len(shots)
     script.save_picks(

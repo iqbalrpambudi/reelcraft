@@ -72,7 +72,7 @@ def update(session: Session, project_id: str, data: ProjectUpdate) -> ProjectOut
     for required in ("name", "template"):
         if fields.get(required, "") is None:
             del fields[required]
-    if fields.get("template", "fakta") not in TEMPLATES:
+    if fields.get("template", "auto") not in TEMPLATES:
         raise ReelcraftError(f"Template tidak dikenal. Pilihan: {', '.join(TEMPLATES)}")
     for key in ("topic", "instructions", "music"):
         if key in fields:

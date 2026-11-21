@@ -50,7 +50,7 @@ Bila model teks sering lambat atau tidak menjawab, ganti ke `google:gemini-flash
 
 1. **Buat project** di halaman depan.
 2. **Ambil media**: tempel URL video (YouTube, dll.), path file, atau unggah. Atau pakai **Cari footage**: satu pencarian ke YouTube, Pexels, Pixabay, dan Archive.org, dengan filter durasi dan *lisensi bebas* (public domain, CC BY, CC BY-SA: boleh diedit dan dimonetisasi). Centang beberapa hasil lalu **Impor**.
-3. **Naskah**: isi *topik*, pilih *template* gaya narasi (fakta, cerita, listicle, edukasi, bebas), tambahkan instruksi bila perlu, dan pilih musik latar.
+3. **Naskah**: isi *topik*, pilih *template* gaya pembuka (auto, kenapa, proses, fakta, bebas), tambahkan instruksi bila perlu, dan pilih musik latar.
 4. Klik **Jalankan**. Pipeline berjalan berurutan dan progresnya tampil live:
 
 | Step | Isi |
@@ -119,7 +119,7 @@ Semua yang ada di dashboard juga ada di terminal. Id project boleh ditulis awala
 
 ```bash
 reelcraft project new "Pabrik korek api"
-reelcraft project brief 6c75 --topic "Cara korek api dibuat" --template fakta --music santai
+reelcraft project brief 6c75 --topic "Cara korek api dibuat" --template kenapa --music santai
 reelcraft media find 6c75 "match factory" --free        # cari footage
 reelcraft media find 6c75 "match factory" --add 1 --add 3
 reelcraft media add 6c75 ~/Videos/klip.mp4 https://youtu.be/...

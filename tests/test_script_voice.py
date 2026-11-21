@@ -32,7 +32,7 @@ def _status(pid: str, step: str) -> str:
 def _voiced(sample_video) -> str:
     with session_scope() as s:
         pid = projects.create(s, ProjectCreate(name="p")).id
-        projects.update(s, pid, ProjectUpdate(topic="Warna", template="cerita"))
+        projects.update(s, pid, ProjectUpdate(topic="Warna", template="kenapa"))
         media.add(s, pid, str(sample_video))
     assert runner.run(pid) == "done"
     return pid
@@ -58,8 +58,8 @@ def test_script_parse_roundtrip():
 
 def test_run_writes_script_audio_and_word_timings(sample_video):
     pid = _voiced(sample_video)
-    assert script.load(pid) == script.Script(
-        "Judul uji", ["Tahukah kamu warna ini?", "Ini scene kedua."]
+    assert script.load(pid) == script.Script(  # the opener names the video
+        "Tahukah kamu warna ini?", ["Tahukah kamu warna ini?", "Ini scene kedua."]
     )
     timings = json.loads((project_dir(pid) / voice.TIMINGS).read_text())
     assert timings["duration"] == 1.0
@@ -88,7 +88,7 @@ def test_brief_validates_template_and_stales_the_script(sample_video):
     with session_scope() as s:
         with pytest.raises(ReelcraftError, match="Template tidak dikenal"):
             projects.update(s, pid, ProjectUpdate(template="nope"))
-        projects.update(s, pid, ProjectUpdate(template="cerita"))  # unchanged: nothing reruns
+        projects.update(s, pid, ProjectUpdate(template="kenapa"))  # unchanged: nothing reruns
     assert _status(pid, "script") == "done"
     with session_scope() as s:
         out = projects.update(s, pid, ProjectUpdate(topic=" ", instructions="Lucu"))
@@ -130,8 +130,8 @@ def test_tts_settings_errors():
 def test_cli_brief_and_script_editor(sample_video, monkeypatch, tmp_path):
     pid = _voiced(sample_video)
     cli = CliRunner().invoke
-    out = cli(app, ["project", "brief", pid[:8], "--topic", "Laut", "--template", "edukasi"])
-    assert out.exit_code == 0 and "topik: Laut" in out.output and "edukasi" in out.output
+    out = cli(app, ["project", "brief", pid[:8], "--topic", "Laut", "--template", "proses"])
+    assert out.exit_code == 0 and "topik: Laut" in out.output and "proses" in out.output
     assert cli(app, ["project", "brief", pid[:8], "--template", "x"]).exit_code == 1
 
     editor = tmp_path / "editor.py"  # stands in for $EDITOR: edits the file it is given
@@ -200,7 +200,7 @@ def test_script_tells_one_story_with_one_shot_per_line(monkeypatch):
             out = {"start": 10, "end": 29, "hook": 28, "topic": "Memanggang daging"}
         else:
             n = prompts[-1].count(" -> ")
-            out = {"core": "c", "title": "t", "segments": [f"Kalimat {k}." for k in range(n)]}
+            out = {"core": "c", "lines": [f"Kalimat {k}." for k in range(n)]}
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, out)])
 
     monkeypatch.setattr(step, "model_for", lambda task: FunctionModel(answer))
