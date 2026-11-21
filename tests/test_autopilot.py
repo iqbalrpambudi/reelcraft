@@ -15,7 +15,9 @@ from reelcraft.storage.db import session_scope
 from reelcraft.storage.files import project_dir
 from reelcraft.storage.models import Account, Media, Post, Project, StepRun
 
-NOON = datetime(2026, 11, 21, 13, 0).astimezone()  # local time, after the 12:00 production
+# Local time, after the 12:00 production; in the future so scheduled posts stay valid
+NOON = (datetime.now() + timedelta(days=30)).replace(hour=13, minute=0, second=0, microsecond=0)
+NOON = NOON.astimezone()
 
 
 def _footage(url: str, free: bool, vertical: bool | None = None) -> FootageOut:
