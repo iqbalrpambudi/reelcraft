@@ -38,3 +38,17 @@ def download(url: str, dest_stem: Path, on_progress: Callable[[int], None]) -> P
     if not files:
         raise ReelcraftError(f"Gagal mengunduh {url}")
     return Path(files[0])
+
+
+def about(url: str) -> tuple[str, str]:
+    """Title and description of an online video, without downloading it."""
+    opts = {
+        "quiet": True,
+        "noprogress": True,
+        "skip_download": True,
+        "noplaylist": True,
+        "js_runtimes": {"deno": {}, "node": {}},
+    }
+    with YoutubeDL(opts) as ydl:  # pyright: ignore[reportArgumentType]
+        info = ydl.extract_info(url, download=False) or {}
+    return str(info.get("title") or ""), str(info.get("description") or "")

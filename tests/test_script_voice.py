@@ -174,3 +174,43 @@ def test_tts_pauses_are_capped_and_the_trailing_noise_burst_dropped():
     assert len(out) / rate == pytest.approx(2 * 0.5 + MAX_PAUSE + 2 * 0.15, abs=0.03)
     silence = hush(1).tobytes()
     assert tidy(silence, rate) == silence  # nothing heard: left alone
+
+
+def test_script_tells_one_story_with_one_shot_per_line(monkeypatch):
+    from pydantic_ai.messages import ModelResponse, ToolCallPart
+    from pydantic_ai.models.function import FunctionModel
+
+    from reelcraft.pipeline.steps import script as step
+    from reelcraft.storage.models import Media, Scene
+
+    with session_scope() as s:
+        pid = projects.create(s, ProjectCreate(name="p")).id
+        m = Media(project_id=pid, source="/v/Kebab desa.mp4", status="ready", duration=120)
+        s.add(m)
+        s.flush()
+        for i in range(30):  # 0-9 a farm, 10-29 the cooking
+            what = "kebun kubis" if i < 10 else "memanggang daging"
+            s.add(Scene(media_id=m.id, position=i, start=i * 4, end=i * 4 + 4, description=what))
+        runner.ensure_runs(s, pid)
+    prompts = []
+
+    def answer(messages, info):
+        prompts.append(str(messages[-1].parts[-1].content))
+        if info.output_tools[0].name.endswith("Story") or "rentang" in prompts[-1]:
+            out = {"start": 10, "end": 29, "hook": 28, "topic": "Memanggang daging"}
+        else:
+            n = prompts[-1].count(" -> ")
+            out = {"core": "c", "title": "t", "segments": [f"Kalimat {k}." for k in range(n)]}
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, out)])
+
+    monkeypatch.setattr(step, "model_for", lambda task: FunctionModel(answer))
+    step.run(StepContext(pid, "script", project_dir(pid)))
+    assert "Judul video sumber: Kebab desa" in prompts[0]
+    assert "Topik: Memanggang daging" in prompts[1] and "PEMBUKA" in prompts[1]
+    picks = script.load_picks(pid)
+    assert len(picks) == step.LINES
+    with session_scope() as s:
+        picked = [s.get(Scene, sid) for sid in picks.values()]
+    assert picked[0].position == 28  # the model's opener
+    assert all(sc.position >= 10 for sc in picked)  # nothing from the other subject
+    assert [sc.position for sc in picked[1:]] == sorted(sc.position for sc in picked[1:])

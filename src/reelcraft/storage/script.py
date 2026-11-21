@@ -1,3 +1,4 @@
+import json
 from dataclasses import dataclass
 
 from reelcraft.storage.files import project_dir
@@ -33,3 +34,16 @@ def save(project_id: str, script: Script) -> None:
     path = project_dir(project_id) / FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(to_text(script))
+
+
+PICKS = "script_scenes.json"  # segment text -> scene the script wrote it for
+
+
+def save_picks(project_id: str, picks: dict[str, str]) -> None:
+    (project_dir(project_id) / PICKS).write_text(json.dumps(picks))
+
+
+def load_picks(project_id: str) -> dict[str, str]:
+    """Keyed by text, so a segment edited by hand loses its pick and is matched by words."""
+    path = project_dir(project_id) / PICKS
+    return json.loads(path.read_text()) if path.is_file() else {}

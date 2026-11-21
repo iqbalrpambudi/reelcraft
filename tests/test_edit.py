@@ -107,3 +107,16 @@ def test_reorder_swaps_footage_but_keeps_slots(sample_video):
     assert (out[0]["focus"], out[0]["position"], out[1]["position"]) == ("process", "left", None)
     out = client.put(base, json={"order": [1, 0]}).json()["clips"]
     assert (out[1]["scene_id"], out[1]["position"]) == ("b", "left")
+
+
+def test_scenes_picked_by_the_script_open_their_segments():
+    # Farm intro first, then the cooking: lines about the grill must not land on the farm
+    shots = [Shot(f"s{i}", "m", i * 4.0, i * 4.0 + 4.0, f"adegan {i}") for i in range(20)]
+    segments = [(i * 4.0, i * 4.0 + 3.8, f"kalimat {i}") for i in range(4)]
+    pinned = {0: "s19", 1: "s12", 2: "s15", 3: "s17"}  # opener shows the ending first
+    clips = matching.match(matching.windows(segments, 16.0), shots, {"m": 80.0}, pinned)
+    firsts = {}
+    for c in clips:
+        firsts.setdefault(c.segment, c.scene_id)
+    assert firsts == pinned
+    assert [c.scene_id for c in clips].count("s19") == 1  # reserved for its own line

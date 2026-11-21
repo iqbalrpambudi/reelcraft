@@ -7,6 +7,7 @@ from reelcraft.core.errors import ReelcraftError
 from reelcraft.pipeline import matching
 from reelcraft.pipeline.context import StepContext
 from reelcraft.pipeline.steps import voice
+from reelcraft.storage import script
 from reelcraft.storage.db import session_scope
 from reelcraft.storage.models import Media, Scene
 
@@ -42,7 +43,10 @@ def run(ctx: StepContext) -> None:
     media_length = {sc.media_id: duration for sc, duration in rows if duration}
     ctx.progress(30, "Mencocokkan scene dengan narasi")
     segments = [(seg["start"], seg["end"], seg["text"]) for seg in timings["segments"]]
-    clips = matching.match(matching.windows(segments, timings["duration"]), shots, media_length)
+    picks = script.load_picks(ctx.project_id)
+    pinned = {i: picks[text] for i, (_, _, text) in enumerate(segments) if text in picks}
+    wins = matching.windows(segments, timings["duration"])
+    clips = matching.match(wins, shots, media_length, pinned)
     (ctx.dir / TIMELINE).write_text(
         json.dumps({"duration": timings["duration"], "clips": [asdict(c) for c in clips]})
     )

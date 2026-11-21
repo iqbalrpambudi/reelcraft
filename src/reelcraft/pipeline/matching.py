@@ -119,9 +119,15 @@ def _fit(usable: float, target: float) -> float:
     return 0.9 if usable / target >= 0.88 else 0.35
 
 
-def match(wins: list[Window], shots: list[Shot], media_length: dict[str, float]) -> list[Clip]:
+def match(
+    wins: list[Window],
+    shots: list[Shot],
+    media_length: dict[str, float],
+    pinned: dict[int, str] | None = None,
+) -> list[Clip]:
     """Pick a shot per window: words in common with the narration, not used before, long enough
-    for the slot, and moving forward through the footage like the story does."""
+    for the slot, and moving forward through the footage like the story does. `pinned` maps a
+    narration segment to the scene its script line was written for: it opens that segment."""
     if not wins or not shots:
         return []
     pool = [s for s in shots if not s.filler] or shots
@@ -137,6 +143,9 @@ def match(wins: list[Window], shots: list[Shot], media_length: dict[str, float])
     used: set[str] = set()
     clips: list[Clip] = []
     texts = {s.id: _words(s.text) for s in pool}
+    by_id = {s.id: s for s in shots}
+    pinned = {i: sid for i, sid in (pinned or {}).items() if sid in by_id}
+    reserved = set(pinned.values())
 
     for win in wins:
         target = max(win.end - win.start, MIN_SHOT)
@@ -146,10 +155,16 @@ def match(wins: list[Window], shots: list[Shot], media_length: dict[str, float])
         prev_end = next((s.end for s in shots if prev and s.id == prev.scene_id), 0.0)
 
         best, best_score = pool[0], -1.0
-        for s in pool:
+        forced = (
+            by_id.get(pinned.get(win.segment, ""))
+            if not prev or prev.segment != win.segment
+            else None
+        )
+        for s in [] if forced else pool:
             lex = len(narration & texts[s.id]) / len(narration) if narration and texts[s.id] else 0
             relevance = 0.325 + 0.35 * min(1.0, lex * 2)
             fresh = 0.01 if prev and s.id == prev.scene_id else 0.03 if s.id in used else 1.0
+            fresh *= 0.02 if s.id in reserved else 1.0  # kept for the line written about it
             lo, hi = _usable(s)
             fit = _fit(hi - lo, target)
             p = (offset[s.media_id] + s.start) / total
@@ -164,13 +179,17 @@ def match(wins: list[Window], shots: list[Shot], media_length: dict[str, float])
             score = relevance * fresh * fit * order * (1.5 if follows else 1.0)
             if score > best_score:
                 best, best_score = s, score
+        best = forced or best
         behind = strict_order and (offset[best.media_id] + best.start) / total < progress - 0.005
-        if prev and (best.id in used or behind):  # nothing fresh ahead: the previous clip plays on
+        if not forced and prev and (best.id in used or behind):  # nothing fresh ahead: play on
             _extend(prev, win.end, win.text, media_length)
             continue
         used.add(best.id)
         p_best = (offset[best.media_id] + best.start) / total
-        progress = max(progress, min(p_best, p_win + 0.18))
+        if forced:  # the script knows where the story is; the opener may show the ending first
+            progress = p_best if win.segment else progress
+        else:
+            progress = max(progress, min(p_best, p_win + 0.18))
         lo, hi = _usable(best)
         if hi - lo >= target:
             speed = 1.06 if hi - lo >= target * 1.06 else 1.0  # a touch faster reads as snappier
