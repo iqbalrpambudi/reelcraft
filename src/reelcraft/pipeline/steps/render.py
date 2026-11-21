@@ -48,6 +48,7 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
         background = settings.get(s, "background") or "blur"
         font = settings.get(s, "subtitle_font") or "Arial"
         color = settings.get(s, "subtitle_color") or "#FFE600"
+        words = settings.get(s, "subtitle_words") or "1"
         watermark = settings.get(s, "watermark")
         project = s.get(Project, ctx.project_id)
         assert project is not None
@@ -60,8 +61,10 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
     work = ctx.dir / f"{output}.work"  # scratch dir, removed after a successful render
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
+    if not words.isdigit():
+        raise ReelcraftError(f"Jumlah kata subtitle '{words}' harus angka 1 sampai 3")
     subtitles.karaoke(
-        json.loads(timings_file.read_text())["segments"], font, color, work / "subs.ass"
+        json.loads(timings_file.read_text())["segments"], font, color, work / "subs.ass", int(words)
     )
     clips = timeline["clips"]
     sources = []

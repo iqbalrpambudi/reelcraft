@@ -70,10 +70,16 @@ _GROUPS: dict[str, list[Spec]] = {
         ),
         Spec("subtitle_font", "Subtitle font", default="Arial", help="An installed font."),
         Spec(
+            "subtitle_words",
+            "Subtitle words",
+            default="1",
+            help="Words on screen at once: 1 (white, like popular Shorts), 2 or 3.",
+        ),
+        Spec(
             "subtitle_color",
             "Active word color",
             default="#FFE600",
-            help="Color of the word being spoken, #RRGGBB.",
+            help="Color of the word being spoken when 2-3 words show, #RRGGBB.",
         ),
     ],
     "Video": [

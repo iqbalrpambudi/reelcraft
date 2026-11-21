@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     whisper_model: str | None = None
     background: str | None = None
     subtitle_font: str | None = None
+    subtitle_words: str | None = None
     subtitle_color: str | None = None
     watermark: str | None = None
 

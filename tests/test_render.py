@@ -20,8 +20,16 @@ WORDS = [
 ]
 
 
-def test_karaoke_groups_words_and_highlights_the_spoken_one(tmp_path):
+def test_karaoke_shows_one_white_word_by_default(tmp_path):
     subtitles.karaoke([{"words": WORDS}], "Arial", "#FFE600", tmp_path / "s.ass")
+    events = pysubs2.load(str(tmp_path / "s.ass")).events
+    assert [e.text for e in events] == ["SATU", "DUA", "TIGA", "EMPAT"]  # no colour override
+    with pytest.raises(ReelcraftError, match="1 sampai 3"):
+        subtitles.karaoke([], "Arial", "#FFE600", tmp_path / "s.ass", 4)
+
+
+def test_karaoke_groups_words_and_highlights_the_spoken_one(tmp_path):
+    subtitles.karaoke([{"words": WORDS}], "Arial", "#FFE600", tmp_path / "s.ass", 3)
     events = pysubs2.load(str(tmp_path / "s.ass")).events
     assert len(events) == 4  # one per word
     assert events[0].text.startswith(r"{\c&H00E6FF&") and "DUA TIGA" in events[0].text
