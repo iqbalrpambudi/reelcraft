@@ -11,9 +11,10 @@ import {
   type Timeline,
   type Footage,
 } from './api/client'
-import { QC_STEPS, STATUS_LABEL, STEP_LABEL } from './labels'
+import { QC_STEPS, STATUS_LABEL, STATUS_TONE, STEP_LABEL } from './labels'
 import { PublishPanel } from './Posts'
 import { QcPanel } from './Qc'
+import { Empty } from './ui'
 
 const BUSY = ['reserved', 'queued', 'running']
 
@@ -85,50 +86,77 @@ export function ProjectPage() {
 
   const cancel = () => api.POST('/api/v1/projects/{project_id}/cancel', { params: { path } })
 
-  if (project === null) return <p>Project tidak ditemukan. <Link to="/">Kembali</Link></p>
-  if (!project) return <p className="muted">Memuat...</p>
+  if (project === null)
+    return (
+      <p>
+        Project tidak ditemukan.{' '}
+        <Link to="/" className="link">
+          Kembali
+        </Link>
+      </p>
+    )
+  if (!project) return <span className="loading loading-spinner" aria-label="Memuat" />
 
   return (
     <>
-      <div className="row">
-        <h1>{project.name}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="breadcrumbs p-0 text-sm">
+            <ul>
+              <li>
+                <Link to="/">Project</Link>
+              </li>
+              <li className="truncate">{project.name}</li>
+            </ul>
+          </div>
+          <h1 className="truncate text-2xl font-bold">{project.name}</h1>
+        </div>
         {busy ? (
-          <button type="button" className="quiet" onClick={cancel}>
+          <button type="button" className="btn btn-outline btn-error" onClick={cancel}>
             Batalkan
           </button>
         ) : (
-          <div className="row">
-            <button type="button" className="quiet" onClick={() => run(previewFrom, 'preview')}>
+          <div className="flex gap-2">
+            <button type="button" className="btn" onClick={() => run(previewFrom, 'preview')}>
               Pratinjau
             </button>
-            <button type="button" onClick={() => run()}>
+            <button type="button" className="btn btn-primary" onClick={() => run()}>
               Jalankan
             </button>
           </div>
         )}
       </div>
       {error && (
-        <p role="alert" className="error">
+        <p role="alert" className="alert alert-error">
           {error}
         </p>
       )}
 
       <nav aria-label="Segment pipeline">
-        <ol className="steps">
+        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {steps.map((s, i) => (
             <li key={s.step}>
               <button
                 type="button"
-                className={`step step-${s.status}`}
+                className={`grid h-full w-full cursor-pointer content-start gap-1.5 rounded-box border bg-base-100 p-3 text-left transition-colors hover:border-primary/50 ${
+                  s.step === open ? 'border-primary ring-1 ring-primary' : 'border-base-300'
+                }`}
                 aria-current={s.step === open ? 'step' : undefined}
                 onClick={() => setParams({ step: s.step }, { replace: true })}
               >
-                <strong>
+                <span className="text-sm font-semibold">
                   {i + 1}. {STEP_LABEL[s.step] ?? s.step}
-                </strong>
-                <span className="badge">{STATUS_LABEL[s.status] ?? s.status}</span>
+                </span>
+                <span className={`badge badge-sm ${STATUS_TONE[s.status] ?? 'badge-ghost'}`}>
+                  {STATUS_LABEL[s.status] ?? s.status}
+                </span>
                 {s.status === 'running' && (
-                  <progress max={100} value={s.progress} aria-label={`Progress ${s.step}`} />
+                  <progress
+                    className="progress progress-primary"
+                    max={100}
+                    value={s.progress}
+                    aria-label={`Progress ${s.step}`}
+                  />
                 )}
               </button>
             </li>
@@ -137,61 +165,71 @@ export function ProjectPage() {
       </nav>
 
       {current && (
-        <section aria-labelledby="segment-title" className="segment">
-          <div className="row">
-            <h2 id="segment-title">{STEP_LABEL[current.step] ?? current.step}</h2>
-            {!busy && (
-              <button type="button" className="quiet small" onClick={() => run(current.step)}>
-                Jalankan ulang dari sini
-              </button>
+        <section
+          aria-labelledby="segment-title"
+          className="card border border-base-300 bg-base-100"
+        >
+          <div className="card-body gap-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="segment-title" className="card-title">
+                {STEP_LABEL[current.step] ?? current.step}
+              </h2>
+              {!busy && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => run(current.step)}>
+                  Jalankan ulang dari sini
+                </button>
+              )}
+            </div>
+            {(current.error || current.message) &&
+              (current.error ? (
+                <p role="alert" className="alert alert-error alert-soft">
+                  {current.error}
+                </p>
+              ) : (
+                <p className="text-sm text-base-content/60">{current.message}</p>
+              ))}
+            {current.step === 'ingest' && (
+              <>
+                <MediaPanel projectId={id} media={media} disabled={busy} onChange={reload} />
+                <DiscoverPanel projectId={id} disabled={busy} onImported={reload} />
+              </>
+            )}
+            {current.step === 'analyze' && <SceneGrid projectId={id} scenes={scenes} />}
+            {current.step === 'tag' && <SceneGrid projectId={id} scenes={scenes} described />}
+            {current.step === 'script' && (
+              <ScriptPanel
+                project={project}
+                onProject={setProject}
+                reloads={reloads}
+                disabled={busy}
+              />
+            )}
+            {current.step === 'voice' && <VoicePanel projectId={id} run={current} />}
+            {current.step === 'edit' && (
+              <TimelinePanel
+                projectId={id}
+                scenes={scenes}
+                reloads={reloads}
+                disabled={busy}
+                onSaved={reload}
+              />
+            )}
+            {(current.step === 'preview' || current.step === 'render') && (
+              <VideoResult projectId={id} run={current} name={project.name} />
+            )}
+            {QC_STEPS.includes(current.step) && current.status === 'done' && (
+              <QcPanel
+                key={`${current.step}-${current.finished_at}-${reloads}`}
+                projectId={id}
+                step={current.step}
+                disabled={busy}
+                onFixed={reload}
+              />
+            )}
+            {current.step === 'render' && current.status === 'done' && (
+              <PublishPanel projectId={id} name={project.name} topic={project.topic} />
             )}
           </div>
-          {(current.error || current.message) && (
-            <p className={current.error ? 'error' : 'muted small'}>
-              {current.error ?? current.message}
-            </p>
-          )}
-          {current.step === 'ingest' && (
-            <>
-              <MediaPanel projectId={id} media={media} disabled={busy} onChange={reload} />
-              <DiscoverPanel projectId={id} disabled={busy} onImported={reload} />
-            </>
-          )}
-          {current.step === 'analyze' && <SceneGrid projectId={id} scenes={scenes} />}
-          {current.step === 'tag' && <SceneGrid projectId={id} scenes={scenes} described />}
-          {current.step === 'script' && (
-            <ScriptPanel
-              project={project}
-              onProject={setProject}
-              reloads={reloads}
-              disabled={busy}
-            />
-          )}
-          {current.step === 'voice' && <VoicePanel projectId={id} run={current} />}
-          {current.step === 'edit' && (
-            <TimelinePanel
-              projectId={id}
-              scenes={scenes}
-              reloads={reloads}
-              disabled={busy}
-              onSaved={reload}
-            />
-          )}
-          {(current.step === 'preview' || current.step === 'render') && (
-            <VideoResult projectId={id} run={current} name={project.name} />
-          )}
-          {QC_STEPS.includes(current.step) && current.status === 'done' && (
-            <QcPanel
-              key={`${current.step}-${current.finished_at}-${reloads}`}
-              projectId={id}
-              step={current.step}
-              disabled={busy}
-              onFixed={reload}
-            />
-          )}
-          {current.step === 'render' && current.status === 'done' && (
-            <PublishPanel projectId={id} name={project.name} topic={project.topic} />
-          )}
         </section>
       )}
     </>
@@ -207,23 +245,33 @@ function SceneGrid({
   scenes: Scene[]
   described?: boolean
 }) {
-  if (scenes.length === 0) return <p className="muted">Scene muncul setelah analisis selesai.</p>
+  if (scenes.length === 0) return <Empty>Scene muncul setelah analisis selesai.</Empty>
   return (
-    <ul className="scenes" aria-label={`${scenes.length} scene`}>
+    <ul
+      className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4"
+      aria-label={`${scenes.length} scene`}
+    >
       {scenes.map((sc) => (
-        <li key={sc.id}>
-          {sc.thumbnail && <img src={fileUrl(projectId, sc.thumbnail)} alt="" loading="lazy" />}
-          <span className="small muted">
+        <li key={sc.id} className="grid content-start gap-1 text-sm">
+          {sc.thumbnail && (
+            <img
+              src={fileUrl(projectId, sc.thumbnail)}
+              alt=""
+              loading="lazy"
+              className="aspect-video w-full rounded-field bg-base-300 object-cover"
+            />
+          )}
+          <span className="text-xs text-base-content/60">
             {formatTime(sc.start)}–{formatTime(sc.end)}
           </span>
           {described &&
             (sc.description ? (
               <>
-                <span className="small">{sc.description}</span>
-                <span className="small muted">{sc.tags?.join(', ')}</span>
+                <span>{sc.description}</span>
+                <span className="text-xs text-base-content/60">{sc.tags?.join(', ')}</span>
               </>
             ) : (
-              <span className="small error">{sc.tag_error ?? 'Belum dideskripsi'}</span>
+              <span className="text-error">{sc.tag_error ?? 'Belum dideskripsi'}</span>
             ))}
         </li>
       ))}
@@ -245,48 +293,56 @@ function VoicePanel({ projectId, run }: { projectId: string; run: StepRun }) {
       .then((data) => setSegments(data?.segments ?? []))
   }, [projectId, version])
 
-  if (!version) return <p className="muted">Narasi muncul setelah step ini selesai.</p>
+  if (!version) return <Empty>Narasi muncul setelah step ini selesai.</Empty>
   const seek = (t: number) => {
     if (!audio.current) return
     audio.current.currentTime = t
     void audio.current.play()
   }
   return (
-    <>
+    <div className="space-y-4">
       <audio
         ref={audio}
         controls
+        className="w-full"
         src={`${fileUrl(projectId, 'voice.wav')}?v=${version}`}
         aria-label="Narasi"
       />
-      <ol className="list">
+      <ol className="list rounded-box border border-base-300">
         {segments.map((seg, i) => (
-          <li key={i}>
-            <button type="button" className="quiet small" onClick={() => seek(seg.start)}>
+          <li key={i} className="list-row items-baseline">
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs font-mono"
+              onClick={() => seek(seg.start)}
+            >
               {formatTime(seg.start)}
-            </button>{' '}
-            {seg.text}
+            </button>
+            <span className="list-col-grow">{seg.text}</span>
           </li>
         ))}
       </ol>
-    </>
+    </div>
   )
 }
 
 function VideoResult({ projectId, run, name }: { projectId: string; run: StepRun; name: string }) {
-  if (run.status !== 'done') return <p className="muted">Video muncul setelah step ini selesai.</p>
+  if (run.status !== 'done') return <Empty>Video muncul setelah step ini selesai.</Empty>
   const url = `${fileUrl(projectId, `${run.step}.mp4`)}?v=${run.finished_at}`
   return (
-    <>
-      <video controls className="result" src={url} aria-label={`Video ${run.step}`} />
+    <div className="flex flex-col items-center gap-4">
+      <video
+        controls
+        className="max-h-[70vh] max-w-full rounded-box bg-black"
+        src={url}
+        aria-label={`Video ${run.step}`}
+      />
       {run.step === 'render' && (
-        <p>
-          <a href={url} download={`${name}.mp4`}>
-            Unduh video
-          </a>
-        </p>
+        <a href={url} download={`${name}.mp4`} className="btn btn-primary">
+          Unduh video
+        </a>
       )}
-    </>
+    </div>
   )
 }
 
@@ -345,23 +401,26 @@ function MediaPanel({
   }
 
   return (
-    <section aria-labelledby="media-title">
-      <h3 id="media-title">Media</h3>
-      <form onSubmit={addSource} className="row">
+    <section aria-labelledby="media-title" className="space-y-3">
+      <h3 id="media-title" className="font-semibold">
+        Media
+      </h3>
+      <form onSubmit={addSource} className="flex flex-wrap gap-2">
         <label htmlFor="media-source" className="sr-only">
           URL atau path file
         </label>
         <input
           id="media-source"
+          className="input min-w-0 flex-1 basis-64"
           placeholder="URL video (YouTube, dll.) atau path file di komputer ini"
           value={source}
           onChange={(e) => setSource(e.target.value)}
           required
         />
-        <button type="submit" disabled={busy || disabled}>
+        <button type="submit" className="btn btn-primary" disabled={busy || disabled}>
           Tambah
         </button>
-        <label className="button quiet">
+        <label className={`btn ${busy || disabled ? 'btn-disabled' : ''}`}>
           Unggah
           <input
             type="file"
@@ -372,48 +431,50 @@ function MediaPanel({
           />
         </label>
       </form>
-      {busy && <p className="muted small">Memproses...</p>}
+      {busy && <span className="loading loading-dots loading-sm" aria-label="Memproses" />}
       {error && (
-        <p role="alert" className="error">
+        <p role="alert" className="alert alert-error">
           {error}
         </p>
       )}
-      <ul className="list">
-        {media.map((m) => (
-          <li key={m.id} className="row">
-            <div>
-              <div className="ellipsis">{m.source}</div>
-              <div className="muted small">
-                {m.status}
-                {m.duration ? ` · ${formatTime(m.duration)}` : ''}
-                {m.width ? ` · ${m.width}×${m.height}` : ''}
-                {` · ${m.scene_count} scene`}
-                {m.error ? ` · ${m.error}` : ''}
+      {media.length > 0 && (
+        <ul className="list rounded-box border border-base-300">
+          {media.map((m) => (
+            <li key={m.id} className="list-row">
+              <div className="list-col-grow min-w-0">
+                <div className="truncate">{m.source}</div>
+                <div className="text-xs text-base-content/60">
+                  {m.status}
+                  {m.duration ? ` · ${formatTime(m.duration)}` : ''}
+                  {m.width ? ` · ${m.width}×${m.height}` : ''}
+                  {` · ${m.scene_count} scene`}
+                  {m.error ? ` · ${m.error}` : ''}
+                </div>
+                {m.file && (
+                  <details className="mt-1">
+                    <summary className="cursor-pointer text-sm link link-hover">Putar</summary>
+                    <video
+                      controls
+                      preload="none"
+                      className="mt-2 max-h-[50vh] max-w-full rounded-box bg-black"
+                      src={fileUrl(projectId, m.file)}
+                      aria-label={`Media ${m.source}`}
+                    />
+                  </details>
+                )}
               </div>
-              {m.file && (
-                <details>
-                  <summary className="small">Putar</summary>
-                  <video
-                    controls
-                    preload="none"
-                    className="result"
-                    src={fileUrl(projectId, m.file)}
-                    aria-label={`Media ${m.source}`}
-                  />
-                </details>
-              )}
-            </div>
-            <button
-              type="button"
-              className="quiet"
-              onClick={() => remove(m)}
-              disabled={disabled}
-            >
-              Hapus<span className="sr-only"> media</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => remove(m)}
+                disabled={disabled}
+              >
+                Hapus<span className="sr-only"> media</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
@@ -484,22 +545,30 @@ function ScriptPanel({
   }
 
   return (
-    <section aria-labelledby="script-title">
-      <h3 id="script-title">Bahan naskah</h3>
-      <form onSubmit={saveBrief} className="settings">
-        <div className="field">
-          <label htmlFor="brief-topic">Topik</label>
+    <section aria-labelledby="script-title" className="grid gap-6 lg:grid-cols-[2fr_3fr]">
+      <form onSubmit={saveBrief} className="space-y-1">
+        <h3 id="script-title" className="font-semibold">
+          Bahan naskah
+        </h3>
+        <fieldset className="fieldset">
+          <label htmlFor="brief-topic" className="fieldset-legend">
+            Topik
+          </label>
           <input
             id="brief-topic"
+            className="input w-full"
             placeholder="Kosongkan agar AI menentukan dari scene"
             value={brief.topic}
             onChange={(e) => setBrief({ ...brief, topic: e.target.value })}
           />
-        </div>
-        <div className="field">
-          <label htmlFor="brief-template">Template</label>
+        </fieldset>
+        <fieldset className="fieldset">
+          <label htmlFor="brief-template" className="fieldset-legend">
+            Template
+          </label>
           <select
             id="brief-template"
+            className="select w-full"
             value={brief.template}
             onChange={(e) => setBrief({ ...brief, template: e.target.value })}
           >
@@ -509,23 +578,29 @@ function ScriptPanel({
               </option>
             ))}
           </select>
-          <span className="small muted">
+          <span className="label whitespace-normal">
             {templates[brief.template] || 'Pakai instruksi di bawah.'}
           </span>
-        </div>
-        <div className="field">
-          <label htmlFor="brief-instructions">Instruksi tambahan</label>
+        </fieldset>
+        <fieldset className="fieldset">
+          <label htmlFor="brief-instructions" className="fieldset-legend">
+            Instruksi tambahan
+          </label>
           <textarea
             id="brief-instructions"
+            className="textarea w-full"
             rows={2}
             value={brief.instructions}
             onChange={(e) => setBrief({ ...brief, instructions: e.target.value })}
           />
-        </div>
-        <div className="field">
-          <label htmlFor="brief-music">Musik latar</label>
+        </fieldset>
+        <fieldset className="fieldset">
+          <label htmlFor="brief-music" className="fieldset-legend">
+            Musik latar
+          </label>
           <select
             id="brief-music"
+            className="select w-full"
             value={brief.music}
             onChange={(e) => setBrief({ ...brief, music: e.target.value })}
           >
@@ -536,35 +611,46 @@ function ScriptPanel({
               </option>
             ))}
           </select>
-          <span className="small muted">
+          <span className="label whitespace-normal">
             Mood = folder lagu di data dir, <code>music/&lt;mood&gt;/</code>.
           </span>
-        </div>
-        <div>
-          <button type="submit" disabled={disabled}>
-            Simpan bahan
-          </button>
-        </div>
+        </fieldset>
+        <button type="submit" className="btn mt-3" disabled={disabled}>
+          Simpan bahan
+        </button>
       </form>
 
-      <div className="field">
-        <label htmlFor="script-text">Naskah</label>
-        <textarea
-          id="script-text"
-          rows={10}
-          placeholder={'# Judul\n\nParagraf pertama narasi.\n\nParagraf kedua.'}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <span className="small muted">
-          Baris pertama judul (# ...), lalu satu paragraf per segmen.
-        </span>
+      <div className="space-y-1">
+        <fieldset className="fieldset">
+          <label htmlFor="script-text" className="fieldset-legend text-base">
+            Naskah
+          </label>
+          <textarea
+            id="script-text"
+            className="textarea w-full font-mono"
+            rows={14}
+            placeholder={'# Judul\n\nParagraf pertama narasi.\n\nParagraf kedua.'}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <span className="label whitespace-normal">
+            Baris pertama judul (# ...), lalu satu paragraf per segmen.
+          </span>
+        </fieldset>
+        <button
+          type="button"
+          className="btn btn-primary mt-3"
+          onClick={saveScript}
+          disabled={disabled || text === savedText}
+        >
+          Simpan naskah
+        </button>
+        {status && (
+          <p role="status" className="text-sm">
+            {status}
+          </p>
+        )}
       </div>
-      <button type="button" onClick={saveScript} disabled={disabled || text === savedText}>
-        Simpan naskah
-      </button>
-      {status && <p role="status">{status}</p>}
-
     </section>
   )
 }
@@ -618,35 +704,54 @@ function TimelinePanel({
   }
 
   return (
-    <section aria-labelledby="timeline-title">
-      <div className="row">
-        <h3 id="timeline-title">Timeline ({timeline.clips.length} klip)</h3>
-        <button type="button" onClick={save} disabled={disabled || !changed}>
+    <section aria-labelledby="timeline-title" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="timeline-title" className="font-semibold">
+          Timeline ({timeline.clips.length} klip)
+        </h3>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={save}
+          disabled={disabled || !changed}
+        >
           Simpan urutan
         </button>
       </div>
-      <p className="muted small">
+      <p className="text-sm text-base-content/60">
         Narasi tetap di tempatnya; tombol naik/turun menukar footage yang tampil.
       </p>
-      {status && <p role="status">{status}</p>}
-      <ol className="list">
+      {status && (
+        <p role="status" className="text-sm">
+          {status}
+        </p>
+      )}
+      <ol className="list rounded-box border border-base-300">
         {order.map((clipIndex, i) => {
           const slot = timeline.clips[i]
           const footage = timeline.clips[clipIndex]
           const thumb = thumbs[footage.scene_id]
           return (
-            <li key={clipIndex} className="row timeline-clip">
-              {thumb ? <img src={fileUrl(projectId, thumb)} alt="" /> : <span />}
-              <div>
-                <div className="small muted">
+            <li key={clipIndex} className="list-row items-center">
+              {thumb ? (
+                <img
+                  src={fileUrl(projectId, thumb)}
+                  alt=""
+                  className="aspect-video w-24 rounded-field object-cover"
+                />
+              ) : (
+                <span className="w-24" />
+              )}
+              <div className="list-col-grow min-w-0">
+                <div className="text-xs text-base-content/60">
                   {formatTime(slot.start)}–{formatTime(slot.end)}
                 </div>
-                <div className="small">{slot.text}</div>
+                <div className="text-sm">{slot.text}</div>
               </div>
-              <div className="row">
+              <div className="join">
                 <button
                   type="button"
-                  className="quiet small"
+                  className="btn btn-sm join-item"
                   onClick={() => move(i, -1)}
                   disabled={disabled || i === 0}
                   aria-label={`Naikkan klip ${i + 1}`}
@@ -655,7 +760,7 @@ function TimelinePanel({
                 </button>
                 <button
                   type="button"
-                  className="quiet small"
+                  className="btn btn-sm join-item"
                   onClick={() => move(i, 1)}
                   disabled={disabled || i === order.length - 1}
                   aria-label={`Turunkan klip ${i + 1}`}
@@ -743,44 +848,52 @@ function DiscoverPanel({
     list.includes(item) ? list.filter((x) => x !== item) : [...list, item]
 
   return (
-    <section aria-labelledby="discover-title">
-      <h3 id="discover-title">Cari footage</h3>
-      <form onSubmit={search} className="discover-form">
-        <div className="row">
-          <label htmlFor="discover-q" className="sr-only">
-            Kata kunci
-          </label>
+    <section aria-labelledby="discover-title" className="space-y-3 border-t border-base-300 pt-6">
+      <h3 id="discover-title" className="font-semibold">
+        Cari footage
+      </h3>
+      <form onSubmit={search} className="space-y-3 rounded-box bg-base-200 p-4">
+        <label htmlFor="discover-q" className="sr-only">
+          Kata kunci
+        </label>
+        <div className="join w-full">
           <input
             id="discover-q"
+            className="input join-item w-full"
             placeholder="Kata kunci, mis. pembuatan keris"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             required
           />
-          <button type="submit" disabled={busy || sources.length === 0}>
+          <button
+            type="submit"
+            className="btn btn-primary join-item"
+            disabled={busy || sources.length === 0}
+          >
             {busy ? 'Mencari...' : 'Cari'}
           </button>
         </div>
-        <fieldset className="row wrap">
+        <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
           <legend className="sr-only">Sumber</legend>
           {SOURCES.map((src) => (
-            <label key={src} className="small">
+            <label key={src} className="label cursor-pointer text-sm text-base-content">
               <input
                 type="checkbox"
+                className="checkbox checkbox-sm"
                 checked={sources.includes(src)}
                 onChange={() => setSources(toggle(sources, src))}
-              />{' '}
+              />
               {SOURCE_LABEL[src]}
             </label>
           ))}
         </fieldset>
-        <div className="row wrap small">
-          <label>
-            Durasi{' '}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+          <label className="flex items-center gap-2">
+            Durasi
             <input
               type="number"
               min={0}
-              className="narrow"
+              className="input input-sm w-20"
               placeholder="min"
               aria-label="Durasi minimum (detik)"
               value={minDuration}
@@ -790,72 +903,107 @@ function DiscoverPanel({
             <input
               type="number"
               min={0}
-              className="narrow"
+              className="input input-sm w-20"
               placeholder="maks"
               aria-label="Durasi maksimum (detik)"
               value={maxDuration}
               onChange={(e) => setMaxDuration(e.target.value)}
-            />{' '}
+            />
             detik
           </label>
-          <label>
-            <input type="checkbox" checked={freeOnly} onChange={() => setFreeOnly(!freeOnly)} />{' '}
-            Hanya lisensi bebas (boleh diedit & dimonetisasi)
-          </label>
-          <label>
+          <label className="label cursor-pointer whitespace-normal text-base-content">
             <input
               type="checkbox"
+              className="toggle toggle-sm"
+              checked={freeOnly}
+              onChange={() => setFreeOnly(!freeOnly)}
+            />
+            Hanya lisensi bebas (boleh diedit & dimonetisasi)
+          </label>
+          <label className="label cursor-pointer whitespace-normal text-base-content">
+            <input
+              type="checkbox"
+              className="toggle toggle-sm"
               checked={hideImported}
               onChange={() => setHideImported(!hideImported)}
-            />{' '}
+            />
             Sembunyikan yang sudah diimpor
           </label>
         </div>
       </form>
       {Object.entries(errors).map(([src, message]) => (
-        <p key={src} className="small error">
+        <p key={src} role="alert" className="alert alert-warning alert-soft text-sm">
           {SOURCE_LABEL[src] ?? src}: {message}
         </p>
       ))}
-      {status && <p role="status">{status}</p>}
-      {results && results.length === 0 && <p className="muted">Tidak ada hasil.</p>}
+      {status && (
+        <p role="status" className="text-sm">
+          {status}
+        </p>
+      )}
+      {results && results.length === 0 && <Empty>Tidak ada hasil.</Empty>}
       {results && results.length > 0 && (
         <>
-          <div className="row">
-            <span className="small muted">{results.length} hasil</span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm text-base-content/60">{results.length} hasil</span>
             <button
               type="button"
+              className="btn btn-primary btn-sm"
               onClick={importPicked}
               disabled={disabled || busy || picked.length === 0}
             >
               Impor {picked.length || ''} klip
             </button>
           </div>
-          <ul className="footage">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
             {results.map((f) => (
-              <li key={f.url}>
-                <label>
-                  {f.thumbnail && <img src={f.thumbnail} alt="" loading="lazy" />}
-                  <input
-                    type="checkbox"
-                    checked={picked.includes(f.url)}
-                    disabled={f.imported}
-                    onChange={() => setPicked(toggle(picked, f.url))}
-                  />{' '}
-                  <strong className="small">{f.title}</strong>
+              <li
+                key={f.url}
+                className={`card border bg-base-100 ${
+                  picked.includes(f.url) ? 'border-primary ring-1 ring-primary' : 'border-base-300'
+                }`}
+              >
+                <label className="cursor-pointer">
+                  {f.thumbnail && (
+                    <img
+                      src={f.thumbnail}
+                      alt=""
+                      loading="lazy"
+                      className="aspect-video w-full rounded-t-box object-cover"
+                    />
+                  )}
+                  <div className="flex items-start gap-2 p-3 pb-0">
+                    <input
+                      type="checkbox"
+                      className="checkbox checkbox-sm checkbox-primary mt-0.5"
+                      checked={picked.includes(f.url)}
+                      disabled={f.imported}
+                      onChange={() => setPicked(toggle(picked, f.url))}
+                    />
+                    <strong className="line-clamp-2 text-sm">{f.title}</strong>
+                  </div>
                 </label>
-                <span className="small muted">
-                  {SOURCE_LABEL[f.source]}
-                  {f.duration ? ` · ${formatTime(f.duration)}` : ''}
-                  {f.author ? ` · ${f.author}` : ''}
-                </span>
-                <span className={`small ${f.free ? 'free' : 'muted'}`}>
-                  {f.free ? 'Lisensi bebas' : f.license}
-                  {f.imported && ' · sudah diimpor'}
-                </span>
-                <a className="small" href={f.page} target="_blank" rel="noreferrer">
-                  Buka sumber
-                </a>
+                <div className="grid gap-1 p-3 text-xs">
+                  <span className="text-base-content/60">
+                    {SOURCE_LABEL[f.source]}
+                    {f.duration ? ` · ${formatTime(f.duration)}` : ''}
+                    {f.author ? ` · ${f.author}` : ''}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className={`badge badge-sm ${f.free ? 'badge-success' : 'badge-ghost'}`}>
+                      {f.free ? 'Lisensi bebas' : f.license}
+                    </span>
+                    {f.imported && <span className="badge badge-sm badge-info">sudah diimpor</span>}
+                    <a
+                      className="link link-hover ml-auto"
+                      href={f.page}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Buka sumber
+                    </a>
+                  </div>
+                </div>
               </li>
             ))}
           </ul>

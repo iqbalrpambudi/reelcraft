@@ -39,49 +39,52 @@ export function Projects() {
   }
 
   return (
-    <section aria-labelledby="projects-title">
-      <h2 id="projects-title">Project</h2>
+    <section aria-labelledby="projects-title" className="space-y-4">
+      <h1 id="projects-title" className="text-2xl font-bold">
+        Project
+      </h1>
 
-      <form onSubmit={create} className="row">
-        <label htmlFor="project-name" className="sr-only">
-          Nama project
-        </label>
+      <label htmlFor="project-name" className="sr-only">
+        Nama project
+      </label>
+      <form onSubmit={create} className="join w-full">
         <input
           id="project-name"
+          className="input join-item w-full"
           placeholder="Nama project baru"
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={200}
           required
         />
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="btn btn-primary join-item" disabled={busy}>
           Buat
         </button>
       </form>
 
       {error && (
-        <p role="alert" className="error">
+        <p role="alert" className="alert alert-error">
           {error}
         </p>
       )}
 
       {projects === undefined ? (
-        <p className="muted">Memuat...</p>
+        <span className="loading loading-spinner" aria-label="Memuat" />
       ) : projects.length === 0 ? (
-        <p className="muted">Belum ada project.</p>
+        <p className="text-base-content/60">Belum ada project.</p>
       ) : (
-        <ul className="list">
+        <ul className="list rounded-box border border-base-300 bg-base-100">
           {projects.map((p) => (
-            <li key={p.id} className="row">
-              <div>
-                <Link to={`/projects/${p.id}`}>
-                  <strong>{p.name}</strong>
+            <li key={p.id} className="list-row items-center">
+              <div className="list-col-grow min-w-0">
+                <Link to={`/projects/${p.id}`} className="link link-hover font-semibold">
+                  {p.name}
                 </Link>
-                <div className="muted small">
+                <div className="text-xs text-base-content/60">
                   {p.id.slice(0, 8)} · dibuat {new Date(p.created_at).toLocaleString()}
                 </div>
               </div>
-              <button type="button" className="quiet" onClick={() => remove(p)}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => remove(p)}>
                 Hapus<span className="sr-only"> {p.name}</span>
               </button>
             </li>

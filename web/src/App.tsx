@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, Route, Routes } from 'react-router'
+import { Link, NavLink, Route, Routes } from 'react-router'
 import { api, useQueue } from './api/client'
 import { JobsPage } from './JobsPage'
 import { ProjectPage } from './ProjectPage'
 import { Projects } from './Projects'
 import { SettingsPage } from './SettingsPage'
+
+const navClass = ({ isActive }: { isActive: boolean }) => (isActive ? 'menu-active' : '')
 
 export default function App() {
   const [version, setVersion] = useState<string>()
@@ -14,25 +16,44 @@ export default function App() {
   }, [])
 
   return (
-    <main>
-      <header>
-        <Link to="/" className="brand">
-          Reelcraft
-        </Link>
-        {version && <span className="muted small">v{version}</span>}
-        <nav className="row">
-          <QueueIndicator />
-          <Link to="/settings">Settings</Link>
-        </nav>
+    <div className="min-h-screen bg-base-200">
+      <header className="sticky top-0 z-10 border-b border-base-300 bg-base-100">
+        <div className="navbar mx-auto max-w-5xl gap-2 px-4">
+          <div className="flex flex-1 items-baseline gap-2">
+            <Link to="/" className="text-lg font-bold">
+              Reelcraft
+            </Link>
+            {version && <span className="text-xs text-base-content/60">v{version}</span>}
+          </div>
+          <nav aria-label="Utama">
+            <ul className="menu menu-horizontal menu-sm gap-1 p-0">
+              <li>
+                <NavLink to="/" end className={navClass}>
+                  Project
+                </NavLink>
+              </li>
+              <li>
+                <QueueIndicator />
+              </li>
+              <li>
+                <NavLink to="/settings" className={navClass}>
+                  Settings
+                </NavLink>
+              </li>
+            </ul>
+          </nav>
+        </div>
       </header>
-      <Routes>
-        <Route path="/" element={<Projects />} />
-        <Route path="/projects/:id" element={<ProjectPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/jobs" element={<JobsPage />} />
-        <Route path="*" element={<p>Halaman tidak ditemukan.</p>} />
-      </Routes>
-    </main>
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
+        <Routes>
+          <Route path="/" element={<Projects />} />
+          <Route path="/projects/:id" element={<ProjectPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/jobs" element={<JobsPage />} />
+          <Route path="*" element={<p>Halaman tidak ditemukan.</p>} />
+        </Routes>
+      </main>
+    </div>
   )
 }
 
@@ -41,8 +62,13 @@ function QueueIndicator() {
   const running = queue.filter((q) => q.status === 'running').length
   const waiting = queue.length - running
   return (
-    <Link to="/jobs" className={running ? 'queue-busy' : 'muted'}>
-      {queue.length === 0 ? 'Jobs' : `${running} berjalan · ${waiting} antre`}
-    </Link>
+    <NavLink to="/jobs" className={navClass}>
+      Jobs
+      {queue.length > 0 && (
+        <span className={`badge badge-sm ${running ? 'badge-primary' : 'badge-ghost'}`}>
+          {running} berjalan · {waiting} antre
+        </span>
+      )}
+    </NavLink>
   )
 }

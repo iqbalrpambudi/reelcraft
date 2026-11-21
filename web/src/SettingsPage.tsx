@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api, errorMessage, type Account, type AICheck, type SettingItem } from './api/client'
+import { Card } from './ui'
 
 const SOURCE_LABEL: Record<string, string> = {
   db: 'tersimpan',
@@ -45,58 +46,86 @@ export function SettingsPage() {
     setChecks(data)
   }
 
-  if (!items) return <p className="muted">Memuat...</p>
+  if (!items) return <span className="loading loading-spinner" aria-label="Memuat" />
 
   return (
     <>
-      <h1>Settings</h1>
+      <h1 className="text-2xl font-bold">Settings</h1>
       <Accounts />
-      <form onSubmit={save} className="settings">
-        {items.map((it) => (
-          <div key={it.key} className="field">
-            <label htmlFor={`setting-${it.key}`}>{it.label}</label>
-            <input
-              id={`setting-${it.key}`}
-              type={it.secret ? 'password' : 'text'}
-              autoComplete="off"
-              placeholder={it.value ?? it.default ?? ''}
-              value={draft[it.key] ?? (it.secret ? '' : it.source === 'db' ? (it.value ?? '') : '')}
-              onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value })}
-            />
-            <div className="row small muted">
-              <span>
-                {SOURCE_LABEL[it.source]}
-                {it.help && ` · ${it.help}`}
-              </span>
-              {it.source === 'db' && (
-                <button type="button" className="quiet small" onClick={() => reset(it.key)}>
-                  Reset
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
-        <div className="row">
-          <button type="submit" disabled={Object.keys(draft).length === 0}>
-            Simpan
-          </button>
-          <button type="button" className="quiet" onClick={check} disabled={checking}>
+      <Card
+        id="settings-title"
+        title="Konfigurasi"
+        actions={
+          <button type="button" className="btn btn-sm" onClick={check} disabled={checking}>
             {checking ? 'Menguji...' : 'Uji koneksi AI'}
           </button>
-        </div>
-        {status && <p role="status">{status}</p>}
-      </form>
-      {checks && (
-        <ul className="list" aria-label="Hasil uji koneksi">
-          {checks.map((c) => (
-            <li key={c.task}>
-              <strong className={c.ok ? '' : 'error'}>{c.ok ? 'OK' : 'Gagal'}</strong> · {c.task} ·{' '}
-              <code>{c.model}</code>
-              <div className="muted small">{c.message}</div>
-            </li>
-          ))}
-        </ul>
-      )}
+        }
+      >
+        <form onSubmit={save} className="space-y-1">
+          <div className="grid gap-x-6 md:grid-cols-2">
+            {items.map((it) => (
+              <fieldset key={it.key} className="fieldset">
+                <label htmlFor={`setting-${it.key}`} className="fieldset-legend">
+                  {it.label}
+                </label>
+                <input
+                  id={`setting-${it.key}`}
+                  className="input w-full"
+                  type={it.secret ? 'password' : 'text'}
+                  autoComplete="off"
+                  placeholder={it.value ?? it.default ?? ''}
+                  value={
+                    draft[it.key] ?? (it.secret ? '' : it.source === 'db' ? (it.value ?? '') : '')
+                  }
+                  onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value })}
+                />
+                <div className="flex items-start justify-between gap-2">
+                  <span className="label whitespace-normal">
+                    {SOURCE_LABEL[it.source]}
+                    {it.help && ` · ${it.help}`}
+                  </span>
+                  {it.source === 'db' && (
+                    <button type="button" className="btn btn-ghost btn-xs" onClick={() => reset(it.key)}>
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </fieldset>
+            ))}
+          </div>
+          <div className="sticky bottom-0 -mx-1 flex items-center gap-3 bg-base-100 px-1 py-3">
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={Object.keys(draft).length === 0}
+            >
+              Simpan
+            </button>
+            {status && (
+              <p role="status" className="text-sm">
+                {status}
+              </p>
+            )}
+          </div>
+        </form>
+        {checks && (
+          <ul className="list rounded-box border border-base-300" aria-label="Hasil uji koneksi">
+            {checks.map((c) => (
+              <li key={c.task} className="list-row items-center">
+                <span className={`badge badge-sm ${c.ok ? 'badge-success' : 'badge-error'}`}>
+                  {c.ok ? 'OK' : 'Gagal'}
+                </span>
+                <div className="list-col-grow min-w-0">
+                  <div>
+                    {c.task} · <code className="text-xs">{c.model}</code>
+                  </div>
+                  <div className="text-xs text-base-content/60">{c.message}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </>
   )
 }
@@ -136,23 +165,27 @@ function Accounts() {
   }
 
   return (
-    <section aria-labelledby="accounts-title">
-      <h2 id="accounts-title">Akun posting</h2>
-      <ul className="list">
+    <Card id="accounts-title" title="Akun posting">
+      <ul className="grid gap-3 sm:grid-cols-2">
         {Object.entries(PLATFORM_LABEL).map(([platform, label]) => {
           const account = accounts?.find((a) => a.platform === platform)
           return (
-            <li key={platform} className="row">
-              <div>
+            <li
+              key={platform}
+              className="flex items-center justify-between gap-2 rounded-box border border-base-300 p-4"
+            >
+              <div className="min-w-0">
                 <strong>{label}</strong>
-                <div className="small muted">{account ? account.name : 'Belum terhubung'}</div>
+                <div className="truncate text-xs text-base-content/60">
+                  {account ? account.name : 'Belum terhubung'}
+                </div>
               </div>
               {account ? (
-                <button type="button" className="quiet" onClick={() => disconnect(platform)}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => disconnect(platform)}>
                   Putuskan
                 </button>
               ) : (
-                <button type="button" onClick={() => connect(platform)}>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => connect(platform)}>
                   Hubungkan
                 </button>
               )}
@@ -160,11 +193,15 @@ function Accounts() {
           )
         })}
       </ul>
-      <p className="small muted">
-        Isi client ID dan secret di bawah dulu. Redirect URI:{' '}
-        <code>{`${window.location.origin}/api/v1/accounts/<platform>/callback`}</code>
+      <p className="text-xs text-base-content/60">
+        Isi client ID dan secret di Konfigurasi dulu. Redirect URI:{' '}
+        <code className="break-all">{`${window.location.origin}/api/v1/accounts/<platform>/callback`}</code>
       </p>
-      {status && <p role="status">{status}</p>}
-    </section>
+      {status && (
+        <p role="status" className="text-sm">
+          {status}
+        </p>
+      )}
+    </Card>
   )
 }

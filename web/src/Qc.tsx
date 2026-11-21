@@ -6,6 +6,11 @@ const SEVERITY_LABEL: Record<string, string> = {
   major: 'penting',
   minor: 'saran',
 }
+const SEVERITY_TONE: Record<string, string> = {
+  blocker: 'badge-error',
+  major: 'badge-warning',
+  minor: 'badge-ghost',
+}
 
 /** The step's last quality report, with a recheck and, for the script, an auto-fix. */
 export function QcPanel({
@@ -54,38 +59,47 @@ export function QcPanel({
   const fixable = report?.issues.some((i) => i.fixable)
 
   return (
-    <section aria-labelledby={`qc-${step}`} className="qc">
-      <div className="row">
-        <h3 id={`qc-${step}`}>QC</h3>
-        <div className="row">
+    <section aria-labelledby={`qc-${step}`} className="space-y-2 border-t border-base-300 pt-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 id={`qc-${step}`} className="font-semibold">
+          QC
+        </h3>
+        <div className="flex gap-2">
           {step === 'script' && fixable && (
-            <button type="button" className="quiet small" onClick={fix} disabled={disabled}>
+            <button type="button" className="btn btn-sm" onClick={fix} disabled={disabled}>
               Perbaiki otomatis
             </button>
           )}
-          <button type="button" className="quiet small" onClick={recheck} disabled={disabled}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={recheck} disabled={disabled}>
             Cek ulang
           </button>
         </div>
       </div>
       {!report ? (
-        <p className="muted small">Belum dicek. QC jalan otomatis setelah step ini selesai.</p>
+        <p className="text-sm text-base-content/60">
+          Belum dicek. QC jalan otomatis setelah step ini selesai.
+        </p>
       ) : report.issues.length === 0 ? (
-        <p className="small job-done">Lolos, tidak ada catatan.</p>
+        <p className="text-sm text-success">Lolos, tidak ada catatan.</p>
       ) : (
-        <ul className="list">
+        <ul className="space-y-1 text-sm">
           {report.issues.map((i, n) => (
-            <li key={n} className="small">
-              <span className={`qc-${i.severity}`}>{SEVERITY_LABEL[i.severity]}</span> {i.message}
+            <li key={n} className="flex items-start gap-2">
+              <span className={`badge badge-sm shrink-0 ${SEVERITY_TONE[i.severity]}`}>
+                {SEVERITY_LABEL[i.severity]}
+              </span>
+              {i.message}
             </li>
           ))}
         </ul>
       )}
       {report && report.fixes.length > 0 && !status && (
-        <p className="small muted">Diperbaiki otomatis: {report.fixes.join('; ')}.</p>
+        <p className="text-sm text-base-content/60">
+          Diperbaiki otomatis: {report.fixes.join('; ')}.
+        </p>
       )}
       {status && (
-        <p role="status" className="small">
+        <p role="status" className="text-sm">
           {status}
         </p>
       )}

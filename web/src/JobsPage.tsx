@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorMessage, usePosts, useQueue, type Autopilot, type Job } from './api/client'
-import { STATUS_LABEL, STEP_LABEL } from './labels'
+import { STATUS_LABEL, STATUS_TONE, STEP_LABEL } from './labels'
 import { PostList } from './Posts'
+import { Card, Empty } from './ui'
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })
@@ -26,56 +27,71 @@ export function JobsPage() {
 
   return (
     <>
-      <h1>Jobs</h1>
-      <section aria-labelledby="queue-title">
-        <h2 id="queue-title">Antrean</h2>
-        {queue.length === 0 ? (
-          <p className="muted">Tidak ada yang berjalan atau menunggu.</p>
-        ) : (
-          <ol className="list">
-            {queue.map((q) => (
-              <li key={`${q.project_id}-${q.step}`} className="row">
-                <div>
-                  <Link to={`/projects/${q.project_id}?step=${q.step}`}>{q.project_name}</Link>
-                  <span className="muted"> · {STEP_LABEL[q.step] ?? q.step}</span>
-                  {q.message && <div className="muted small">{q.message}</div>}
-                </div>
-                <span className="small">
-                  {STATUS_LABEL[q.status] ?? q.status}
-                  {q.status === 'running' && ` ${q.progress}%`}
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      <h1 className="text-2xl font-bold">Jobs</h1>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card id="queue-title" title="Antrean">
+          {queue.length === 0 ? (
+            <Empty>Tidak ada yang berjalan atau menunggu.</Empty>
+          ) : (
+            <ol className="list">
+              {queue.map((q) => (
+                <li key={`${q.project_id}-${q.step}`} className="list-row items-center px-0">
+                  <div className="list-col-grow min-w-0">
+                    <Link
+                      to={`/projects/${q.project_id}?step=${q.step}`}
+                      className="link link-hover font-medium"
+                    >
+                      {q.project_name}
+                    </Link>
+                    <span className="text-base-content/60"> · {STEP_LABEL[q.step] ?? q.step}</span>
+                    {q.message && <div className="text-xs text-base-content/60">{q.message}</div>}
+                    {q.status === 'running' && (
+                      <progress
+                        className="progress progress-primary mt-1"
+                        max={100}
+                        value={q.progress}
+                        aria-label={`Progress ${q.step}`}
+                      />
+                    )}
+                  </div>
+                  <span className={`badge badge-sm ${STATUS_TONE[q.status] ?? 'badge-ghost'}`}>
+                    {STATUS_LABEL[q.status] ?? q.status}
+                    {q.status === 'running' && ` ${q.progress}%`}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
 
-      <AutopilotPanel refreshKey={queueKey} />
+        <AutopilotPanel refreshKey={queueKey} />
+      </div>
 
-      <section aria-labelledby="posts-title">
-        <h2 id="posts-title">Posting</h2>
+      <Card id="posts-title" title="Posting">
         {posts?.length ? (
           <PostList posts={posts} onChange={reloadPosts} showProject />
         ) : (
-          <p className="muted">Belum ada posting.</p>
+          <Empty>Belum ada posting.</Empty>
         )}
-      </section>
+      </Card>
 
-      <section aria-labelledby="history-title">
-        <h2 id="history-title">Riwayat</h2>
+      <Card id="history-title" title="Riwayat">
         {!jobs ? (
-          <p className="muted">Memuat...</p>
+          <span className="loading loading-spinner" aria-label="Memuat" />
         ) : jobs.length === 0 ? (
-          <p className="muted">Belum ada run.</p>
+          <Empty>Belum ada run.</Empty>
         ) : (
           <ol className="list">
             {jobs.map((j) => (
-              <li key={j.id} className="row">
-                <div>
-                  <Link to={`/projects/${j.project_id}?step=${j.step ?? j.steps[0]}`}>
+              <li key={j.id} className="list-row items-center px-0">
+                <div className="list-col-grow min-w-0">
+                  <Link
+                    to={`/projects/${j.project_id}?step=${j.step ?? j.steps[0]}`}
+                    className="link link-hover font-medium"
+                  >
                     {j.project_name}
                   </Link>
-                  <span className="muted small">
+                  <span className="text-sm text-base-content/60">
                     {' '}
                     ·{' '}
                     {j.steps
@@ -84,22 +100,24 @@ export function JobsPage() {
                       .join(' → ')}
                   </span>
                   {j.error && (
-                    <div className="error small">
+                    <div className="text-xs text-error">
                       {STEP_LABEL[j.step ?? ''] ?? j.step}: {j.error}
                     </div>
                   )}
                 </div>
-                <div className="small job-when">
-                  <div className={`job-${j.status}`}>{STATUS_LABEL[j.status] ?? j.status}</div>
-                  <div className="muted">
+                <div className="grid justify-items-end gap-1 text-xs">
+                  <span className={`badge badge-sm ${STATUS_TONE[j.status] ?? 'badge-ghost'}`}>
+                    {STATUS_LABEL[j.status] ?? j.status}
+                  </span>
+                  <span className="text-base-content/60">
                     {when(j.started_at)} {took(j) && `· ${took(j)}`}
-                  </div>
+                  </span>
                 </div>
               </li>
             ))}
           </ol>
         )}
-      </section>
+      </Card>
     </>
   )
 }
@@ -134,45 +152,70 @@ function AutopilotPanel({ refreshKey }: { refreshKey: string }) {
   }
 
   return (
-    <section aria-labelledby="autopilot-title">
-      <div className="row">
-        <h2 id="autopilot-title">Autopilot</h2>
-        <button type="button" className="quiet" onClick={produce} disabled={busy}>
+    <Card
+      id="autopilot-title"
+      title="Autopilot"
+      actions={
+        <button type="button" className="btn btn-sm" onClick={produce} disabled={busy}>
           Buat video sekarang
         </button>
-      </div>
+      }
+    >
       {status && (
         <>
-          <p className="small">
-            <strong>{status.enabled ? 'Aktif' : 'Mati'}</strong>
-            {' · '}
-            {status.platforms.length
-              ? `posting ke ${status.platforms.join(', ')}`
-              : 'belum ada akun terhubung'}
-            {status.enabled &&
-              status.next_production &&
-              ` · produksi berikutnya ${when(status.next_production)}`}
-            {' · '}
-            <Link to="/settings">atur</Link>
-          </p>
-          <p className="small muted">
-            Pool {status.pool.length}/{status.pool_size}
-            {status.free_slots.length > 0 &&
-              ` · slot kosong: ${status.free_slots.slice(0, 3).map(when).join(', ')}`}
-          </p>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className={`badge ${status.enabled ? 'badge-success' : 'badge-ghost'}`}>
+              {status.enabled ? 'Aktif' : 'Mati'}
+            </span>
+            <span>
+              {status.platforms.length
+                ? `posting ke ${status.platforms.join(', ')}`
+                : 'belum ada akun terhubung'}
+            </span>
+            <Link to="/settings" className="link ml-auto">
+              atur
+            </Link>
+          </div>
+          <div className="stats stats-vertical border border-base-300 sm:stats-horizontal">
+            <div className="stat py-3">
+              <div className="stat-title">Pool</div>
+              <div className="stat-value text-2xl">
+                {status.pool.length}/{status.pool_size}
+              </div>
+            </div>
+            {status.enabled && status.next_production && (
+              <div className="stat py-3">
+                <div className="stat-title">Produksi berikutnya</div>
+                <div className="stat-value text-base">{when(status.next_production)}</div>
+              </div>
+            )}
+          </div>
+          {status.free_slots.length > 0 && (
+            <p className="text-xs text-base-content/60">
+              Slot kosong: {status.free_slots.slice(0, 3).map(when).join(', ')}
+            </p>
+          )}
           {status.pool.length > 0 && (
             <ol className="list">
               {status.pool.map((item) => (
-                <li key={item.project_id} className="row">
-                  <Link to={`/projects/${item.project_id}`}>{item.name}</Link>
-                  <span className={`small job-${item.state}`}>{POOL_STATE[item.state]}</span>
+                <li key={item.project_id} className="list-row items-center px-0">
+                  <Link to={`/projects/${item.project_id}`} className="list-col-grow link link-hover">
+                    {item.name}
+                  </Link>
+                  <span className={`badge badge-sm ${STATUS_TONE[item.state] ?? 'badge-ghost'}`}>
+                    {POOL_STATE[item.state]}
+                  </span>
                 </li>
               ))}
             </ol>
           )}
         </>
       )}
-      {message && <p role="status">{message}</p>}
-    </section>
+      {message && (
+        <p role="status" className="text-sm">
+          {message}
+        </p>
+      )}
+    </Card>
   )
 }
