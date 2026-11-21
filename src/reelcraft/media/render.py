@@ -11,6 +11,11 @@ FPS = 30
 MUSIC_VOLUME = 0.35  # under the voice even before ducking
 FADE = 1.5  # seconds the music fades out at the end
 PREVIEW = 2  # a preview is this many times smaller each way, and encoded for speed
+WATERMARK_HOP = 5  # seconds the watermark stays in one spot
+# Top-left, top-right, centre: a moving mark can't be cropped or blurred out in one go
+_SPOT = f"mod(floor(t/{WATERMARK_HOP})\\,3)"
+WATERMARK_X = f"if(eq({_SPOT}\\,0)\\,w/27\\,if(eq({_SPOT}\\,1)\\,w-tw-w/27\\,(w-tw)/2))"
+WATERMARK_Y = f"if(lt({_SPOT}\\,2)\\,h/24\\,h*0.45)"
 
 
 def _size(preview: bool) -> tuple[int, int]:
@@ -97,7 +102,8 @@ def finish(
         (work / "watermark.txt").write_text(watermark)
         video += (
             ",drawtext=textfile=watermark.txt:expansion=none:fontcolor=white@0.85"
-            ":bordercolor=black@0.5:fontsize=h/48:borderw=2:x=w-tw-w/27:y=h/24"
+            ":bordercolor=black@0.5:fontsize=h/48:borderw=2"
+            f":x={WATERMARK_X}:y={WATERMARK_Y}"
         )
     inputs = ["-i", "video.mp4", "-i", str(voice.resolve())]
     audio = "[1:a]anull[a]"

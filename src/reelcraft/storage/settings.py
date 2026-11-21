@@ -89,7 +89,11 @@ _GROUPS: dict[str, list[Spec]] = {
             default="smart",
             help="smart (crops to the subject), blur, cover (cropped to fill), or #RRGGBB.",
         ),
-        Spec("watermark", "Watermark", help="Text in the top-right corner. Leave empty for none."),
+        Spec(
+            "watermark",
+            "Watermark",
+            help="Text that hops between the top corners and the centre. Leave empty for none.",
+        ),
     ],
     "Footage search": [
         Spec(

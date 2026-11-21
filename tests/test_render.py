@@ -100,3 +100,28 @@ def test_music_is_validated_and_only_reopens_render(sample_video):
     assert statuses["edit"] == "done" and statuses["render"] == "pending"
     assert runner.run(pid) == "done"  # a 0.4 s track loops under the 1 s narration
     assert probe(project_dir(pid) / OUTPUT).duration == pytest.approx(1.0, abs=0.1)
+
+
+def _pixels(video, t: float, crop: str) -> bytes:
+    return subprocess.run(
+        [
+            *("ffmpeg", "-v", "error", "-ss", str(t), "-i", str(video), "-frames:v", "1"),
+            *("-vf", f"crop={crop},format=gray", "-f", "rawvideo", "-"),
+        ],
+        capture_output=True,
+        check=True,
+    ).stdout
+
+
+def test_watermark_hops_between_spots(tmp_path):
+    seconds = render.WATERMARK_HOP * 2
+    lavfi = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i"]
+    subprocess.run(
+        [*lavfi, f"color=c=gray:s=540x960:d={seconds}", str(tmp_path / "video.mp4")], check=True
+    )
+    subprocess.run([*lavfi, f"sine=d={seconds}", str(tmp_path / "voice.wav")], check=True)
+    subtitles.karaoke([], "Arial", "#FFE600", tmp_path / "subs.ass")
+    render.finish(tmp_path, tmp_path / "voice.wav", None, "@mark", seconds, tmp_path / "o.mp4")
+    top_left = "120:50:0:0"  # a plain grey crop has one or two shades; text adds more
+    assert len(set(_pixels(tmp_path / "o.mp4", 1, top_left))) > 3
+    assert len(set(_pixels(tmp_path / "o.mp4", render.WATERMARK_HOP + 1, top_left))) <= 3
