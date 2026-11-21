@@ -73,6 +73,7 @@ def discover_footage(
     max_duration: float | None = None,
     free_only: bool = False,
     hide_imported: bool = False,
+    vertical_only: bool = False,
 ) -> DiscoverOut:
     """Search footage on YouTube, Pexels, Pixabay and Archive.org."""
     return discovery.search(
@@ -85,6 +86,7 @@ def discover_footage(
         max_duration,
         free_only,
         hide_imported,
+        vertical_only,
     )
 
 

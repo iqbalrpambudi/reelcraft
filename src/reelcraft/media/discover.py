@@ -26,10 +26,16 @@ class Footage:
     license: str
     free: bool  # licensed for reuse without asking; YouTube never is by default
     author: str | None = None
+    vertical: bool | None = None  # portrait, fits 9:16 without a crop; None = unknown
 
 
 def search(
-    source: str, query: str, limit: int, key: str | None = None, free_only: bool = False
+    source: str,
+    query: str,
+    limit: int,
+    key: str | None = None,
+    free_only: bool = False,
+    vertical_only: bool = False,
 ) -> list[Footage]:
     if source not in SOURCES:
         raise ReelcraftError(f"Sumber tidak dikenal: {source}. Pilihan: {', '.join(SOURCES)}")
@@ -37,7 +43,9 @@ def search(
         raise ReelcraftError(f"API key {source} belum diatur. Isi di Settings.")
     if source == "archive":  # mostly unlicensed: ask for licensed items rather than filter after
         return _archive(query, limit, free_only)
-    return {"youtube": _youtube, "pexels": _pexels, "pixabay": _pixabay}[source](query, limit, key)
+    if source == "pexels":  # the only API that can ask for portrait footage
+        return _pexels(query, limit, key, vertical_only)
+    return {"youtube": _youtube, "pixabay": _pixabay}[source](query, limit, key)
 
 
 def _get_json(url: str, params: dict[str, Any], headers: dict[str, str] | None = None) -> Any:
@@ -72,18 +80,18 @@ def _youtube(query: str, limit: int, _key: str | None = None) -> list[Footage]:
             license="YouTube (cek izin pemilik)",
             free=False,
             author=e.get("channel"),
+            vertical=True if "/shorts/" in e["url"] else None,  # flat search has no size
         )
         for e in _ytsearch(query, limit)
         if e.get("url")
     ]
 
 
-def _pexels(query: str, limit: int, key: str | None) -> list[Footage]:
-    data = _get_json(
-        "https://api.pexels.com/videos/search",
-        {"query": query, "per_page": limit},
-        {"Authorization": key or ""},
-    )
+def _pexels(query: str, limit: int, key: str | None, portrait: bool = False) -> list[Footage]:
+    params: dict[str, Any] = {"query": query, "per_page": limit}
+    if portrait:
+        params["orientation"] = "portrait"
+    data = _get_json("https://api.pexels.com/videos/search", params, {"Authorization": key or ""})
     out = []
     for v in data.get("videos") or []:
         files = [f for f in v.get("video_files") or [] if f.get("file_type") == "video/mp4"]
@@ -106,6 +114,7 @@ def _pexels(query: str, limit: int, key: str | None) -> list[Footage]:
                     license="Pexels License",
                     free=True,
                     author=(v.get("user") or {}).get("name"),
+                    vertical=_portrait(v.get("width"), v.get("height")),
                 )
             )
     return out
@@ -140,6 +149,7 @@ def _pixabay(query: str, limit: int, key: str | None) -> list[Footage]:
                     license="Pixabay Content License",
                     free=True,
                     author=h.get("user"),
+                    vertical=_portrait(best.get("width"), best.get("height")),
                 )
             )
     return out[:limit]
@@ -178,6 +188,12 @@ def _archive(query: str, limit: int, free_only: bool) -> list[Footage]:
             )
         )
     return out
+
+
+def _portrait(width: Any, height: Any) -> bool | None:
+    if not (isinstance(width, int) and isinstance(height, int) and width and height):
+        return None
+    return height > width
 
 
 def _seconds(runtime: Any) -> float | None:

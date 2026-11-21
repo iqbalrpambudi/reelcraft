@@ -20,6 +20,7 @@ class FootageOut(BaseModel):
     license: str
     free: bool
     author: str | None
+    vertical: bool | None  # portrait: fills 9:16 without a crop; None = unknown
     imported: bool  # already among this project's media
 
 
@@ -38,8 +39,10 @@ def search(
     max_duration: float | None = None,
     free_only: bool = False,
     hide_imported: bool = False,
+    vertical_only: bool = False,
 ) -> DiscoverOut:
-    """Footage for a project from several sources at once, filtered."""
+    """Footage for a project from several sources at once, filtered; vertical footage first,
+    since it fills the frame without a crop."""
     if not session.get(Project, project_id):
         raise NotFound(f"Project {project_id} tidak ditemukan")
     query = query.strip()
@@ -51,7 +54,7 @@ def search(
 
     def one(source: str) -> list[discover.Footage] | str:
         try:
-            return discover.search(source, query, limit, keys.get(source), free_only)
+            return discover.search(source, query, limit, keys.get(source), free_only, vertical_only)
         except ReelcraftError as e:
             return str(e)
 
@@ -70,5 +73,8 @@ def search(
                 continue
             if (free_only and not f.free) or (hide_imported and f.url in imported):
                 continue
+            if vertical_only and not f.vertical:
+                continue
             results.append(FootageOut(**vars(f), imported=f.url in imported))
+    results.sort(key=lambda r: not r.vertical)  # stable: each source keeps its ranking
     return DiscoverOut(results=results, errors=errors)

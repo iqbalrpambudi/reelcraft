@@ -18,7 +18,7 @@ from reelcraft.storage.models import Account, Media, Post, Project, StepRun
 NOON = datetime(2026, 11, 21, 13, 0).astimezone()  # local time, after the 12:00 production
 
 
-def _footage(url: str, free: bool) -> FootageOut:
+def _footage(url: str, free: bool, vertical: bool | None = None) -> FootageOut:
     return FootageOut(
         source="pexels" if free else "youtube",
         url=url,
@@ -29,6 +29,7 @@ def _footage(url: str, free: bool) -> FootageOut:
         license="",
         free=free,
         author=None,
+        vertical=vertical,
         imported=False,
     )
 
@@ -43,7 +44,7 @@ def ai_and_search(monkeypatch):
 
     monkeypatch.setattr(autopilot, "model_for", lambda task: None)
     monkeypatch.setattr(ideas, "suggest", suggest)
-    results = [_footage(f"https://yt/{i}", False) for i in range(3)] + [
+    results = [_footage(f"https://yt/{i}", False, vertical=i == 2) for i in range(3)] + [
         _footage("https://px/1", True)
     ]
     monkeypatch.setattr(
@@ -66,7 +67,8 @@ def test_production_runs_once_per_window_and_stops_at_a_full_pool(ai_and_search,
         (project,) = s.query(Project).all()
         assert (project.name, project.autopilot) == ("Ide 1", True)
         sources = [m.source for m in s.query(Media).order_by(Media.created_at)]
-        assert sources[0] == "https://px/1" and len(sources) == autopilot.CLIPS  # free first
+        # Free licences first, then vertical footage
+        assert sources[:2] == ["https://px/1", "https://yt/2"] and len(sources) == autopilot.CLIPS
         assert s.get(StepRun, (project.id, "ingest")).status == "queued"
 
     monkeypatch.setattr(autopilot.time, "monotonic", lambda: 10_000.0)

@@ -778,6 +778,8 @@ export interface components {
             free: boolean;
             /** Author */
             author: string | null;
+            /** Vertical */
+            vertical: boolean | null;
             /** Imported */
             imported: boolean;
         };
@@ -1387,6 +1389,7 @@ export interface operations {
                 max_duration?: number | null;
                 free_only?: boolean;
                 hide_imported?: boolean;
+                vertical_only?: boolean;
             };
             header?: never;
             path: {

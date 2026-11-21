@@ -15,6 +15,8 @@ PEXELS = {
             "id": 1,
             "url": "https://www.pexels.com/video/waves-on-a-beach-1/",
             "image": "https://images.pexels.com/1.jpg",
+            "width": 1920,
+            "height": 1080,
             "duration": 12,
             "user": {"name": "Ana"},
             "video_files": [
@@ -45,7 +47,12 @@ PIXABAY = {
             "user": "Budi",
             "videos": {
                 "large": {"url": ""},
-                "medium": {"url": "https://x/m.mp4", "thumbnail": "t"},
+                "medium": {
+                    "url": "https://x/m.mp4",
+                    "thumbnail": "t",
+                    "width": 720,
+                    "height": 1280,
+                },
             },
         }
     ]
@@ -69,7 +76,13 @@ ARCHIVE = {
     }
 }
 YOUTUBE = [
-    {"url": "https://www.youtube.com/watch?v=x", "title": "Pantai", "duration": 300, "channel": "C"}
+    {
+        "url": "https://www.youtube.com/watch?v=x",
+        "title": "Pantai",
+        "duration": 300,
+        "channel": "C",
+    },
+    {"url": "https://www.youtube.com/shorts/y", "title": "Ombak", "duration": 30, "channel": "C"},
 ]
 
 
@@ -97,8 +110,16 @@ def test_sources_normalise_to_importable_footage(monkeypatch):
     assert (free.free, free.duration, free.url) == (True, 25.0, "https://archive.org/details/a")
     assert (nc.free, nc.duration) == (False, None)  # non-commercial is not reusable
     assert r"licenseurl:*licenses\/by\/*" in calls[-1][1]["q"]
-    (yt,) = discover.search("youtube", "pantai", 5)
+    yt, short = discover.search("youtube", "pantai", 5)
     assert not yt.free
+    assert (pexels.vertical, pixabay.vertical, yt.vertical, short.vertical) == (
+        False,
+        True,
+        None,  # a flat YouTube search doesn't say
+        True,
+    )
+    discover.search("pexels", "pantai", 5, key="k", vertical_only=True)
+    assert calls[-1][1]["orientation"] == "portrait"
 
 
 def test_search_filters_marks_imported_and_reports_missing_keys(monkeypatch):
@@ -122,6 +143,12 @@ def test_search_filters_marks_imported_and_reports_missing_keys(monkeypatch):
     out = client.get(f"{base}/discover", params=params).json()
     assert [r["url"] for r in out["results"]] == ["https://archive.org/details/a"]
     assert client.get(f"{base}/discover", params={"q": " "}).status_code == 400
+
+    # Vertical footage fills 9:16 without a crop: listed first, or only it on request
+    out = client.get(f"{base}/discover", params={"q": "pantai"}).json()
+    assert out["results"][0]["url"] == "https://www.youtube.com/shorts/y"
+    out = client.get(f"{base}/discover", params={"q": "pantai", "vertical_only": True}).json()
+    assert [r["url"] for r in out["results"]] == ["https://www.youtube.com/shorts/y"]
 
 
 def test_cli_find_lists_and_imports(monkeypatch):

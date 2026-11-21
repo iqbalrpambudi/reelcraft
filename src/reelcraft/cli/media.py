@@ -75,6 +75,9 @@ def find(
     free: Annotated[
         bool, typer.Option("--free", help="Hanya lisensi yang boleh diedit & dimonetisasi.")
     ] = False,
+    vertical: Annotated[
+        bool, typer.Option("--vertical", help="Hanya footage vertikal (tanpa crop).")
+    ] = False,
     add: Annotated[
         list[int] | None,
         typer.Option("--add", help="Impor hasil nomor ini (ulangi untuk beberapa)."),
@@ -84,7 +87,16 @@ def find(
     with user_errors(), session_scope() as s:
         pid = projects.resolve_id(s, project_id)
         found = discovery.search(
-            s, pid, query, source, limit, min_duration, max_duration, free, hide_imported=False
+            s,
+            pid,
+            query,
+            source,
+            limit,
+            min_duration,
+            max_duration,
+            free,
+            hide_imported=False,
+            vertical_only=vertical,
         )
         for name, error in found.errors.items():
             console.print(f"[yellow]{name}:[/yellow] {error}")
@@ -94,7 +106,7 @@ def find(
                 console.print(f"Ditambahkan [dim]{m.id[:8]}[/dim] {m.source}")
             console.print("Jalankan [bold]reelcraft run[/bold] untuk memproses.")
             return
-    table = Table("No", "Sumber", "Durasi", "Lisensi", "Judul")
+    table = Table("No", "Sumber", "Durasi", "Lisensi", "Bentuk", "Judul")
     table.add_column("URL", overflow="fold")  # wrapped, never cut: it gets copied
     for n, f in enumerate(found.results, 1):
         table.add_row(
@@ -102,6 +114,7 @@ def find(
             f.source,
             f"{f.duration:.0f}s" if f.duration else "-",
             "bebas" if f.free else f.license[:30],
+            "vertikal" if f.vertical else "-" if f.vertical is None else "landscape",
             f.title[:50],
             f.url,
         )

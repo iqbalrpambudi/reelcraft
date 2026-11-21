@@ -864,6 +864,7 @@ function DiscoverPanel({
   const [maxDuration, setMaxDuration] = useState('')
   const [freeOnly, setFreeOnly] = useState(false)
   const [hideImported, setHideImported] = useState(true)
+  const [verticalOnly, setVerticalOnly] = useState(false)
   const [results, setResults] = useState<Footage[]>()
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState<string[]>([])
@@ -885,6 +886,7 @@ function DiscoverPanel({
           max_duration: maxDuration ? Number(maxDuration) : null,
           free_only: freeOnly,
           hide_imported: hideImported,
+          vertical_only: verticalOnly,
         },
       },
     })
@@ -994,6 +996,15 @@ function DiscoverPanel({
             />
             Hide already imported
           </label>
+          <label className="label cursor-pointer whitespace-normal text-base-content">
+            <input
+              type="checkbox"
+              className="toggle toggle-sm"
+              checked={verticalOnly}
+              onChange={() => setVerticalOnly(!verticalOnly)}
+            />
+            Vertical only (no crop needed)
+          </label>
         </div>
       </form>
       {Object.entries(errors).map(([src, message]) => (
@@ -1058,6 +1069,7 @@ function DiscoverPanel({
                     <span className={`badge badge-sm ${f.free ? 'badge-success' : 'badge-ghost'}`}>
                       {f.free ? 'Free license' : f.license}
                     </span>
+                    {f.vertical && <span className="badge badge-sm badge-primary">Vertical</span>}
                     {f.imported && <span className="badge badge-sm badge-info">imported</span>}
                     <a
                       className="link link-hover ml-auto"

@@ -187,8 +187,8 @@ def produce(niche: str) -> str:
     try:
         with session_scope() as s:
             found = discovery.search(s, pid, idea.query, limit=6, min_duration=5, max_duration=600)
-            # Reusable licences first, then the rest in the order the sources ranked them
-            picked = sorted(found.results, key=lambda r: not r.free)[:CLIPS]
+            # Reusable licences first, vertical before landscape, then the sources' ranking
+            picked = sorted(found.results, key=lambda r: (not r.free, not r.vertical))[:CLIPS]
             if not picked:
                 problems = "; ".join(found.errors.values())
                 raise ReelcraftError(f"Footage untuk '{idea.query}' tidak ditemukan. {problems}")

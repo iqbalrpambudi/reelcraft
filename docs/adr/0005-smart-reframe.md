@@ -24,4 +24,4 @@ Footage landscape ditempel utuh di atas latar blur, sehingga gambar hanya mengis
 - Bila AI gagal atau tidak tersedia, crop tetap jalan dari sinyal gambar saja (tercatat di log).
 - Model YuNet (227 KB) diunduh sekali ke `<data dir>/models/` dan dicek SHA-256; bila gagal, deteksi wajah dilewati.
 - Render sedikit lebih lama (analisis < 1 dtk per klip + satu panggilan AI per 8 klip) dan gambar diperbesar 1,33–1,78×, sedikit lebih lembut dari sumber.
-- Footage vertikal tidak di-crop.
+- Footage vertikal tidak di-crop. Karena itu pencarian footage mengurutkan hasil vertikal lebih dulu, punya filter "Vertical only", dan Autopilot memilih vertikal setelah lisensi bebas.
