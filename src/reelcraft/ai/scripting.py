@@ -41,7 +41,8 @@ bagaimana caranya, dan hasilnya.
 - Segmen ke-k dibacakan saat GAMBAR ke-k tampil dan menjalankan PERAN gambar itu. Jumlah segmen
   sama persis dengan jumlah gambar: jangan menambah, menggabung, atau menggeser.
 - PEMBUKA: hook sesuai GAYA yang membuat penonton ingin terus menonton: sebut subjeknya dan hal
-  paling unik yang terlihat (hasil akhirnya, caranya), bukan manfaat atau nasihat umum.
+  paling unik yang terlihat (hasil akhirnya, caranya), bukan manfaat atau nasihat umum. Kalimat
+  ini yang pertama kali didengar: jangan diawali kata sambung (menariknya, selain itu, lalu, nah).
   APA & KENAPA: nama kegiatan atau benda dan untuk apa. TAHAP: langkah di gambar itu dan alasannya
   (agar, supaya, karena). TANTANGAN: "Namun, ..." risiko nyata di tahap itu dan cara mengatasinya;
   bila tidak ada yang pasti, tulis sebagai TAHAP. HASIL: hasil prosesnya. PENUTUP: menjawab
