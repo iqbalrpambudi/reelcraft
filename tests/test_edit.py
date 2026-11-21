@@ -98,3 +98,12 @@ def test_reorder_swaps_footage_but_keeps_slots(sample_video):
     with session_scope() as s:
         statuses = {r.step: r.status for r in runner.ensure_runs(s, pid)}
     assert (statuses["preview"], statuses["render"]) == ("pending", "pending")
+
+    # A crop correction is saved per clip and travels with the footage when reordered
+    clip = f"{base}/clips"
+    assert client.patch(f"{clip}/5", json={"position": "left"}).status_code == 404
+    assert client.patch(f"{clip}/0", json={"position": "up"}).status_code == 422
+    out = client.patch(f"{clip}/0", json={"focus": "process", "position": "left"}).json()["clips"]
+    assert (out[0]["focus"], out[0]["position"], out[1]["position"]) == ("process", "left", None)
+    out = client.put(base, json={"order": [1, 0]}).json()["clips"]
+    assert (out[1]["scene_id"], out[1]["position"]) == ("b", "left")

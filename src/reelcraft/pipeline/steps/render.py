@@ -100,17 +100,14 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
 
 def _frames(ctx: StepContext, clips: list[dict], sources: list[Path]) -> list[framing.Frame]:
     """A crop per clip, cached by footage and narration so preview and render share it."""
-    keys = [
-        f"{c['media_id']}|{c['source_start']:.3f}|{c['source_end']:.3f}|"
-        + hashlib.sha1(c["text"].encode()).hexdigest()[:8]
-        for c in clips
-    ]
+    keys = [frame_key(c) for c in clips]
     cache_file = ctx.dir / FRAMING
     cache = json.loads(cache_file.read_text()) if cache_file.is_file() else {}
     todo = [i for i, k in enumerate(keys) if k not in cache]
     if todo:
         ctx.progress(0, "Menilai fokus tiap klip (AI)")
-        focus = _focus(clips, sources, todo)
+        # A fixed position needs no AI
+        focus = _focus(clips, sources, [i for i in todo if not clips[i].get("position")])
         for n, i in enumerate(todo):
             ctx.progress(5 + n * 35 // len(todo), f"Membingkai klip {n + 1}/{len(todo)}")
             c, f = clips[i], focus.get(i)
@@ -123,12 +120,22 @@ def _frames(ctx: StepContext, clips: list[dict], sources: list[Path]) -> list[fr
                 sources[i],
                 c["source_start"],
                 c["source_end"] - c["source_start"],
-                f.focus if f else None,
+                clips[i].get("focus") or (f.focus if f else None),
                 regions,
+                clips[i].get("position"),
             )
             cache[keys[i]] = asdict(frame)
         cache_file.write_text(json.dumps({k: cache[k] for k in keys}))
     return [framing.Frame(**cache[k]) for k in keys]
+
+
+def frame_key(clip: dict) -> str:
+    """Cache key of a clip's crop: the footage, its narration and any correction."""
+    return (
+        f"{clip['media_id']}|{clip['source_start']:.3f}|{clip['source_end']:.3f}|"
+        f"{hashlib.sha1(clip['text'].encode()).hexdigest()[:8]}|"
+        f"{clip.get('focus') or ''}|{clip.get('position') or ''}"
+    )
 
 
 def _focus(clips: list[dict], sources: list[Path], todo: list[int]) -> dict[int, ai_framing.Focus]:

@@ -16,7 +16,7 @@ from reelcraft.services.media import MediaOut, SceneOut
 from reelcraft.services.pipeline import StepRunOut
 from reelcraft.services.qc import ReportOut
 from reelcraft.services.scripts import ScriptText
-from reelcraft.services.timeline import Timeline
+from reelcraft.services.timeline import FramingIn, Timeline
 from reelcraft.storage.db import session_scope
 from reelcraft.storage.files import project_file
 
@@ -138,6 +138,12 @@ def get_timeline(project_id: str, db: Db) -> Timeline | None:
 @router.put("/timeline")
 def reorder_timeline(project_id: str, data: OrderIn, db: Db) -> Timeline:
     return timeline.reorder(db, project_id, data.order)
+
+
+@router.patch("/timeline/clips/{index}")
+def set_clip_framing(project_id: str, index: int, data: FramingIn, db: Db) -> Timeline:
+    """Correct one clip's smart crop: its focus or a fixed position."""
+    return timeline.set_framing(db, project_id, index, data)
 
 
 @router.get("/steps")

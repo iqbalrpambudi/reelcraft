@@ -59,3 +59,28 @@ def test_vertical_footage_is_not_cropped(tmp_path):
         writer.write(np.full((640, 360, 3), 128, np.uint8))
     writer.release()
     assert framing.plan(path, 0, 1) == FULL
+
+
+def test_a_chosen_position_skips_the_analysis(subject_right):
+    left = framing.plan(subject_right, 0, 2, position="left")
+    assert (left.start, left.width) == (0.0, pytest.approx(0.75 * 360 / 640))
+    right = framing.plan(subject_right, 0, 2, position="right")
+    assert right.start + right.width == pytest.approx(1.0)
+    assert framing.plan(subject_right, 0, 2, position="full") == FULL
+
+
+def test_disagreeing_signals_lower_the_confidence():
+    left, right = np.zeros(framing.N), np.zeros(framing.N)
+    left[10], right[110] = 1, 1
+    assert framing._agreement({"a": left, "b": left}, 0.0, 0.3) == 1.0
+    assert framing._agreement({"a": left, "b": right}, 0.0, 0.3) == 0.5
+
+
+def test_unsure_crops_are_flagged_until_corrected(tmp_path):
+    from reelcraft.pipeline.qc.render import _unsure_crops
+    from reelcraft.pipeline.steps.render import FRAMING, frame_key
+
+    clip = {"media_id": "m", "source_start": 0, "source_end": 2, "text": "x"}
+    (tmp_path / FRAMING).write_text(f'{{"{frame_key(clip)}": {{"confidence": 0.3}}}}')
+    assert [i.clip for i in _unsure_crops(tmp_path, [clip])] == [0]
+    assert _unsure_crops(tmp_path, [{**clip, "position": "left"}]) == []

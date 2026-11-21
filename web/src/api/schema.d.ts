@@ -240,6 +240,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/timeline/clips/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set Clip Framing
+         * @description Correct one clip's smart crop: its focus or a fixed position.
+         */
+        patch: operations["set_clip_framing_api_v1_projects__project_id__timeline_clips__index__patch"];
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/steps": {
         parameters: {
             query?: never;
@@ -761,6 +781,13 @@ export interface components {
             /** Imported */
             imported: boolean;
         };
+        /** FramingIn */
+        FramingIn: {
+            /** Focus */
+            focus?: ("person" | "process" | "both") | null;
+            /** Position */
+            position?: ("left" | "center" | "right" | "full") | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1074,6 +1101,10 @@ export interface components {
             text: string;
             /** Segment */
             segment: number;
+            /** Focus */
+            focus?: ("person" | "process" | "both") | null;
+            /** Position */
+            position?: ("left" | "center" | "right" | "full") | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1686,6 +1717,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_clip_framing_api_v1_projects__project_id__timeline_clips__index__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FramingIn"];
             };
         };
         responses: {

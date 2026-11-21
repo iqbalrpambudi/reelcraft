@@ -4,11 +4,12 @@ import json
 from pathlib import Path
 
 from reelcraft.core.errors import ReelcraftError
+from reelcraft.media.framing import SURE
 from reelcraft.media.probe import probe
 from reelcraft.media.subtitles import HEIGHT, WIDTH
 from reelcraft.pipeline.qc import Issue
 from reelcraft.pipeline.steps.edit import TIMELINE
-from reelcraft.pipeline.steps.render import OUTPUT
+from reelcraft.pipeline.steps.render import FRAMING, OUTPUT, frame_key
 
 
 def check(project_dir: Path) -> list[Issue]:
@@ -23,7 +24,9 @@ def check(project_dir: Path) -> list[Issue]:
         )
     timeline = project_dir / TIMELINE
     if timeline.is_file():
-        expected = json.loads(timeline.read_text())["duration"]
+        data = json.loads(timeline.read_text())
+        issues += _unsure_crops(project_dir, data["clips"])
+        expected = data["duration"]
         if abs(info.duration - expected) > 0.5:
             issues.append(
                 Issue(
@@ -35,3 +38,20 @@ def check(project_dir: Path) -> list[Issue]:
     if info.duration > 90:
         issues.append(Issue("too-long", "major", f"{info.duration:.0f} detik; Reels maksimal 90."))
     return issues
+
+
+def _unsure_crops(project_dir: Path, clips: list[dict]) -> list[Issue]:
+    """Clips whose smart crop the signals disagreed on (it was widened), and not yet corrected."""
+    path = project_dir / FRAMING
+    frames = json.loads(path.read_text()) if path.is_file() else {}
+    return [
+        Issue(
+            "unsure-crop",
+            "minor",
+            f"Klip {i + 1}: posisi crop kurang yakin, dipakai bingkai lebih lebar. "
+            "Atur fokus atau posisinya di Timeline bila perlu.",
+            clip=i,
+        )
+        for i, c in enumerate(clips)
+        if not c.get("position") and frames.get(frame_key(c), {}).get("confidence", 1.0) < SURE
+    ]

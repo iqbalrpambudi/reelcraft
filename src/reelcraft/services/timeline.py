@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -18,6 +20,14 @@ class TimelineClip(BaseModel):
     end: float
     text: str
     segment: int
+    # A person's correction of the smart crop; None = automatic
+    focus: Literal["person", "process", "both"] | None = None
+    position: Literal["left", "center", "right", "full"] | None = None
+
+
+class FramingIn(BaseModel):
+    focus: Literal["person", "process", "both"] | None = None
+    position: Literal["left", "center", "right", "full"] | None = None
 
 
 class Timeline(BaseModel):
@@ -53,6 +63,8 @@ def reorder(session: Session, project_id: str, order: list[int]) -> Timeline:
                 "scene_id": f.scene_id,
                 "media_id": f.media_id,
                 "source_start": f.source_start,
+                "focus": f.focus,  # a crop correction belongs to the footage
+                "position": f.position,
                 "source_end": min(
                     f.source_start + slot.end - slot.start,
                     lengths.get(f.media_id) or f.source_end,
@@ -61,6 +73,20 @@ def reorder(session: Session, project_id: str, order: list[int]) -> Timeline:
         )
         for slot, f in zip(timeline.clips, footage, strict=True)
     ]
+    (project_dir(project_id) / TIMELINE).write_text(timeline.model_dump_json())
+    runner.invalidate(session, project_id, "preview")
+    return timeline
+
+
+def set_framing(session: Session, project_id: str, index: int, data: FramingIn) -> Timeline:
+    """Correct the smart crop of one clip. Preview and Render run again."""
+    timeline = get(session, project_id)
+    if not timeline:
+        raise ReelcraftError("Belum ada timeline. Jalankan step edit dulu.")
+    if not 0 <= index < len(timeline.clips):
+        raise NotFound(f"Klip {index + 1} tidak ada")
+    runner.ensure_idle(session, project_id)
+    timeline.clips[index] = timeline.clips[index].model_copy(update=data.model_dump())
     (project_dir(project_id) / TIMELINE).write_text(timeline.model_dump_json())
     runner.invalidate(session, project_id, "preview")
     return timeline

@@ -15,6 +15,8 @@ Footage landscape ditempel utuh di atas latar blur, sehingga gambar hanya mengis
 - Lebar jendela adaptif: 9:16, 3:4, lalu 1:1, yang tersempit yang memuat ≥70% profil dan semua region wajib. Region yang lebih lebar dari jendela cukup terlihat bagian tengahnya. Bila orang dan benda wajib terlalu berjauhan, frame utuh dipakai (letterbox), bukan layar terbagi.
 - Wajah yang terdeteksi tidak pernah terpotong: harus masuk utuh atau keluar utuh, kecuali tidak ada posisi yang memenuhi.
 - Jendela diam per klip; pan linear hanya bila subjek bergeser lebih dari 25% lebar frame antara paruh awal dan akhir klip.
+- Keyakinan = bagian sinyal yang jendela terbaiknya sendiri jatuh di dalam jendela terpilih. Di bawah 0,5 dicoba jendela lebih lebar; bila tetap ragu, frame utuh dipakai dan QC render menandai klip itu (`unsure-crop`, minor).
+- Koreksi manual per klip di timeline (`focus`, `position`: left/center/right/full), lewat panel Timeline atau `PATCH /timeline/clips/{index}`. Koreksi ikut footage saat urutan ditukar; posisi tetap tidak butuh analisis maupun AI.
 - Hasil di-cache di `framing.json` per klip (media, rentang sumber, hash narasi), dipakai bersama oleh Preview dan Render.
 
 ## Konsekuensi

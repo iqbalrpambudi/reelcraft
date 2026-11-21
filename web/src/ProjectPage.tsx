@@ -10,6 +10,7 @@ import {
   type StepRun,
   type Timeline,
   type Footage,
+  type FramingIn,
 } from './api/client'
 import { QC_STEPS, STATUS_LABEL, STATUS_TONE, STEP_LABEL } from './labels'
 import { PublishPanel } from './Posts'
@@ -655,6 +656,9 @@ function ScriptPanel({
   )
 }
 
+const FOCUS_LABEL = { '': 'Auto', person: 'Person', process: 'Process', both: 'Both' }
+const POSITION_LABEL = { '': 'Auto', left: 'Left', center: 'Center', right: 'Right', full: 'Whole' }
+
 function TimelinePanel({
   projectId,
   scenes,
@@ -671,12 +675,18 @@ function TimelinePanel({
   const [timeline, setTimeline] = useState<Timeline | null>(null)
   const [order, setOrder] = useState<number[]>([])
   const [status, setStatus] = useState('')
+  const [unsure, setUnsure] = useState<number[]>([])
 
   useEffect(() => {
     const path = { project_id: projectId }
     api.GET('/api/v1/projects/{project_id}/timeline', { params: { path } }).then(({ data }) => {
       setTimeline(data ?? null)
       setOrder(data ? data.clips.map((_, i) => i) : [])
+    })
+    // Clips the last render's QC flagged as an uncertain crop
+    api.GET('/api/v1/projects/{project_id}/qc', { params: { path } }).then(({ data }) => {
+      const issues = data?.render?.issues ?? []
+      setUnsure(issues.filter((i) => i.check === 'unsure-crop').map((i) => i.clip ?? -1))
     })
   }, [projectId, reloads])
 
@@ -703,6 +713,19 @@ function TimelinePanel({
     setStatus(error ? errorMessage(error) : 'Order saved. Run preview to see it.')
   }
 
+  const setFraming = async (i: number, body: FramingIn) => {
+    const { data, error } = await api.PATCH('/api/v1/projects/{project_id}/timeline/clips/{index}', {
+      params: { path: { project_id: projectId, index: i } },
+      body,
+    })
+    if (data) {
+      setTimeline(data)
+      setUnsure(unsure.filter((n) => n !== i))
+      onSaved()
+    }
+    setStatus(error ? errorMessage(error) : 'Crop saved. Run preview to see it.')
+  }
+
   return (
     <section aria-labelledby="timeline-title" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -719,7 +742,8 @@ function TimelinePanel({
         </button>
       </div>
       <p className="text-sm text-base-content/60">
-        Narration stays in place; up/down swaps the footage shown.
+        Narration stays in place; up/down swaps the footage shown. Focus and Crop correct the
+        automatic vertical crop of a clip.
       </p>
       {status && (
         <p role="status" className="text-sm">
@@ -747,6 +771,47 @@ function TimelinePanel({
                   {formatTime(slot.start)}–{formatTime(slot.end)}
                 </div>
                 <div className="text-sm">{slot.text}</div>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <select
+                    className="select select-xs w-auto"
+                    aria-label={`Focus of clip ${i + 1}`}
+                    value={footage.focus ?? ''}
+                    disabled={disabled || changed}
+                    onChange={(e) =>
+                      setFraming(i, {
+                        focus: (e.target.value || null) as FramingIn['focus'],
+                        position: footage.position,
+                      })
+                    }
+                  >
+                    {Object.entries(FOCUS_LABEL).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        Focus: {label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className="select select-xs w-auto"
+                    aria-label={`Crop of clip ${i + 1}`}
+                    value={footage.position ?? ''}
+                    disabled={disabled || changed}
+                    onChange={(e) =>
+                      setFraming(i, {
+                        focus: footage.focus,
+                        position: (e.target.value || null) as FramingIn['position'],
+                      })
+                    }
+                  >
+                    {Object.entries(POSITION_LABEL).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        Crop: {label}
+                      </option>
+                    ))}
+                  </select>
+                  {unsure.includes(i) && (
+                    <span className="badge badge-warning badge-sm">Check crop</span>
+                  )}
+                </div>
               </div>
               <div className="join">
                 <button

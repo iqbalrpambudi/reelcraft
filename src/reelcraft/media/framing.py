@@ -21,6 +21,7 @@ SAMPLES = 8  # frames read per clip
 ASPECTS = (9 / 16, 3 / 4, 1.0)
 KEEP = 0.7  # share of the fused profile a window must hold
 PAN = 0.25  # subject shift (share of frame width) between halves that earns a pan
+SURE = 0.5  # share of signals that must agree with a window; below, a wider one is taken
 # Signal weights per focus; None = no AI answer. Faces only lead when the person is the point.
 WEIGHTS: dict[str | None, dict[str, float]] = {
     None: {"saliency": 0.2, "sharpness": 0.3, "motion": 0.3, "faces": 0.2},
@@ -45,11 +46,13 @@ class Region:
 @dataclass(frozen=True)
 class Frame:
     """Crop window as shares of the source width: left edge at the start and at the end of the
-    clip (equal unless it pans) and width. width 1 = no crop."""
+    clip (equal unless it pans) and width. width 1 = no crop. confidence: share of the signals
+    whose own best window agrees with this one."""
 
     start: float
     end: float
     width: float
+    confidence: float = 1.0
 
 
 FULL = Frame(0.0, 0.0, 1.0)
@@ -61,20 +64,27 @@ def plan(
     length: float,
     focus: str | None = None,
     regions: list[Region] | None = None,
+    position: str | None = None,
 ) -> Frame:
-    frames = _sample(src, start, length)
+    """Crop for the clip. `position` (left, center, right, full) is a person's choice and
+    skips the analysis."""
+    frames = _sample(src, start, length, 1 if position else SAMPLES)
     if not frames:
         return FULL
     h, w = frames[0].shape[:2]
-    if w / h <= 9 / 16 + 0.01:  # already vertical
+    if w / h <= 9 / 16 + 0.01 or position == "full":  # already vertical, or asked for whole
         return FULL
+    if position:
+        width = min(ASPECTS[1] * h / w, 1.0)
+        x = {"left": 0.0, "center": (1 - width) / 2, "right": 1 - width}[position]
+        return Frame(x, x, width)
     grays = [cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) for f in frames]
     faces = _faces(frames)
     regions = regions or []
     # Must-see regions the window has to contain; for a person shot that includes the people
     must = [(r.x0, r.x1) for r in regions if r.weight >= (2 if focus in ("both", "person") else 3)]
 
-    def fused(part: list[np.ndarray]) -> np.ndarray:
+    def fused(part: list[np.ndarray]) -> tuple[np.ndarray, dict[str, np.ndarray]]:
         signals = {
             "saliency": _norm(sum((_saliency(g) for g in part), np.zeros(N))),
             "sharpness": _norm(sum((_sharpness(g) for g in part), np.zeros(N))),
@@ -84,28 +94,42 @@ def plan(
         }
         weights = WEIGHTS.get(focus, WEIGHTS[None])
         mix = sum((wt * signals[name] for name, wt in weights.items()), np.zeros(N))
-        return _norm(mix * _CENTRE)
+        return _norm(mix * _CENTRE), {n: p for n, p in signals.items() if p.any()}
 
-    choice = _window(fused(grays), h / w, must, faces)
-    if choice is None:
-        return FULL  # nothing narrower holds the subject: keep it whole over the blur
-    x, width = choice
+    mix, signals = fused(grays)
+    aspects = ASPECTS
+    while True:
+        choice = _window(mix, h / w, must, faces, aspects)
+        if choice is None:
+            return FULL  # nothing narrower holds the subject: keep it whole over the blur
+        x, width = choice
+        sure = _agreement(signals, x, width)
+        # Signals pulling different ways: a wider window is less likely to miss the point
+        aspects = tuple(a for a in aspects if a * h / w > width + 1e-6)
+        if sure >= SURE or not aspects:
+            break
+    if sure < SURE and width < 1:
+        return Frame(0.0, 0.0, 1.0, sure)
     half = len(grays) // 2
-    a = _place(fused(grays[: half + 1]), width, must, faces)
-    b = _place(fused(grays[half:]), width, must, faces)
+    a = _place(fused(grays[: half + 1])[0], width, must, faces)
+    b = _place(fused(grays[half:])[0], width, must, faces)
     if a and b and abs(a[0] - b[0]) > PAN:
-        return Frame(a[0], b[0], width)
-    return Frame(x, x, width)
+        return Frame(a[0], b[0], width, sure)
+    return Frame(x, x, width, sure)
 
 
 _CENTRE = np.exp(-(((np.arange(N) - (N - 1) / 2) / (N / 2)) ** 2) / 0.5)  # mild pull to the middle
 
 
 def _window(
-    profile: np.ndarray, h_over_w: float, must: list, faces: list
+    profile: np.ndarray,
+    h_over_w: float,
+    must: list,
+    faces: list,
+    aspects: tuple[float, ...] = ASPECTS,
 ) -> tuple[float, float] | None:
     """Left edge and width of the narrowest window that holds KEEP of the profile."""
-    for aspect in ASPECTS:
+    for aspect in aspects:
         width = min(aspect * h_over_w, 1.0)
         best = _place(profile, width, must, faces)
         if best and best[1] >= KEEP:
@@ -143,15 +167,26 @@ def _place(
     return float(min(lefts[i], 1 - width)), float(sums[i])
 
 
+def _agreement(signals: dict[str, np.ndarray], x: float, width: float) -> float:
+    """Share of the signals whose own best window of this width is centred inside [x, x+width]."""
+    if not signals:
+        return 1.0
+    win = max(1, round(N * width))
+    centres = [
+        (np.argmax(np.convolve(p, np.ones(win), "valid")) + win / 2) / N for p in signals.values()
+    ]
+    return sum(x <= c <= x + width for c in centres) / len(centres)
+
+
 def _middle(x0: float, x1: float, most: float) -> tuple[float, float]:
     centre, half = (x0 + x1) / 2, min(x1 - x0, most) / 2
     return centre - half, centre + half
 
 
-def _sample(src: Path, start: float, length: float) -> list[np.ndarray]:
+def _sample(src: Path, start: float, length: float, count: int) -> list[np.ndarray]:
     cap = cv2.VideoCapture(str(src))
     frames = []
-    for t in np.linspace(start, start + max(length - 0.05, 0), SAMPLES):
+    for t in np.linspace(start, start + max(length - 0.05, 0), count):
         cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
         ok, frame = cap.read()
         if ok:
