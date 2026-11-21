@@ -25,6 +25,7 @@ def test_karaoke_groups_words_and_highlights_the_spoken_one(tmp_path):
     events = pysubs2.load(str(tmp_path / "s.ass")).events
     assert len(events) == 4  # one per word
     assert events[0].text.startswith(r"{\c&H00E6FF&") and "DUA TIGA" in events[0].text
+    assert r"\fscx" not in events[0].text  # highlighted by colour only, no pop
     assert events[0].end == events[1].start == 500  # no blink between words of a group
     assert events[3].plaintext == "EMPAT"  # the fourth word opens a new group, braces dropped
     with pytest.raises(ReelcraftError, match="#RRGGBB"):

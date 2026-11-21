@@ -7,10 +7,9 @@ from reelcraft.core.errors import ReelcraftError
 
 WIDTH, HEIGHT = 1080, 1920
 GROUP = 3  # words on screen at once
-FONT_SIZE = 84
+FONT_SIZE = 64
 # Above the caption and buttons the Shorts / Reels UI draws over the bottom quarter
 MARGIN_BOTTOM = 480
-POP = r"\t(0,60,\fscx116\fscy116)\t(60,120,\fscx110\fscy110)"
 
 
 def _rgb(hex_color: str) -> tuple[int, int, int]:
@@ -20,7 +19,7 @@ def _rgb(hex_color: str) -> tuple[int, int, int]:
 
 
 def karaoke(segments: list[dict], font: str, highlight: str, dest: Path) -> None:
-    """Words in groups of three, uppercase; the word being spoken is coloured and pops."""
+    """Words in groups of three, uppercase; the word being spoken is coloured."""
     r, g, b = _rgb(highlight)
     color = f"&H{b:02X}{g:02X}{r:02X}&"
     subs = SSAFile()
@@ -31,7 +30,7 @@ def karaoke(segments: list[dict], font: str, highlight: str, dest: Path) -> None
         bold=True,
         primarycolor=Color(255, 255, 255),
         outlinecolor=Color(0, 0, 0),
-        outline=4,
+        outline=3,
         shadow=0,
         alignment=Alignment.BOTTOM_CENTER,
         marginv=MARGIN_BOTTOM,
@@ -45,8 +44,7 @@ def karaoke(segments: list[dict], font: str, highlight: str, dest: Path) -> None
             for j, (_, w) in enumerate(group):
                 end = group[j + 1][1]["start"] if j < len(group) - 1 else w["end"]
                 text = " ".join(
-                    f"{{\\c{color}{POP}}}{t}{{\\r}}" if k == j else t
-                    for k, (t, _) in enumerate(group)
+                    f"{{\\c{color}}}{t}{{\\r}}" if k == j else t for k, (t, _) in enumerate(group)
                 )
                 start_ms = round(w["start"] * 1000)
                 subs.append(
