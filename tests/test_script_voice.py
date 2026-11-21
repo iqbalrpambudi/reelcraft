@@ -1,6 +1,7 @@
 import json
 import sys
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
@@ -157,3 +158,19 @@ def test_timeouts_are_transient_and_models_carry_a_limit():
         settings.put(s, "gemini_api_key", "k")
         model = models.build(s, "google:gemini-flash-lite-latest")
     assert (model.settings or {}).get("timeout") == models.TIMEOUT
+
+
+def test_tts_pauses_are_capped_and_the_trailing_noise_burst_dropped():
+    from reelcraft.media.audio import MAX_PAUSE, tidy
+
+    rate = 24_000
+    t = np.arange(rate // 2) / rate
+    word = (np.sin(2 * np.pi * 220 * t) * 8000).astype(np.int16)  # 0.5 s of "speech"
+    hush = lambda s: np.zeros(int(rate * s), np.int16)  # noqa: E731
+    burst = np.random.default_rng(0).choice([-32768, 32767], int(rate * 0.18)).astype(np.int16)
+    raw = np.concatenate([hush(0.5), word, hush(1.2), word, hush(0.2), burst, hush(0.1)])
+    out = np.frombuffer(tidy(raw.tobytes(), rate), np.int16)
+    assert np.abs(out).max() < 32000  # the burst is gone
+    assert len(out) / rate == pytest.approx(2 * 0.5 + MAX_PAUSE + 2 * 0.15, abs=0.03)
+    silence = hush(1).tobytes()
+    assert tidy(silence, rate) == silence  # nothing heard: left alone

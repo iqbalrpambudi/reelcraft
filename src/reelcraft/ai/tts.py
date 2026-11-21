@@ -7,6 +7,7 @@ from google.genai import errors, types
 
 from reelcraft.ai.models import TIMEOUT, ProviderUnavailable, error_kind
 from reelcraft.core.errors import ReelcraftError
+from reelcraft.media.audio import tidy
 from reelcraft.storage import settings
 from reelcraft.storage.db import session_scope
 
@@ -24,7 +25,7 @@ def synthesize(text: str) -> bytes:
         raise ReelcraftError(f"Model TTS '{spec}' tidak didukung. Format: google:<model>")
     if not key:
         raise ReelcraftError("Gemini API key belum diatur. Isi di Settings.")
-    return _wav(_gemini(key, name, voice, text))
+    return _wav(tidy(_gemini(key, name, voice, text), RATE))
 
 
 def _gemini(key: str, model: str, voice: str, text: str) -> bytes:
