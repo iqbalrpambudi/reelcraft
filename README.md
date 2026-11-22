@@ -39,14 +39,15 @@ src/reelcraft/
 ├─ cli/        Typer; satu file per kelompok perintah
 ├─ api/        FastAPI, router tipis + serve web build
 ├─ services/   use case yang dipakai bersama CLI & API
-├─ pipeline/   runner, antrean, step (ingest → render), matching, gate QC
-├─ ai/         model pydantic-ai dari Settings, prompt & output terstruktur, TTS
+├─ pipeline/   runner, antrean, gate QC; steps/ reel (ingest → render) dan steps/explainer/
+├─ ai/         satu model AI dari Settings, prompt & output terstruktur, agent CLI, TTS
 ├─ publish/    klien YouTube & Facebook (OAuth, upload)
 ├─ media/      ffmpeg, scene detection, yt-dlp, whisper, subtitle, pencarian footage
 ├─ storage/    model SQLAlchemy, session, migrasi Alembic
 └─ core/       config, error, enkripsi secret, logging; tidak import apa pun dari layer lain
 web/           dashboard React + Vite; src/api/schema.d.ts di-generate
-docs/adr/      catatan keputusan arsitektur
+claude-video/  engine animasi explainer (Node, Remotion), dipanggil lewat subprocess
+docs/          PRODUCT.md (tujuan), ROADMAP.md, PANDUAN.md, adr/ (keputusan arsitektur)
 ```
 
 Arah dependensi `cli → api → services → pipeline → ai | publish → storage | media → core` dijaga oleh `lint-imports`. Skema DB hanya berubah lewat migrasi; aplikasi otomatis migrate saat start.
