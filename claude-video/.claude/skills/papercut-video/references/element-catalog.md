@@ -128,7 +128,8 @@ moves at different speeds, with its own light, weather and one hero surface that
   `drift` (default), `still`. Things at the frame edge leave it on a pan: keep who matters near the middle.
 - `show`: what the hero surface shows: `text` (≤ 4 words; on a screen it glows, on paper it is typed ink), `icon`,
   `glyphs: true` (rune-like writing nobody can read yet), `type: true` (letters typed in, for screens), `enterAt`.
-- `figures` (≤ 3): people rim-lit by the place's light. `kind` `hood` / `detective` / `person`; `pose` `stand`, `point`,
+- `figures` (≤ 3): people rim-lit by the place's light, drawn like flat stock-vector characters (big head, T-shirt with
+  short sleeves, trench coat or hoodie, straight trousers, flat shoes). `kind` `hood` / `detective` / `person`; `pose` `stand`, `point`,
   `walk` (seen from the side, from `x` to `toX` over the scene), `side` (standing in profile, facing right; `flip` faces
   left), `back` (seen from behind at a desk: `x` 20–30 in `room`); `size` (0.6 = far away), `enterAt`.
   `look`: `silhouette` (default; the unknown, the suspect, anyone the story keeps faceless; `eyes: true` gives two glowing
