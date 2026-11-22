@@ -31,7 +31,7 @@ def run(ctx: StepContext) -> None:
         project = s.get(Project, ctx.project_id)
         assert project is not None
         topic, style, extra = project.topic, project.template, project.instructions
-        spec = f"claude-code:{settings.get(s, 'explainer_model') or 'opus'}"
+        spec = settings.get(s, "ai_model") or ""
     if not topic:
         raise ReelcraftError("Isi topik video dulu.")
     revision = ctx.dir / REVISION

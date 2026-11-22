@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from reelcraft.ai import agent
 from reelcraft.api.app import create_app
+from reelcraft.core.config import get_settings
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.media import qc
 from reelcraft.media.transcribe import Word
@@ -113,6 +114,8 @@ def engine(tmp_path, monkeypatch, voice) -> Path:
         tool.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("CLAUDE_VIDEO_HOME", str(root))
+    monkeypatch.setenv("REELCRAFT_AI_MODEL", "claude-code:opus")
+    get_settings.cache_clear()
     return root
 
 
@@ -136,7 +139,7 @@ def test_explainer_from_topic_to_render(engine, monkeypatch):
     assert "tts" not in (engine / "pnpm.log").read_text()  # ElevenLabs is never called
     assert (engine / "key.log").read_text() == "''"  # nor could it be: no key reaches it
     assert "3D globe" in (engine / "prompts.log").read_text()
-    assert (engine / "model.log").read_text() == "opus"
+    assert (engine / "model.log").read_text() == "opus"  # the one AI model of Settings
 
     view = client.get(f"{base}/explainer").json()
     assert view["scenes"][0] == {"id": "s01-hook", "narration": "Halo dunia."}

@@ -5,7 +5,7 @@ import structlog
 from sqlalchemy import select
 
 from reelcraft.ai import scripting
-from reelcraft.ai.models import model_for, retrying
+from reelcraft.ai.models import configured_model, retrying
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.media.download import about, is_url
 from reelcraft.pipeline.context import StepContext
@@ -44,7 +44,7 @@ def run(ctx: StepContext) -> None:
         )
     ctx.progress(5, "Membaca judul video sumber")
     source = _source(sources)
-    model = model_for("text")
+    model = configured_model()
     hook = None
     if len(scenes) > LINES:
         ctx.progress(15, "Memilih satu topik dari footage")

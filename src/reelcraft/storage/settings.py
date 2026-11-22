@@ -37,17 +37,13 @@ _GROUPS: dict[str, list[Spec]] = {
             help="Leave empty for api.openai.com; set it for OpenRouter, Ollama, LM Studio, etc.",
         ),
         Spec(
-            "text_model",
-            "Text model",
+            "ai_model",
+            "AI model",
             default="google:gemini-flash-latest",
             help="Format provider:model; provider = google, openai, claude-code or antigravity "
-            "(the last two use your installed CLI's subscription). Used for scripts and ideas.",
-        ),
-        Spec(
-            "vision_model",
-            "Vision model",
-            default="google:gemini-flash-lite-latest",
-            help="Format provider:model, as for the text model. Used to describe scenes.",
+            "(the last two use your installed CLI's subscription). One model for every task, "
+            "reel and explainer alike: scripts, ideas, scene descriptions, crops, and explainer "
+            "storyboards (those need claude-code or antigravity: they edit files).",
         ),
     ],
     "Voice & subtitles": [
@@ -83,13 +79,7 @@ _GROUPS: dict[str, list[Spec]] = {
             help="Color of the word being spoken when 2-3 words show, #RRGGBB.",
         ),
     ],
-    "Video": [
-        Spec(
-            "background",
-            "Video background",
-            default="smart",
-            help="smart (crops to the subject), blur, cover (cropped to fill), or #RRGGBB.",
-        ),
+    "Branding": [
         Spec(
             "watermark",
             "Watermark",
@@ -99,20 +89,6 @@ _GROUPS: dict[str, list[Spec]] = {
             "subscribe_name",
             "Subscribe popup",
             help="Channel name on a subscribe button shown near the end. Leave empty for none.",
-        ),
-    ],
-    "Footage search": [
-        Spec(
-            "pexels_api_key",
-            "Pexels API key",
-            secret=True,
-            help="For footage search. Free at pexels.com/api",
-        ),
-        Spec(
-            "pixabay_api_key",
-            "Pixabay API key",
-            secret=True,
-            help="For footage search. Free at pixabay.com/api/docs",
         ),
     ],
     "Publishing": [
@@ -129,21 +105,7 @@ _GROUPS: dict[str, list[Spec]] = {
         ),
         Spec("facebook_app_secret", "Facebook App secret", secret=True),
     ],
-    "Explainer": [
-        Spec(
-            "claude_video_home",
-            "claude-video folder",
-            help="Path of the claude-video engine that renders explainer projects. "
-            "Empty: CLAUDE_VIDEO_HOME, else the claude-video/ folder of this repo.",
-        ),
-        Spec(
-            "explainer_model",
-            "Storyboard model",
-            default="opus",
-            help="Claude Code model that writes storyboards: opus, sonnet, or a full model id.",
-        ),
-    ],
-    "Autopilot": [
+    "Channel": [
         Spec(
             "autopilot",
             "Autopilot",
@@ -154,8 +116,8 @@ _GROUPS: dict[str, list[Spec]] = {
             "autopilot_kind",
             "Autopilot video type",
             default="reel",
-            help="reel: cut from licensed footage. explainer: animated by claude-video; its "
-            "voice-over spends ElevenLabs credits with nobody approving the storyboard.",
+            help="reel: cut from licensed footage. explainer: animated by claude-video, its "
+            "storyboard approved automatically.",
         ),
         Spec(
             "autopilot_style",
@@ -192,6 +154,34 @@ _GROUPS: dict[str, list[Spec]] = {
             "Pool size",
             default="4",
             help="Most videos made but not yet scheduled; production pauses when full.",
+        ),
+    ],
+    "Reel": [
+        Spec(
+            "background",
+            "Video background",
+            default="smart",
+            help="smart (crops to the subject), blur, cover (cropped to fill), or #RRGGBB.",
+        ),
+        Spec(
+            "pexels_api_key",
+            "Pexels API key",
+            secret=True,
+            help="For footage search. Free at pexels.com/api",
+        ),
+        Spec(
+            "pixabay_api_key",
+            "Pixabay API key",
+            secret=True,
+            help="For footage search. Free at pixabay.com/api/docs",
+        ),
+    ],
+    "Explainer": [
+        Spec(
+            "claude_video_home",
+            "claude-video folder",
+            help="Path of the claude-video engine that renders explainer projects. "
+            "Empty: CLAUDE_VIDEO_HOME, else the claude-video/ folder of this repo.",
         ),
     ],
 }

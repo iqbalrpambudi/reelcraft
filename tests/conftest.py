@@ -81,8 +81,8 @@ def offline_vision(monkeypatch) -> None:
     from reelcraft.media import framing
     from reelcraft.pipeline.steps import render, tag
 
-    monkeypatch.setattr(tag, "model_for", lambda task: FunctionModel(_describe_every_image))
-    monkeypatch.setattr(render, "model_for", lambda task: FunctionModel(_frame_every_image))
+    monkeypatch.setattr(tag, "configured_model", lambda: FunctionModel(_describe_every_image))
+    monkeypatch.setattr(render, "configured_model", lambda: FunctionModel(_frame_every_image))
     monkeypatch.setattr(framing, "_face_model", lambda: None)
 
 
@@ -94,7 +94,9 @@ def offline_script_and_voice(monkeypatch) -> None:
     """Script, TTS and Whisper offline: 1 s of silence, heard as the script's words."""
     from reelcraft.pipeline.steps import script, voice
 
-    monkeypatch.setattr(script, "model_for", lambda task: TestModel(custom_output_args=FAKE_SCRIPT))
+    monkeypatch.setattr(
+        script, "configured_model", lambda: TestModel(custom_output_args=FAKE_SCRIPT)
+    )
     monkeypatch.setattr(voice, "synthesize", lambda text: _wav(b"\0\0" * 24_000))
 
     def heard(audio, model, report) -> list[Word]:

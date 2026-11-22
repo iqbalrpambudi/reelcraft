@@ -11,7 +11,7 @@ import {
 import { Card } from './ui'
 
 // Settings picked as provider + model; the providers come from the server's detection
-const MODEL_KEYS = ['text_model', 'vision_model']
+const MODEL_KEYS = ['ai_model']
 
 const SOURCE_LABEL: Record<string, string> = {
   db: 'saved',
@@ -24,7 +24,7 @@ export function SettingsPage() {
   const [items, setItems] = useState<SettingItem[]>()
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [status, setStatus] = useState('')
-  const [checks, setChecks] = useState<AICheck[]>()
+  const [checked, setChecked] = useState<AICheck>()
   const [checking, setChecking] = useState(false)
   const [tab, setTab] = useState('')
   const [providers, setProviders] = useState<AIProvider[]>([])
@@ -52,11 +52,11 @@ export function SettingsPage() {
 
   const check = async () => {
     setChecking(true)
-    setChecks(undefined)
+    setChecked(undefined)
     const { data, error } = await api.POST('/api/v1/settings/check-ai')
     setChecking(false)
     if (error) return setStatus(errorMessage(error))
-    setChecks(data)
+    setChecked(data)
   }
 
   if (!items) return <span className="loading loading-spinner" aria-label="Loading" />
@@ -151,22 +151,16 @@ export function SettingsPage() {
             )}
           </div>
         </form>
-        {checks && (
-          <ul className="list rounded-box border border-base-300" aria-label="Connection test results">
-            {checks.map((c) => (
-              <li key={c.task} className="list-row items-center">
-                <span className={`badge badge-sm ${c.ok ? 'badge-success' : 'badge-error'}`}>
-                  {c.ok ? 'OK' : 'Failed'}
-                </span>
-                <div className="list-col-grow min-w-0">
-                  <div>
-                    {c.task} · <code className="text-xs">{c.model}</code>
-                  </div>
-                  <div className="text-xs text-base-content/60">{c.message}</div>
-                </div>
-              </li>
-            ))}
-          </ul>
+        {checked && (
+          <div role="status" className="flex items-center gap-3 rounded-box border border-base-300 p-3">
+            <span className={`badge badge-sm ${checked.ok ? 'badge-success' : 'badge-error'}`}>
+              {checked.ok ? 'OK' : 'Failed'}
+            </span>
+            <div className="min-w-0">
+              <code className="text-xs">{checked.model}</code>
+              <div className="text-xs text-base-content/60">{checked.message}</div>
+            </div>
+          </div>
         )}
       </Card>
     </>

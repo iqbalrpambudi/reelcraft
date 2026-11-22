@@ -9,7 +9,7 @@ export const STEP_LABEL: Record<string, string> = {
   preview: 'Preview',
   render: 'Render',
   // explainer projects
-  storyboard: 'Storyboard (Claude)',
+  storyboard: 'Storyboard (AI)',
   stills: 'Stills & approval',
 }
 export const STATUS_LABEL: Record<string, string> = {

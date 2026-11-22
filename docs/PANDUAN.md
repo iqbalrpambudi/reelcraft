@@ -42,9 +42,9 @@ Buka **Settings** di dashboard (atau `reelcraft config set <nama>`):
 | Gemini API key | naskah, deskripsi scene, suara (TTS) | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 | Pexels / Pixabay API key | cari footage berlisensi bebas (opsional) | pexels.com/api, pixabay.com/api/docs |
 
-Klik **Uji koneksi AI** untuk memastikan key dan model bekerja. API key disimpan terenkripsi di database lokal. Model bisa diganti: `provider:model` dengan provider `google`, atau `openai` untuk layanan OpenAI-compatible (OpenRouter, Ollama, LM Studio lewat *base URL*).
+Klik **Uji koneksi AI** untuk memastikan key dan model bekerja. API key disimpan terenkripsi di database lokal. Model bisa diganti: `provider:model` dengan provider `google`, `openai` untuk layanan OpenAI-compatible (OpenRouter, Ollama, LM Studio lewat *base URL*), atau `claude-code` / `antigravity` untuk CLI yang sudah login di komputer ini.
 
-Bila model teks sering lambat atau tidak menjawab, ganti ke `google:gemini-flash-lite-latest`. Setiap panggilan AI dibatasi 120 detik lalu dicoba ulang beberapa kali.
+Satu setting **AI model** dipakai untuk semua tugas: naskah, ide, deskripsi scene, crop, dan storyboard explainer. Storyboard hanya bisa ditulis oleh `claude-code:*` atau `antigravity:*` (agent yang menulis file). Bila model sering lambat atau tidak menjawab, ganti ke `google:gemini-flash-lite-latest`. Setiap panggilan AI dibatasi 120 detik lalu dicoba ulang beberapa kali.
 
 ## 4. Membuat video
 
@@ -57,7 +57,7 @@ Bila model teks sering lambat atau tidak menjawab, ganti ke `google:gemini-flash
 |---|---|
 | Ambil media | unduh/salin footage, baca metadata |
 | Analisis scene | potong per scene + thumbnail |
-| Deskripsi AI | model vision mendeskripsikan tiap scene |
+| Deskripsi AI | model AI mendeskripsikan tiap scene |
 | Naskah | AI menulis narasi dari topik dan scene |
 | Suara | TTS Gemini + timestamp per kata (faster-whisper) |
 | Susun klip | scene dicocokkan dengan kalimat narasi |

@@ -20,13 +20,13 @@ class RevisionIn(BaseModel):
 
 @router.get("")
 def get_explainer(project_id: str, db: Db) -> ExplainerOut:
-    """Storyboard scenes, stills, Claude's notes and approval of an explainer project."""
+    """Storyboard scenes, stills, the agent's notes and approval of an explainer project."""
     return explainer.get(db, project_id)
 
 
 @router.post("/revise", status_code=202)
 def revise_explainer(project_id: str, data: RevisionIn) -> list[StepRunOut]:
-    """Queue Claude to change the storyboard as the note asks; follow it via /events."""
+    """Queue the agent to change the storyboard as the note asks; follow it via /events."""
     explainer.revise(project_id, data.note)
     with session_scope() as s:
         return pipeline.status(s, project_id)
@@ -34,7 +34,7 @@ def revise_explainer(project_id: str, data: RevisionIn) -> list[StepRunOut]:
 
 @router.post("/approve", status_code=202)
 def approve_explainer(project_id: str) -> list[StepRunOut]:
-    """Approve the storyboard and queue voice (ElevenLabs credits) and render."""
+    """Approve the storyboard and queue voice (Gemini) and render."""
     explainer.approve(project_id)
     with session_scope() as s:
         return pipeline.status(s, project_id)

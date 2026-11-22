@@ -81,10 +81,10 @@ Pipeline reel: **Ingest → Analyze → Tag → Script → Voice → Edit → Pr
 Disusun dari [PRODUCT.md](PRODUCT.md): satu channel, kualitas konsisten, Autopilot dengan kurasi.
 
 ### v1.1 Satu konfigurasi
-- [ ] Satu setting model AI untuk teks dan vision, dipakai reel dan explainer; `explainer_model` dihapus
-- [ ] Storyboard explainer ikut provider yang dipilih (Claude Code atau Antigravity)
-- [ ] Settings dikelompokkan per fungsi: AI, Suara & subtitle, Branding, Channel, Footage, Publishing
-- [ ] Teks ElevenLabs yang usang diganti
+- [x] Satu setting model AI untuk teks dan vision, dipakai reel dan explainer; `explainer_model` dihapus (ADR 0012)
+- [x] Storyboard explainer ikut provider yang dipilih (Claude Code atau Antigravity)
+- [x] Settings dikelompokkan per fungsi: AI, Suara & subtitle, Branding, Publishing, Channel, Reel, Explainer
+- [x] Teks ElevenLabs yang usang diganti; perintah engine tidak bisa memakai kredit ElevenLabs
 
 ### v1.2 Channel dan niche
 - [ ] Daftar niche, masing-masing dengan format (reel/explainer) dan gaya

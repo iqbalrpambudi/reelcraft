@@ -1,6 +1,7 @@
 # 0010. Claude Code dan Antigravity CLI sebagai provider AI
 
-Tanggal: 2026-11-22. Status: diterima.
+Tanggal: 2026-11-22. Status: diterima. "Satu model per tugas" di poin 1 diganti satu model untuk
+semua tugas (ADR 0012).
 
 ## Konteks
 

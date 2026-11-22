@@ -1,6 +1,7 @@
 # 0008. Project explainer: video animasi dari engine claude-video
 
-Tanggal: 2026-11-22. Status: diterima.
+Tanggal: 2026-11-22. Status: diterima. Poin 3 (Claude Code, `explainer_model`) diganti ADR 0012;
+suara ElevenLabs di poin 4 diganti Gemini oleh ADR 0011.
 
 ## Konteks
 

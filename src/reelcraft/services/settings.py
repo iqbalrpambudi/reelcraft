@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from reelcraft.ai import cli
 from reelcraft.ai.cli import ProviderInfo
-from reelcraft.ai.models import Task, ai_errors, model_for
+from reelcraft.ai.models import ai_errors, configured_model
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.core.secrets import mask
 from reelcraft.storage import settings
@@ -23,7 +23,6 @@ class SettingOut(BaseModel):
 
 
 class AICheck(BaseModel):
-    task: Task
     model: str
     ok: bool
     message: str
@@ -56,19 +55,16 @@ def update(session: Session, values: dict[str, str | None]) -> list[SettingOut]:
     return list_all(session)
 
 
-def check_ai() -> list[AICheck]:
-    """One tiny request per model, so a wrong key or model name shows up before a long run."""
-    results = []
-    for task in ("text", "vision"):
-        with session_scope() as s:
-            spec = settings.get(s, f"{task}_model") or ""
-        try:
-            with ai_errors():
-                reply = Agent(model_for(task)).run_sync("Balas hanya dengan kata: OK").output
-            results.append(AICheck(task=task, model=spec, ok=True, message=str(reply).strip()))
-        except ReelcraftError as e:
-            results.append(AICheck(task=task, model=spec, ok=False, message=str(e)))
-    return results
+def check_ai() -> AICheck:
+    """One tiny request, so a wrong key or model name shows up before a long run."""
+    with session_scope() as s:
+        spec = settings.get(s, "ai_model") or ""
+    try:
+        with ai_errors():
+            reply = Agent(configured_model()).run_sync("Balas hanya dengan kata: OK").output
+        return AICheck(model=spec, ok=True, message=str(reply).strip())
+    except ReelcraftError as e:
+        return AICheck(model=spec, ok=False, message=str(e))
 
 
 def providers(session: Session) -> list[ProviderInfo]:

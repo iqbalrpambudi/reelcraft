@@ -29,8 +29,7 @@ class Settings(BaseSettings):
     autopilot_platforms: str | None = None
     autopilot_pool: str | None = None
     openai_base_url: str | None = None
-    text_model: str | None = None
-    vision_model: str | None = None
+    ai_model: str | None = None
     tts_model: str | None = None
     tts_voice: str | None = None
     whisper_model: str | None = None

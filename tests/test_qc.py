@@ -99,7 +99,7 @@ def test_a_blocker_fails_the_step(sample_video, monkeypatch):
     # Everything the model wrote is a label: nothing is left to voice
     nothing = {"core": "c", "lines": ["[MUSIK]", "Narator:"]}
     monkeypatch.setattr(
-        script_step, "model_for", lambda task: TestModel(custom_output_args=nothing)
+        script_step, "configured_model", lambda: TestModel(custom_output_args=nothing)
     )
     assert runner.run(pid, end="script") == "failed"
     with session_scope() as s:

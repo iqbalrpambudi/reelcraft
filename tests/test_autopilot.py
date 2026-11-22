@@ -44,7 +44,7 @@ def ai_and_search(monkeypatch):
         seen["recent"] = recent
         return ideas.Idea(title=f"Ide {len(recent) + 1}", topic="Cara pandai besi", query="forge")
 
-    monkeypatch.setattr(autopilot, "model_for", lambda task: None)
+    monkeypatch.setattr(autopilot, "configured_model", lambda: None)
     monkeypatch.setattr(ideas, "suggest", suggest)
     results = [_footage(f"https://px/{i}", True) for i in range(4)]
 

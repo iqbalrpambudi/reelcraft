@@ -10,7 +10,7 @@ import structlog
 from sqlalchemy import select
 
 from reelcraft.ai import framing as ai_framing
-from reelcraft.ai.models import model_for
+from reelcraft.ai.models import configured_model
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.media import framing, render, subtitles
 from reelcraft.pipeline.context import StepContext
@@ -161,7 +161,7 @@ def _focus(clips: list[dict], sources: list[Path], todo: list[int]) -> dict[int,
     if not shots:
         return {}
     try:
-        model = model_for("vision")
+        model = configured_model()
 
         async def ask() -> list[list[ai_framing.Focus | None]]:
             return await asyncio.gather(

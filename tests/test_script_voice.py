@@ -207,7 +207,7 @@ def test_script_tells_one_story_with_one_shot_per_line(monkeypatch):
             out = {"core": "c", "lines": [f"Kalimat {k}." for k in range(n)]}
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, out)])
 
-    monkeypatch.setattr(step, "model_for", lambda task: FunctionModel(answer))
+    monkeypatch.setattr(step, "configured_model", lambda: FunctionModel(answer))
     step.run(StepContext(pid, "script", project_dir(pid)))
     assert "Judul video sumber: Kebab desa" in prompts[0]
     assert "Topik: Memanggang daging" in prompts[1] and "PEMBUKA" in prompts[1]

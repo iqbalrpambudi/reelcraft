@@ -383,7 +383,7 @@ export interface paths {
         };
         /**
          * Get Explainer
-         * @description Storyboard scenes, stills, Claude's notes and approval of an explainer project.
+         * @description Storyboard scenes, stills, the agent's notes and approval of an explainer project.
          */
         get: operations["get_explainer_api_v1_projects__project_id__explainer_get"];
         put?: never;
@@ -405,7 +405,7 @@ export interface paths {
         put?: never;
         /**
          * Revise Explainer
-         * @description Queue Claude to change the storyboard as the note asks; follow it via /events.
+         * @description Queue the agent to change the storyboard as the note asks; follow it via /events.
          */
         post: operations["revise_explainer_api_v1_projects__project_id__explainer_revise_post"];
         delete?: never;
@@ -425,7 +425,7 @@ export interface paths {
         put?: never;
         /**
          * Approve Explainer
-         * @description Approve the storyboard and queue voice (ElevenLabs credits) and render.
+         * @description Approve the storyboard and queue voice (Gemini) and render.
          */
         post: operations["approve_explainer_api_v1_projects__project_id__explainer_approve_post"];
         delete?: never;
@@ -806,11 +806,6 @@ export interface components {
     schemas: {
         /** AICheck */
         AICheck: {
-            /**
-             * Task
-             * @enum {string}
-             */
-            task: "text" | "vision";
             /** Model */
             model: string;
             /** Ok */
@@ -2320,7 +2315,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AICheck"][];
+                    "application/json": components["schemas"]["AICheck"];
                 };
             };
         };

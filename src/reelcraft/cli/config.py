@@ -49,11 +49,10 @@ def unset(key: Key) -> None:
 
 @app.command("check")
 def check() -> None:
-    """Uji koneksi ke model teks dan vision."""
+    """Uji koneksi ke model AI."""
     with user_errors():
-        results = settings.check_ai()
-    for r in results:
-        mark = "[green]OK[/green]   " if r.ok else "[red]GAGAL[/red]"
-        console.print(f"{mark} {r.task:<6} {r.model}  [dim]{r.message}[/dim]")
-    if not all(r.ok for r in results):
+        r = settings.check_ai()
+    mark = "[green]OK[/green]   " if r.ok else "[red]GAGAL[/red]"
+    console.print(f"{mark} {r.model}  [dim]{r.message}[/dim]")
+    if not r.ok:
         raise typer.Exit(1)

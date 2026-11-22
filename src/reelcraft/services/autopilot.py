@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from reelcraft.ai import ideas
-from reelcraft.ai.models import model_for, retrying
+from reelcraft.ai.models import configured_model, retrying
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.pipeline import runner
 from reelcraft.pipeline.steps.explainer.engine import STYLES
@@ -188,7 +188,7 @@ def produce(cfg: Config) -> str:
                 .limit(20)
             )
         )
-    model = model_for("text")
+    model = configured_model()
     idea = retrying(lambda: asyncio.run(ideas.suggest(model, cfg.niche, recent)))
     with session_scope() as s:
         project = Project(name=idea.title[:200], topic=idea.topic, autopilot=True, kind=cfg.kind)

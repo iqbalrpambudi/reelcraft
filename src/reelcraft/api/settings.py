@@ -22,7 +22,7 @@ def update_settings(values: dict[str, str | None], db: Db) -> list[SettingOut]:
 
 
 @router.post("/check-ai")
-def check_ai() -> list[AICheck]:
+def check_ai() -> AICheck:
     return settings.check_ai()
 
 

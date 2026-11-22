@@ -2,7 +2,6 @@ import os
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Literal
 
 from pydantic_ai.exceptions import ModelConnectionError, ModelHTTPError, UnexpectedModelBehavior
 from pydantic_ai.models import Model
@@ -18,7 +17,6 @@ from reelcraft.core.errors import ReelcraftError
 from reelcraft.storage import settings
 from reelcraft.storage.db import session_scope
 
-Task = Literal["text", "vision"]
 # Seconds before each retry of a 5xx; "overloaded" came in bursts of tens of seconds when tested
 RETRY_WAITS = (5, 15, 45)
 # Per request; without it an overloaded Gemini kept the connection open for many minutes
@@ -64,10 +62,11 @@ def build(session: Session, spec: str) -> Model:
     raise ReelcraftError(f"Provider '{provider}' tidak dikenal. Pilihan: {choices}")
 
 
-def model_for(task: Task) -> Model:
+def configured_model() -> Model:
+    """The one model of Settings, for every task (PRODUCT.md: one configuration)."""
     with session_scope() as s:
-        spec = settings.get(s, f"{task}_model")
-        assert spec is not None  # both have defaults
+        spec = settings.get(s, "ai_model")
+        assert spec is not None  # it has a default
         return build(s, spec)
 
 

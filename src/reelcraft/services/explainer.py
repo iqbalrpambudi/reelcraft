@@ -20,7 +20,7 @@ class ExplainerOut(BaseModel):
     slug: str
     scenes: list[SceneText]  # of the storyboard the stills show
     stills: list[str]  # paths under the project's files, contact sheet first
-    notes: str | None  # Claude's summary of its last run
+    notes: str | None  # the agent's summary of its last run
     revision: str | None  # feedback waiting for the next storyboard run
     approved: bool
 
@@ -53,7 +53,7 @@ def get(session: Session, project_id: str) -> ExplainerOut:
 
 
 def revise(project_id: str, note: str) -> None:
-    """Queue Claude to change the storyboard as the note asks, then fresh stills."""
+    """Queue the agent to change the storyboard as the note asks, then fresh stills."""
     note = note.strip()
     if not note:
         raise ReelcraftError("Tulis apa yang perlu diubah")

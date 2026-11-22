@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, errorMessage, fileUrl, type Explainer, type Project } from './api/client'
 import { Empty } from './ui'
 
-/** Topic and style for Claude, its notes on the last run, and feedback for a revision. */
+/** Topic and style for the AI agent, its notes on the last run, and feedback for a revision. */
 export function ExplainerBrief({
   project,
   onProject,
@@ -35,7 +35,7 @@ export function ExplainerBrief({
       body: brief,
     })
     if (data) onProject(data)
-    setStatus(error ? errorMessage(error) : 'Saved. Click Generate to have Claude write it.')
+    setStatus(error ? errorMessage(error) : 'Saved. Run the project to have the AI write it.')
   }
 
   const revise = async (e: React.FormEvent) => {
@@ -45,7 +45,7 @@ export function ExplainerBrief({
       body: { note },
     })
     if (!error) setNote('')
-    setStatus(error ? errorMessage(error) : 'Sent to Claude.')
+    setStatus(error ? errorMessage(error) : 'Sent to the AI.')
   }
 
   return (
@@ -105,18 +105,18 @@ export function ExplainerBrief({
       </form>
 
       <div className="space-y-4">
-        <h3 className="font-semibold">Claude's notes</h3>
+        <h3 className="font-semibold">AI notes</h3>
         {explainer?.notes ? (
           <pre className="max-h-80 overflow-auto rounded-box bg-base-200 p-3 text-sm whitespace-pre-wrap">
             {explainer.notes}
           </pre>
         ) : (
-          <Empty>Claude's summary appears after it writes the storyboard.</Empty>
+          <Empty>The AI's summary appears after it writes the storyboard.</Empty>
         )}
         {explainer?.notes && (
           <form onSubmit={revise} className="space-y-2">
             <label htmlFor="explainer-revision" className="font-semibold">
-              Ask Claude for changes
+              Ask the AI for changes
             </label>
             <textarea
               id="explainer-revision"
@@ -159,7 +159,7 @@ export function ExplainerStills({
 }) {
   const [error, setError] = useState('')
   if (!explainer || explainer.stills.length === 0)
-    return <Empty>Stills appear once Claude has written the storyboard.</Empty>
+    return <Empty>Stills appear once the AI has written the storyboard.</Empty>
 
   const approve = async () => {
     const { error } = await api.POST('/api/v1/projects/{project_id}/explainer/approve', {
@@ -176,7 +176,7 @@ export function ExplainerStills({
           <span className="badge badge-success">Approved</span>
         ) : (
           <span className="text-sm text-base-content/60">
-            Approving makes the voice-over and sound effects (ElevenLabs credits), then renders.
+            Approving makes the voice-over (Gemini), then renders.
           </span>
         )}
         <button
