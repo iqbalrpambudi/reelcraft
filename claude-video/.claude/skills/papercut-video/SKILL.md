@@ -1,6 +1,6 @@
 ---
 name: papercut-video
-description: Produce a 9:16 papercut/3D animated explainer short in this repo (Remotion + three.js + ElevenLabs voice-over). Use when the user gives an idea or narration script and an animation style and wants a video, asks to make/edit/re-render a short in projects/<slug>/, or invokes /papercut-video. Covers script, storyboard JSON, preview stills, the approval checkpoint, voice + SFX generation, and the final render.
+description: Produce a 9:16 papercut/3D animated explainer short in this repo (Remotion + three.js + a voice-over). Use when the user gives an idea or narration script and an animation style and wants a video, asks to make/edit/re-render a short in projects/<slug>/, or invokes /papercut-video. Covers script, storyboard JSON, preview stills, the approval checkpoint, voice + SFX generation, and the final render.
 ---
 
 # Papercut video workflow
@@ -34,8 +34,13 @@ Write `projects/<slug>/storyboard.json` (spec: `references/storyboard-spec.md`):
 - 3D: use `mode: "3d"` + `diorama-3d` (full slot, first element) for establishing/"world" moments, and `object-3d` for a hero object.
   1–2 3D scenes per 30 s is a good default unless the brief asks for more.
 - Mix transitions (`pop` is the default; use `tear`/`paper-fold`/`slide-stack` at topic changes). The last scene uses `cut`.
-- Add SFX cues: a whoosh on most transitions (`"at": "transition"`), a pop/ding on key reveals. **Reuse the exact cue
-  strings already in `public/assets/sfx/manifest.json`** so no new credits are spent (list them with `cat public/assets/sfx/manifest.json`).
+- SFX: **at most one per scene**, only where it adds something (a camera flight, the key number), at volume 0.3–0.6.
+  Use only cues in `public/assets/sfx/manifest.json` (`validate` rejects others; see storyboard-spec.md). Paper sounds
+  belong to papercut styles only.
+- Headline: **one `size` for every scene** (`m`); a hook is made big by its words, not by a bigger font.
+- **Facts**: every number, year, distance, duration and "first/longest" claim is checked by opening a source with
+  WebSearch/WebFetch in this run. The brief lists each fact with its URL and the sentence quoted from it. Never write a
+  fact or a source from memory; drop a claim you cannot source.
 
 Then run:
 ```bash
@@ -49,7 +54,7 @@ Fix every validation error and warning that matters before going on.
 When the style is `mini-city` (or the user asks for the 3D city / "kayak video LRT" look; reference: `example/*.mp4`),
 start from `projects/example-city/storyboard.json` and keep its structure:
 - Every scene: `mode: "3d"`, first element `city-3d` (same `layout`), `transitionOut: "cut"`. No paper elements.
-- Hook + ending: `headline` `size: "l"`, `align: "center"`, with the topic as `tag`.
+- Hook + ending: `headline` `align: "center"`, with the topic as `tag` (same `size` as every other scene).
 - Each chapter ("Masalah 1", "Solusi 1", "Hasilnya") opens with a left-aligned `headline` tag + one short line; keep the
   same headline on the scenes of that chapter.
 - Show, don't tell: point at places with `labels` (synced with `enterAt: "text:<word>"`), mark areas with `marks`,
@@ -76,13 +81,23 @@ When the style is `geo-map` (countries, flags, "negara mana…", rankings on a m
 ### Globe-map style (3D globe explainer)
 For world-spanning stories (countries far apart, "negara mana saja…", moves, routes), use `globe-map` instead of
 `world-map`, style `geo-map`. Start from `projects/example-globe/storyboard.json`:
-- First run `pnpm geo <slug> --countries …` (no `--bbox`; only `countries.geojson` + flags). Record the command in the brief.
+- First run `pnpm geo <slug> --countries … --places … --route …` (no `--bbox`). **Every coordinate comes from there**:
+  cities via `--places "Moskow=Moscow, Russia;Vladivostok, Russia"` (OpenStreetMap + Wikidata), routes via
+  `--route <id>=wikidata:Q…` (the real track from the OSM relation Wikidata links; find the Q-id with WebSearch) or
+  `--route <id>=relation:<osm id>`; only when OSM has no relation, `--route <id>=via:Stop;Stop;…` with a stop list taken
+  from a source you opened (it is drawn as great circles and marked approximate). Record the command, every source it
+  printed (relation id, Wikidata id) and each route's `lengthKm` in the brief; if a spoken distance differs from
+  `lengthKm` by more than 10%, say why in the brief (e.g. an approximate via-route).
 - Every scene: `background: {"type": "none"}`, `globe-map` (slot `full`), then a `headline` in slot `top` with
   `"color": "#ffffff"` (it sits over the dark globe/space); `transitionOut: "cut"`; `from` = the previous scene's `to`.
-- Set `"captions": { "maxWords": 1 }`. Hook: whole globe (`center` + `zoom` ~2); then `fit` one country per scene with
-  `pitch` 10–20; carry earlier countries over and pop the new one in on its name.
+- Set `"captions": { "maxWords": 1 }`. Hook: whole globe (`center` + `zoom` 2.5–2.7, so it fills the frame); after that
+  every `to` is a `fit` on what the narration is about (country, `place:`, `route:`), `pitch` 0–10. Carry earlier
+  countries and routes over; pop new ones in on the word that names them.
+- **Routes, journeys, railways, flights: draw the line** with `routes` (it grows as it is named; `stops` mark the cities
+  on the way). Highlighting the countries alone does not show where a route goes.
+- Labels use `at: "place:<name>"` (a dot marks the city, the name sits above) or a country id; default size `m`.
 - "Was X, now Y": label X (`strikeAt` its last spoken word draws a red cross), then label Y entering on its name.
-- Tiles come from NASA GIBS at render time (network needed). Fact-check every claim and note sources in the brief.
+- Tiles come from NASA GIBS at render time (network needed).
 
 ### Dark-mystery style (2D vector riddle / mystery)
 When the style is `dark-mystery` (riddles, unsolved cases, creepy facts; flat vector explainer look, but dark), start from
@@ -96,9 +111,16 @@ When the style is `dark-mystery` (riddles, unsolved cases, creepy facts; flat ve
 - Never give the answer away before the reveal scene (not in titles, labels or the hook). Keep it eerie, not gory.
 
 ## 3. Self-critique (before showing the user)
-Read `public/projects/<slug>/stills/contact-sheet.png`, and full-size stills where something looks off. Check:
+`pnpm validate` already enforces the rules a machine can check (one headline size, at most one library SFX per scene,
+camera framing on the globe, sourced places/routes). Then read `public/projects/<slug>/stills/contact-sheet.png`, and
+full-size stills where something looks off. Check the micro details, scene by scene:
 - Text readable and inside the frame; nothing hidden under the caption band (y ≈ 1370–1560) or the bottom 360 px.
 - Each scene reads in one second: a clear focal element, not cluttered, not empty.
+- The subject fills the frame: the country/route/city the narration names takes most of the space between headline
+  and captions, not a small spot on a far-away globe.
+- Proportions: map labels smaller than the headline; the headline the same size in every scene; a highlighted word has
+  air on both sides ("25 tahun", not "25tahun").
+- Anything the narration describes moving or connecting (a route, a line, a flow) is drawn, and appears when it is named.
 - Style consistent; colors from the palette; no red error boxes (= invalid element props).
 - 3D scenes rendered (not blank) and the hero isn't covering titles.
 Fix, re-run `pnpm props` + `pnpm stills`, and repeat until it looks right. Use `pnpm stills <slug> --scene <id>` (3 frames of one scene) to check motion.
@@ -108,15 +130,18 @@ Stop and show the user:
 - the narration, scene by scene (with estimated seconds from `pnpm validate`)
 - a one-line visual description per scene
 - the contact sheet path: `public/projects/<slug>/stills/contact-sheet.png`
-- what the next step will cost: ElevenLabs characters (`pnpm tts <slug> --dry`) and new SFX (`pnpm sfx <slug> --dry`)
+- the facts with their sources (from the brief)
 
-**Do not run `pnpm tts` or `pnpm sfx` (they spend ElevenLabs credits) until the user approves.** Apply requested changes
-and repeat steps 2–4 as needed.
+**Do not make the voice until the user approves.** From the reelcraft dashboard the voice is one Gemini take (Approve
+runs it; nothing to do here). From the terminal, `pnpm tts` spends ElevenLabs credits: show `pnpm tts <slug> --dry`
+first. Never run `pnpm sfx`: use library cues. Apply requested changes and repeat steps 2–4 as needed.
 
-## 5. Voice, SFX, real timing
+## 5. Voice, real timing
+The reelcraft dashboard does this step itself: one Gemini take for the whole narration (one narrator's intonation),
+cut per scene in the natural pauses (`timing.json` with `"gapless": true`), then a listening check after the render
+(pauses ≤ 0.6 s, SFX under the voice, no clicks, −14 LUFS). From the terminal (ElevenLabs, after approval):
 ```bash
 pnpm tts <slug>             # cached per scene: unchanged scenes cost nothing
-pnpm sfx <slug>             # only cues missing from the shared library
 pnpm props <slug>           # now with real voice timing
 pnpm stills <slug>          # re-check: elements synced to words, nothing cut off
 ```

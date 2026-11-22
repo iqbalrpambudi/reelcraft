@@ -19,6 +19,7 @@ pnpm sfx <slug> [--dry]  |  pnpm sfx --prompt "…" [--duration 1]              
 pnpm render <slug> [--draft]      # out/<slug>.mp4, loudnorm -14 LUFS, ffprobe report
 pnpm map <slug> --point name=lat,lon [--radius 1100]   # OpenStreetMap streets → public/projects/<slug>/map.json (city-3d `map`)
 pnpm geo <slug> --countries DNK,CHE [--bbox w,s,e,n --wide w,s,e,n --zoom 7]   # country shapes + flags → countries.geojson (globe-map `map`); with --bbox also a satellite basemap → geo.json (world-map `map`)
+pnpm geo <slug> --countries … --places "Name=query;…" --route id=wikidata:Q…|relation:<id>|via:A;B   # + places.json: cities (Nominatim/Wikidata) and route lines (OSM) for globe-map labels/routes
 pnpm studio                       # Remotion Studio (set the "slug" prop to preview a project)
 bash scripts/setup.sh             # check node/pnpm/ffmpeg, pnpm install, create .env (run by the plugin commands)
 pnpm typecheck                    # tsc --noEmit (TypeScript 7)
@@ -36,7 +37,8 @@ public/assets/sfx/manifest.json (sfx.ts) ─┘                                 
 - `src/schema/storyboard.ts` (zod) is the storyboard contract; `src/elements/schemas.ts` holds per-element prop schemas.
   Both are pure (no React) so scripts and the bundle share them.
 - `resolveProps` computes everything frame-based: scene `from`/`durationInFrames` (lead-in 0.25 s + voice + tail 0.45 s +
-  `hold`), word timings in frames, element `enterFrame`/`exitFrame` from time refs (`"text:<word>"`, `"word:N"`, seconds,
+  `hold`; with a `gapless` timing.json — one take cut per scene by reelcraft — lead-in only before the first scene and
+  tail only after the last), word timings in frames, element `enterFrame`/`exitFrame` from time refs (`"text:<word>"`, `"word:N"`, seconds,
   `"transition"`), SFX absolute frames, and narration intervals for music ducking. If a scene's narration no longer
   matches `timing.json`, it falls back to a word-count estimate and warns.
 - Generated files (`props.json`, `timing.json`, `audio/`, `stills/`) are never edited by hand.

@@ -48,3 +48,39 @@ def _runs(loud: np.ndarray) -> list[tuple[int, int]]:
         else:
             runs.append((start, end))
     return runs
+
+
+def split(pcm: bytes, rate: int, cuts: list[float]) -> list[bytes]:
+    """16-bit mono PCM cut at the given seconds; each piece fades 10 ms at a cut, so no cut
+    clicks even when it lands on a breath."""
+    a = np.frombuffer(pcm, np.int16)
+    bounds = [0, *(round(c * rate) for c in cuts), len(a)]
+    fade = round(rate * 0.01)
+    pieces = []
+    for i, (s, e) in enumerate(pairwise(bounds)):
+        p = a[s:e].astype(np.float32)
+        n = min(fade, len(p) // 2)
+        if i > 0:
+            p[:n] *= np.linspace(0, 1, n)
+        if i < len(bounds) - 2:
+            p[len(p) - n :] *= np.linspace(1, 0, n)
+        pieces.append(p.astype(np.int16).tobytes())
+    return pieces
+
+
+def quietest(pcm: bytes, rate: int, around: float, reach: float = 0.6) -> float:
+    """The middle of the quietest stretch within `reach` seconds of `around`: where to cut a
+    take when word times are only estimates (numbers Whisper writes as digits)."""
+    a = np.frombuffer(pcm, np.int16).astype(np.float32) / 32768
+    step = round(rate * FRAME)
+    lo = max(round((around - reach) / FRAME), 0)
+    hi = min(round((around + reach) / FRAME), len(a) // step)
+    if hi <= lo:
+        return around
+    frames = a[lo * step : hi * step].reshape(-1, step)
+    db = 20 * np.log10(np.sqrt((frames**2).mean(axis=1)) + 1e-9)
+    runs = _runs(db < SILENT)
+    if runs:
+        start, end = max(runs, key=lambda r: r[1] - r[0])
+        return (lo + (start + end) / 2) * FRAME
+    return (lo + int(db.argmin())) * FRAME

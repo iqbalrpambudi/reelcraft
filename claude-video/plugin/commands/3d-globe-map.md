@@ -14,4 +14,4 @@ If the request is empty, ask what the video is about and stop.
    Missing ElevenLabs keys only block step 5 of the workflow, so carry on and mention them at the checkpoint.
 3. **Workflow.** Read `.claude/skills/papercut-video/SKILL.md` (the `papercut-video` skill) and follow it end to end with
    style preset `geo-map`; its "Globe-map style" section applies. Pick the slug from the topic. Run `pnpm geo` (no
-   `--bbox`) before the storyboard. Keep the approval checkpoint: no `pnpm tts` / `pnpm sfx` before the user approves.
+   `--bbox`; with `--places` / `--route` for every city and route) before the storyboard. Keep the approval checkpoint: no `pnpm tts` / `pnpm sfx` before the user approves.

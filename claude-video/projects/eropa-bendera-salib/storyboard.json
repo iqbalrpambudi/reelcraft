@@ -3,12 +3,16 @@
   "title": "Kenapa banyak bendera Eropa bertanda plus?",
   "language": "id",
   "style": "geo-map",
-  "captions": { "maxWords": 1 },
+  "captions": {
+    "maxWords": 1
+  },
   "scenes": [
     {
       "id": "s01-hook",
       "narration": "Kenapa banyak bendera Eropa punya tanda plus?",
-      "background": { "type": "none" },
+      "background": {
+        "type": "none"
+      },
       "transitionOut": "cut",
       "elements": [
         {
@@ -16,38 +20,102 @@
           "slot": "full",
           "props": {
             "map": "projects/eropa-bendera-salib/geo.json",
-            "from": { "fit": ["ISL", "NOR", "SWE", "FIN", "DNK", "GBR", "CHE", "GRC", "GEO"], "pad": 0.12 },
-            "to": { "fit": ["ISL", "NOR", "SWE", "FIN", "DNK", "GBR", "CHE", "GRC", "GEO"], "pad": 0.02 },
+            "from": {
+              "fit": [
+                "ISL",
+                "NOR",
+                "SWE",
+                "FIN",
+                "DNK",
+                "GBR",
+                "CHE",
+                "GRC",
+                "GEO"
+              ],
+              "pad": 0.12
+            },
+            "to": {
+              "fit": [
+                "ISL",
+                "NOR",
+                "SWE",
+                "FIN",
+                "DNK",
+                "GBR",
+                "CHE",
+                "GRC",
+                "GEO"
+              ],
+              "pad": 0.02
+            },
             "seconds": 3.5,
             "countries": [
-              { "id": "DNK", "enterAt": 0.2 },
-              { "id": "SWE", "enterAt": 0.4 },
-              { "id": "NOR", "enterAt": 0.6 },
-              { "id": "FIN", "enterAt": 0.8 },
-              { "id": "ISL", "enterAt": 1.0 },
-              { "id": "GBR", "enterAt": 1.2 },
-              { "id": "CHE", "enterAt": 1.4 },
-              { "id": "GRC", "enterAt": 1.6 },
-              { "id": "GEO", "enterAt": 1.8 }
+              {
+                "id": "DNK",
+                "enterAt": 0.2
+              },
+              {
+                "id": "SWE",
+                "enterAt": 0.4
+              },
+              {
+                "id": "NOR",
+                "enterAt": 0.6
+              },
+              {
+                "id": "FIN",
+                "enterAt": 0.8
+              },
+              {
+                "id": "ISL",
+                "enterAt": 1.0
+              },
+              {
+                "id": "GBR",
+                "enterAt": 1.2
+              },
+              {
+                "id": "CHE",
+                "enterAt": 1.4
+              },
+              {
+                "id": "GRC",
+                "enterAt": 1.6
+              },
+              {
+                "id": "GEO",
+                "enterAt": 1.8
+              }
             ]
           }
         },
         {
           "type": "headline",
           "slot": "top",
-          "props": { "text": "Kenapa bendera Eropa banyak yang bertanda plus?", "highlight": ["plus"], "size": "l", "align": "center" }
+          "props": {
+            "text": "Kenapa bendera Eropa banyak yang bertanda plus?",
+            "highlight": [
+              "plus"
+            ],
+            "size": "m",
+            "align": "center"
+          }
         }
       ],
       "sfx": [
-        { "cue": "soft cardboard pop", "at": 0.2, "volume": 0.35 },
-        { "cue": "soft cardboard pop", "at": 1.0, "volume": 0.35 },
-        { "cue": "soft cardboard pop", "at": 1.8, "volume": 0.35 }
+        {
+          "cue": "soft tick",
+          "at": 0.2,
+          "volume": 0.5
+        }
       ]
     },
     {
       "id": "s02-salib",
       "narration": "Itu bukan plus, tapi salib, simbol Kristen sejak Abad Pertengahan.",
-      "background": { "type": "none" },
+      "background": {
+        "type": "none"
+      },
       "transitionOut": "cut",
       "elements": [
         {
@@ -55,10 +123,48 @@
           "slot": "full",
           "props": {
             "map": "projects/eropa-bendera-salib/geo.json",
-            "from": { "fit": ["ISL", "NOR", "SWE", "FIN", "DNK", "GBR", "CHE", "GRC", "GEO"], "pad": 0.02 },
+            "from": {
+              "fit": [
+                "ISL",
+                "NOR",
+                "SWE",
+                "FIN",
+                "DNK",
+                "GBR",
+                "CHE",
+                "GRC",
+                "GEO"
+              ],
+              "pad": 0.02
+            },
             "countries": [
-              { "id": "DNK" }, { "id": "SWE" }, { "id": "NOR" }, { "id": "FIN" }, { "id": "ISL" },
-              { "id": "GBR" }, { "id": "CHE" }, { "id": "GRC" }, { "id": "GEO" }
+              {
+                "id": "DNK"
+              },
+              {
+                "id": "SWE"
+              },
+              {
+                "id": "NOR"
+              },
+              {
+                "id": "FIN"
+              },
+              {
+                "id": "ISL"
+              },
+              {
+                "id": "GBR"
+              },
+              {
+                "id": "CHE"
+              },
+              {
+                "id": "GRC"
+              },
+              {
+                "id": "GEO"
+              }
             ]
           }
         },
@@ -66,15 +172,31 @@
           "type": "headline",
           "slot": "top",
           "enterAt": "text:salib",
-          "props": { "text": "Bukan plus, tapi salib", "highlight": ["salib"], "tag": "Simbol Kristen", "align": "center" }
+          "props": {
+            "text": "Bukan plus, tapi salib",
+            "highlight": [
+              "salib"
+            ],
+            "tag": "Simbol Kristen",
+            "align": "center",
+            "size": "m"
+          }
         }
       ],
-      "sfx": [{ "cue": "small bright bell ding", "at": "text:salib", "volume": 0.4 }]
+      "sfx": [
+        {
+          "cue": "small bright bell ding",
+          "at": "text:salib",
+          "volume": 0.4
+        }
+      ]
     },
     {
       "id": "s03-denmark",
       "narration": "Awalnya dari Denmark. Konon, bendera ini jatuh dari langit saat perang di Estonia.",
-      "background": { "type": "none" },
+      "background": {
+        "type": "none"
+      },
       "transitionOut": "cut",
       "elements": [
         {
@@ -82,35 +204,105 @@
           "slot": "full",
           "props": {
             "map": "projects/eropa-bendera-salib/geo.json",
-            "from": { "fit": ["ISL", "NOR", "SWE", "FIN", "DNK", "GBR", "CHE", "GRC", "GEO"], "pad": 0.02 },
-            "to": { "fit": ["DNK", "EST"], "pad": 0.12 },
+            "from": {
+              "fit": [
+                "ISL",
+                "NOR",
+                "SWE",
+                "FIN",
+                "DNK",
+                "GBR",
+                "CHE",
+                "GRC",
+                "GEO"
+              ],
+              "pad": 0.02
+            },
+            "to": {
+              "fit": [
+                "DNK",
+                "EST"
+              ],
+              "pad": 0.12
+            },
             "moveAt": "text:Denmark",
             "seconds": 2,
             "countries": [
-              { "id": "DNK" },
-              { "id": "SWE", "exitAt": 0.3 }, { "id": "NOR", "exitAt": 0.3 }, { "id": "FIN", "exitAt": 0.3 },
-              { "id": "ISL", "exitAt": 0.3 }, { "id": "GBR", "exitAt": 0.3 }, { "id": "CHE", "exitAt": 0.3 },
-              { "id": "GRC", "exitAt": 0.3 }, { "id": "GEO", "exitAt": 0.3 }
+              {
+                "id": "DNK"
+              },
+              {
+                "id": "SWE",
+                "exitAt": 0.3
+              },
+              {
+                "id": "NOR",
+                "exitAt": 0.3
+              },
+              {
+                "id": "FIN",
+                "exitAt": 0.3
+              },
+              {
+                "id": "ISL",
+                "exitAt": 0.3
+              },
+              {
+                "id": "GBR",
+                "exitAt": 0.3
+              },
+              {
+                "id": "CHE",
+                "exitAt": 0.3
+              },
+              {
+                "id": "GRC",
+                "exitAt": 0.3
+              },
+              {
+                "id": "GEO",
+                "exitAt": 0.3
+              }
             ],
-            "pins": [{ "lon": 24.75, "lat": 59.44, "text": "Estonia, 1219", "enterAt": "text:Estonia" }]
+            "pins": [
+              {
+                "lon": 24.75,
+                "lat": 59.44,
+                "text": "Estonia, 1219",
+                "enterAt": "text:Estonia"
+              }
+            ]
           }
         },
         {
           "type": "headline",
           "slot": "top",
           "enterAt": "text:Konon",
-          "props": { "text": "Jatuh dari langit?", "highlight": ["langit"], "tag": "Legenda Denmark", "align": "center" }
+          "props": {
+            "text": "Jatuh dari langit?",
+            "highlight": [
+              "langit"
+            ],
+            "tag": "Legenda Denmark",
+            "align": "center",
+            "size": "m"
+          }
         }
       ],
       "sfx": [
-        { "cue": "quick paper swipe whoosh", "at": "text:Denmark", "volume": 0.5 },
-        { "cue": "soft cardboard pop", "at": "text:Estonia", "volume": 0.45 }
+        {
+          "cue": "soft air whoosh",
+          "at": "text:Denmark",
+          "volume": 0.5
+        }
       ]
     },
     {
       "id": "s04-tertua",
       "narration": "Sampai sekarang, inilah bendera nasional tertua yang masih dipakai.",
-      "background": { "type": "none" },
+      "background": {
+        "type": "none"
+      },
       "transitionOut": "cut",
       "elements": [
         {
@@ -118,29 +310,65 @@
           "slot": "full",
           "props": {
             "map": "projects/eropa-bendera-salib/geo.json",
-            "from": { "fit": ["DNK", "EST"], "pad": 0.12 },
-            "to": { "fit": ["DNK"], "pad": 0.3 },
+            "from": {
+              "fit": [
+                "DNK",
+                "EST"
+              ],
+              "pad": 0.12
+            },
+            "to": {
+              "fit": [
+                "DNK"
+              ],
+              "pad": 0.3
+            },
             "seconds": 1.8,
-            "countries": [{ "id": "DNK" }],
-            "pins": [{ "lon": 12.57, "lat": 55.68, "flag": "DNK", "text": "Dannebrog", "enterAt": "text:bendera" }]
+            "countries": [
+              {
+                "id": "DNK"
+              }
+            ],
+            "pins": [
+              {
+                "lon": 12.57,
+                "lat": 55.68,
+                "flag": "DNK",
+                "text": "Dannebrog",
+                "enterAt": "text:bendera"
+              }
+            ]
           }
         },
         {
           "type": "headline",
           "slot": "top",
           "enterAt": "text:tertua",
-          "props": { "text": "Bendera nasional tertua di dunia", "highlight": ["tertua"], "tag": "Sejak 1219", "align": "center" }
+          "props": {
+            "text": "Bendera nasional tertua di dunia",
+            "highlight": [
+              "tertua"
+            ],
+            "tag": "Sejak 1219",
+            "align": "center",
+            "size": "m"
+          }
         }
       ],
       "sfx": [
-        { "cue": "quick paper swipe whoosh", "at": 0, "volume": 0.4 },
-        { "cue": "small bright bell ding", "at": "text:tertua", "volume": 0.4 }
+        {
+          "cue": "small bright bell ding",
+          "at": "text:tertua",
+          "volume": 0.4
+        }
       ]
     },
     {
       "id": "s05-nordik",
       "narration": "Tetangganya ikut meniru: Swedia, Norwegia, Finlandia, dan Islandia. Namanya salib Nordik.",
-      "background": { "type": "none" },
+      "background": {
+        "type": "none"
+      },
       "transitionOut": "cut",
       "elements": [
         {
@@ -148,15 +376,43 @@
           "slot": "full",
           "props": {
             "map": "projects/eropa-bendera-salib/geo.json",
-            "from": { "fit": ["DNK"], "pad": 0.3 },
-            "to": { "fit": ["ISL", "NOR", "SWE", "FIN", "DNK"], "pad": 0.04 },
+            "from": {
+              "fit": [
+                "DNK"
+              ],
+              "pad": 0.3
+            },
+            "to": {
+              "fit": [
+                "ISL",
+                "NOR",
+                "SWE",
+                "FIN",
+                "DNK"
+              ],
+              "pad": 0.04
+            },
             "seconds": 2,
             "countries": [
-              { "id": "DNK" },
-              { "id": "SWE", "enterAt": "text:Swedia" },
-              { "id": "NOR", "enterAt": "text:Norwegia" },
-              { "id": "FIN", "enterAt": "text:Finlandia" },
-              { "id": "ISL", "enterAt": "text:Islandia" }
+              {
+                "id": "DNK"
+              },
+              {
+                "id": "SWE",
+                "enterAt": "text:Swedia"
+              },
+              {
+                "id": "NOR",
+                "enterAt": "text:Norwegia"
+              },
+              {
+                "id": "FIN",
+                "enterAt": "text:Finlandia"
+              },
+              {
+                "id": "ISL",
+                "enterAt": "text:Islandia"
+              }
             ]
           }
         },
@@ -164,21 +420,31 @@
           "type": "headline",
           "slot": "top",
           "enterAt": "text:Namanya",
-          "props": { "text": "Salib Nordik", "highlight": ["Nordik"], "tag": "Digeser ke kiri", "size": "l", "align": "center" }
+          "props": {
+            "text": "Salib Nordik",
+            "highlight": [
+              "Nordik"
+            ],
+            "tag": "Digeser ke kiri",
+            "size": "m",
+            "align": "center"
+          }
         }
       ],
       "sfx": [
-        { "cue": "quick paper swipe whoosh", "at": 0, "volume": 0.4 },
-        { "cue": "soft cardboard pop", "at": "text:Swedia", "volume": 0.4 },
-        { "cue": "soft cardboard pop", "at": "text:Norwegia", "volume": 0.4 },
-        { "cue": "soft cardboard pop", "at": "text:Finlandia", "volume": 0.4 },
-        { "cue": "soft cardboard pop", "at": "text:Islandia", "volume": 0.4 }
+        {
+          "cue": "soft air whoosh",
+          "at": 0,
+          "volume": 0.5
+        }
       ]
     },
     {
       "id": "s06-swiss",
       "narration": "Swiss beda sendiri, salibnya pas di tengah.",
-      "background": { "type": "none" },
+      "background": {
+        "type": "none"
+      },
       "transitionOut": "cut",
       "elements": [
         {
@@ -186,33 +452,83 @@
           "slot": "full",
           "props": {
             "map": "projects/eropa-bendera-salib/geo.json",
-            "from": { "fit": ["ISL", "NOR", "SWE", "FIN", "DNK"], "pad": 0.04 },
-            "to": { "fit": ["CHE"], "pad": 0.7 },
+            "from": {
+              "fit": [
+                "ISL",
+                "NOR",
+                "SWE",
+                "FIN",
+                "DNK"
+              ],
+              "pad": 0.04
+            },
+            "to": {
+              "fit": [
+                "CHE"
+              ],
+              "pad": 0.7
+            },
             "seconds": 2,
             "countries": [
-              { "id": "DNK" }, { "id": "SWE" }, { "id": "NOR" }, { "id": "FIN" }, { "id": "ISL" },
-              { "id": "CHE", "enterAt": "text:beda" }
+              {
+                "id": "DNK"
+              },
+              {
+                "id": "SWE"
+              },
+              {
+                "id": "NOR"
+              },
+              {
+                "id": "FIN"
+              },
+              {
+                "id": "ISL"
+              },
+              {
+                "id": "CHE",
+                "enterAt": "text:beda"
+              }
             ],
-            "pins": [{ "lon": 7.45, "lat": 46.95, "flag": "CHE", "enterAt": "text:tengah" }]
+            "pins": [
+              {
+                "lon": 7.45,
+                "lat": 46.95,
+                "flag": "CHE",
+                "enterAt": "text:tengah"
+              }
+            ]
           }
         },
         {
           "type": "headline",
           "slot": "top",
           "enterAt": "text:salibnya",
-          "props": { "text": "Salibnya pas di tengah", "highlight": ["tengah"], "tag": "Swiss", "align": "center" }
+          "props": {
+            "text": "Salibnya pas di tengah",
+            "highlight": [
+              "tengah"
+            ],
+            "tag": "Swiss",
+            "align": "center",
+            "size": "m"
+          }
         }
       ],
       "sfx": [
-        { "cue": "quick paper swipe whoosh", "at": 0, "volume": 0.4 },
-        { "cue": "soft cardboard pop", "at": "text:beda", "volume": 0.4 },
-        { "cue": "soft cardboard pop", "at": "text:tengah", "volume": 0.4 }
+        {
+          "cue": "soft air whoosh",
+          "at": 0,
+          "volume": 0.5
+        }
       ]
     },
     {
       "id": "s07-georgius",
       "narration": "Inggris dan Georgia pakai salib Santo Georgius, Yunani salib Ortodoks.",
-      "background": { "type": "none" },
+      "background": {
+        "type": "none"
+      },
       "transitionOut": "cut",
       "elements": [
         {
@@ -220,14 +536,53 @@
           "slot": "full",
           "props": {
             "map": "projects/eropa-bendera-salib/geo.json",
-            "from": { "fit": ["CHE"], "pad": 0.7 },
-            "to": { "fit": ["GBR", "CHE", "GRC", "GEO"], "pad": 0.04 },
+            "from": {
+              "fit": [
+                "CHE"
+              ],
+              "pad": 0.7
+            },
+            "to": {
+              "fit": [
+                "GBR",
+                "CHE",
+                "GRC",
+                "GEO"
+              ],
+              "pad": 0.04
+            },
             "seconds": 1.8,
             "countries": [
-              { "id": "DNK" }, { "id": "SWE" }, { "id": "NOR" }, { "id": "FIN" }, { "id": "ISL" }, { "id": "CHE" },
-              { "id": "GBR", "enterAt": "text:Inggris" },
-              { "id": "GEO", "enterAt": "text:Georgia" },
-              { "id": "GRC", "enterAt": "text:Yunani" }
+              {
+                "id": "DNK"
+              },
+              {
+                "id": "SWE"
+              },
+              {
+                "id": "NOR"
+              },
+              {
+                "id": "FIN"
+              },
+              {
+                "id": "ISL"
+              },
+              {
+                "id": "CHE"
+              },
+              {
+                "id": "GBR",
+                "enterAt": "text:Inggris"
+              },
+              {
+                "id": "GEO",
+                "enterAt": "text:Georgia"
+              },
+              {
+                "id": "GRC",
+                "enterAt": "text:Yunani"
+              }
             ]
           }
         },
@@ -235,20 +590,31 @@
           "type": "headline",
           "slot": "top",
           "enterAt": "text:Santo",
-          "props": { "text": "Salib Santo Georgius", "highlight": ["Georgius"], "tag": "Inggris & Georgia", "align": "center" }
+          "props": {
+            "text": "Salib Santo Georgius",
+            "highlight": [
+              "Georgius"
+            ],
+            "tag": "Inggris & Georgia",
+            "align": "center",
+            "size": "m"
+          }
         }
       ],
       "sfx": [
-        { "cue": "quick paper swipe whoosh", "at": 0, "volume": 0.4 },
-        { "cue": "soft cardboard pop", "at": "text:Inggris", "volume": 0.4 },
-        { "cue": "soft cardboard pop", "at": "text:Georgia", "volume": 0.4 },
-        { "cue": "soft cardboard pop", "at": "text:Yunani", "volume": 0.4 }
+        {
+          "cue": "soft air whoosh",
+          "at": 0,
+          "volume": 0.5
+        }
       ]
     },
     {
       "id": "s08-cta",
       "narration": "Negara mana lagi yang benderanya bersalib? Tulis di komentar.",
-      "background": { "type": "none" },
+      "background": {
+        "type": "none"
+      },
       "transitionOut": "cut",
       "hold": 0.8,
       "elements": [
@@ -257,12 +623,58 @@
           "slot": "full",
           "props": {
             "map": "projects/eropa-bendera-salib/geo.json",
-            "from": { "fit": ["GBR", "CHE", "GRC", "GEO"], "pad": 0.04 },
-            "to": { "fit": ["ISL", "NOR", "SWE", "FIN", "DNK", "GBR", "CHE", "GRC", "GEO"], "pad": 0.02 },
+            "from": {
+              "fit": [
+                "GBR",
+                "CHE",
+                "GRC",
+                "GEO"
+              ],
+              "pad": 0.04
+            },
+            "to": {
+              "fit": [
+                "ISL",
+                "NOR",
+                "SWE",
+                "FIN",
+                "DNK",
+                "GBR",
+                "CHE",
+                "GRC",
+                "GEO"
+              ],
+              "pad": 0.02
+            },
             "seconds": 2,
             "countries": [
-              { "id": "DNK" }, { "id": "SWE" }, { "id": "NOR" }, { "id": "FIN" }, { "id": "ISL" },
-              { "id": "GBR" }, { "id": "CHE" }, { "id": "GRC" }, { "id": "GEO" }
+              {
+                "id": "DNK"
+              },
+              {
+                "id": "SWE"
+              },
+              {
+                "id": "NOR"
+              },
+              {
+                "id": "FIN"
+              },
+              {
+                "id": "ISL"
+              },
+              {
+                "id": "GBR"
+              },
+              {
+                "id": "CHE"
+              },
+              {
+                "id": "GRC"
+              },
+              {
+                "id": "GEO"
+              }
             ]
           }
         },
@@ -270,10 +682,23 @@
           "type": "headline",
           "slot": "top",
           "enterAt": "text:Tulis",
-          "props": { "text": "Negara mana lagi? Tulis di komentar", "highlight": ["komentar"], "size": "l", "align": "center" }
+          "props": {
+            "text": "Negara mana lagi? Tulis di komentar",
+            "highlight": [
+              "komentar"
+            ],
+            "size": "m",
+            "align": "center"
+          }
         }
       ],
-      "sfx": [{ "cue": "small bright bell ding", "at": "text:Tulis", "volume": 0.4 }]
+      "sfx": [
+        {
+          "cue": "small bright bell ding",
+          "at": "text:Tulis",
+          "volume": 0.4
+        }
+      ]
     }
   ]
 }

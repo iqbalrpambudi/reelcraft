@@ -1,17 +1,24 @@
 // Country shapes + flags (+ an optional flat satellite basemap) for the world-map and globe-map elements.
 // Usage: pnpm geo <slug> --countries DNK,SWE,NOR [--bbox -26,34,49,72 --wide -45,5,75,84 --zoom 7]
+//          [--places "Moskow=Moscow, Russia;Vladivostok"] [--route trans-siberia=wikidata:Q58767 --route …]
 //   --countries Natural Earth ADM0_A3 codes → public/projects/<slug>/countries.geojson (globe-map `map`).
 //   --bbox west,south,east,north (degrees) also builds the flat world-map basemap at --zoom (web-map tile zoom 4–8;
 //   7 ≈ 1 km/px) → basemap.jpg + geo.json; --wide a larger box drawn underneath at zoom-2 (needed when the camera
 //   zooms out to a whole continent in 9:16).
 // Flags go to public/assets/flags/{4x3,1x1}/<iso2>.svg.
+//   --places name=query;… geocodes each place with Nominatim (OpenStreetMap) → places.json, for labels/fit `place:<name>`.
+//   --route id=<source> (repeatable) → places.json routes, for globe-map `routes`. Sources, best first:
+//     wikidata:Q58767   the OSM relation Wikidata links (P402): the real track
+//     relation:4224465  an OSM route relation id
+//     via:Yiwu;Dostyk;Madrid  stops geocoded with Nominatim, joined by great circles (approximate: name the source of
+//                       the stop list in the brief)
 // Sources, all free for commercial use: NASA Blue Marble shaded relief + bathymetry via GIBS (public domain), Natural Earth 10m
 // admin-0 (public domain), flag-icons (MIT). Downloads are cached in .cache/.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { GIBS_TILES, mercY, projector, type GeoCountry, type GeoMap } from "../src/lib/geo";
-import { fail, flagValue, PUBLIC, publicProjectDir, ROOT, slugArg } from "./lib";
+import { GIBS_TILES, haversine, mercY, projector, type GeoCountry, type GeoMap, type PlacesFile } from "../src/lib/geo";
+import { fail, flagValue, PUBLIC, publicProjectDir, readJson, ROOT, sha1, slugArg } from "./lib";
 
 const slug = slugArg();
 const ids = (flagValue("countries") ?? "").split(",").filter(Boolean).map((s) => s.trim().toUpperCase());
@@ -170,4 +177,143 @@ if (bboxArg) {
   const geo: GeoMap = { image: `projects/${slug}/basemap.jpg`, bbox: bboxArg, width: detail.width, height: detail.height, res: (256 * 2 ** zoom) / 360, under, countries };
   writeFileSync(path.join(outDir, "geo.json"), JSON.stringify(geo)); // compact: rings are thousands of points
   console.log(`✔ public/projects/${slug}/geo.json — "map" for world-map.`);
+}
+
+// ── Places and routes: coordinates from OpenStreetMap (via Nominatim, Wikidata, the OSM API), never typed in.
+const placesArg = flagValue("places");
+const routeArgs = process.argv.flatMap((a, i) => (a === "--route" ? [process.argv[i + 1]] : []));
+if (placesArg || routeArgs.length > 0) {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  /** Cached GET; Nominatim's policy is at most one request a second, so every network call waits. */
+  const getJson = async <T>(url: string): Promise<T> => {
+    const file = path.join(CACHE, "osm", `${sha1(url)}.json`);
+    if (existsSync(file)) return readJson<T>(file);
+    for (let attempt = 1; ; attempt++) {
+      const r = await fetch(url, { headers: { "User-Agent": "claude-video/0.1 (papercut explainer)" } });
+      await sleep(1100);
+      if (r.ok) {
+        const data = await r.text();
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(file, data);
+        return JSON.parse(data) as T;
+      }
+      if (attempt >= 3 || r.status === 404) fail(`${r.status} from ${url}`);
+      await sleep(3000 * attempt);
+    }
+  };
+  type Hit = { lat: string; lon: string; osm_type: string; osm_id: number; display_name: string; extratags?: { wikidata?: string } };
+  type Entity = { entities: Record<string, { claims: Record<string, { mainsnak: { datavalue?: { value: unknown } } }[]> }> };
+  const claim = async (q: string, prop: string) =>
+    Object.values((await getJson<Entity>(`https://www.wikidata.org/wiki/Special:EntityData/${q}.json`)).entities)[0].claims[prop]?.[0]?.mainsnak.datavalue?.value;
+  const geocode = async (query: string) => {
+    const [hit] = await getJson<Hit[]>(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&extratags=1&accept-language=en&q=${encodeURIComponent(query)}`);
+    if (!hit) fail(`Nominatim found nothing for "${query}". Make the query more specific ("Brest, Belarus").`);
+    const source = `OSM ${hit.osm_type} ${hit.osm_id} (Nominatim)`;
+    // A city boundary's centroid can sit far from the centre (Moscow: 14 km south); Wikidata's coordinate is the centre.
+    const q = hit.extratags?.wikidata;
+    const c = q ? ((await claim(q, "P625")) as { latitude: number; longitude: number } | undefined) : undefined;
+    if (c) return { lon: c.longitude, lat: c.latitude, label: hit.display_name, source: `Wikidata ${q} P625, found via ${source}` };
+    return { lon: Number(hit.lon), lat: Number(hit.lat), label: hit.display_name, source };
+  };
+  const out: PlacesFile = { places: {}, routes: {} };
+
+  for (const item of (placesArg ?? "").split(";").map((x) => x.trim()).filter(Boolean)) {
+    const [name, query] = item.includes("=") ? item.split("=", 2).map((x) => x.trim()) : [item.split(",")[0].trim(), item];
+    out.places[name] = await geocode(query);
+    console.log(`📍 ${name}: ${out.places[name].lat.toFixed(3)}, ${out.places[name].lon.toFixed(3)}  ${out.places[name].label}`);
+  }
+
+  type OsmEl = { type: string; id: number; lon?: number; lat?: number; nodes?: number[]; members?: { type: string; ref: number; role: string }[]; tags?: Record<string, string> };
+  /** The relation's ways in member order, each flipped to continue from the previous one. */
+  const relationLine = async (id: number) => {
+    console.log(`⬇ OSM relation ${id} …`);
+    const els = (await getJson<{ elements: OsmEl[] }>(`https://api.openstreetmap.org/api/0.6/relation/${id}/full.json`)).elements;
+    const nodes = new Map(els.filter((e) => e.type === "node").map((e) => [e.id, [e.lon!, e.lat!] as [number, number]]));
+    const ways = new Map(els.filter((e) => e.type === "way").map((e) => [e.id, e.nodes!]));
+    const rel = els.find((e) => e.type === "relation" && e.id === id)!;
+    const line: [number, number][] = [];
+    let gaps = 0;
+    for (const m of rel.members!.filter((m) => m.type === "way" && ways.has(m.ref) && m.role === "")) {
+      let pts = ways.get(m.ref)!.map((n) => nodes.get(n)!);
+      if (line.length === 0) {
+        line.push(...pts);
+        continue;
+      }
+      const end = line[line.length - 1];
+      // The first way may point away from the second: flip it once that is clear.
+      if (line.length === pts.length && Math.min(haversine(line[0], pts[0]), haversine(line[0], pts[pts.length - 1])) < Math.min(haversine(end, pts[0]), haversine(end, pts[pts.length - 1]))) line.reverse();
+      const tail = line[line.length - 1];
+      if (haversine(tail, pts[pts.length - 1]) < haversine(tail, pts[0])) pts = pts.reverse();
+      if (haversine(tail, pts[0]) > 5) gaps++;
+      line.push(...pts);
+    }
+    if (line.length < 2) fail(`OSM relation ${id} has no track ways. Use another relation or via:.`);
+    return { line, gaps, name: rel.tags?.["name:en"] ?? rel.tags?.name ?? `relation ${id}` };
+  };
+  /** Douglas–Peucker in degrees; iterative, routes have ~100k points. */
+  const simplify = (pts: [number, number][], eps: number) => {
+    const keep = new Uint8Array(pts.length);
+    keep[0] = keep[pts.length - 1] = 1;
+    const stack: [number, number][] = [[0, pts.length - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop()!;
+      const [[x1, y1], [x2, y2]] = [pts[a], pts[b]];
+      const len = Math.hypot(x2 - x1, y2 - y1) || 1e-12;
+      let [far, dmax] = [-1, eps];
+      for (let i = a + 1; i < b; i++) {
+        const d = Math.abs((x2 - x1) * (y1 - pts[i][1]) - (x1 - pts[i][0]) * (y2 - y1)) / len;
+        if (d > dmax) [far, dmax] = [i, d];
+      }
+      if (far > 0) {
+        keep[far] = 1;
+        stack.push([a, far], [far, b]);
+      }
+    }
+    return pts.filter((_, i) => keep[i]);
+  };
+  /** Points every ~50 km along the great circle a → b, so the line curves with the globe. */
+  const arc = (a: [number, number], b: [number, number]): [number, number][] => {
+    const n = Math.max(1, Math.ceil(haversine(a, b) / 50));
+    const v = ([lon, lat]: [number, number]) => [Math.cos((lat * Math.PI) / 180) * Math.cos((lon * Math.PI) / 180), Math.cos((lat * Math.PI) / 180) * Math.sin((lon * Math.PI) / 180), Math.sin((lat * Math.PI) / 180)];
+    const [p, q] = [v(a), v(b)];
+    const w = Math.acos(Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]));
+    return Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n;
+      const [ka, kb] = w < 1e-9 ? [1 - t, t] : [Math.sin((1 - t) * w) / Math.sin(w), Math.sin(t * w) / Math.sin(w)];
+      const [x, y, z] = [0, 1, 2].map((j) => ka * p[j] + kb * q[j]);
+      return [(Math.atan2(y, x) * 180) / Math.PI, (Math.atan2(z, Math.hypot(x, y)) * 180) / Math.PI] as [number, number];
+    });
+  };
+  const length = (pts: [number, number][]) => pts.slice(1).reduce((km, p, i) => km + haversine(pts[i], p), 0);
+
+  for (const arg of routeArgs) {
+    const m = /^([a-z0-9-]+)=(wikidata|relation|via):(.+)$/.exec(arg ?? "");
+    if (!m) fail(`--route must be id=wikidata:Q…, id=relation:<osm id> or id=via:Stop A;Stop B (got "${arg}")`);
+    const [, id, kind, value] = m!;
+    if (kind === "via") {
+      const stops = value.split(";").map((x) => x.trim()).filter(Boolean);
+      if (stops.length < 2) fail(`--route ${id}: via needs at least two stops.`);
+      const pts: [number, number][] = [];
+      for (const stop of stops) {
+        const p = await geocode(stop);
+        out.places[stop.split(",")[0].trim()] ??= p;
+        pts.push([p.lon, p.lat]);
+      }
+      const coordinates = pts.slice(1).flatMap((p, i) => arc(pts[i], p).slice(i ? 1 : 0));
+      out.routes[id] = { name: stops.join(" → "), source: `stops geocoded with Nominatim: ${stops.join("; ")}`, lengthKm: Math.round(length(coordinates)), approximate: true, coordinates };
+    } else {
+      let relation = Number(value);
+      if (kind === "wikidata") {
+        relation = Number(await claim(value, "P402"));
+        if (!relation) fail(`Wikidata ${value} has no OpenStreetMap relation (P402). Use relation:<id> or via:… with a cited stop list.`);
+      }
+      const { line, gaps, name } = await relationLine(relation);
+      if (gaps > 0) console.warn(`⚠ ${id}: ${gaps} gap(s) over 5 km between ways; the OSM relation may be incomplete — check lengthKm.`);
+      out.routes[id] = { name, source: `OSM relation ${relation}${kind === "wikidata" ? ` (Wikidata ${value} P402)` : ""}`, lengthKm: Math.round(length(line)), approximate: false, coordinates: simplify(line, 0.01) };
+    }
+    const r = out.routes[id];
+    console.log(`🛤  ${id}: ${r.name}, ${r.lengthKm} km, ${r.coordinates.length} points — ${r.source}`);
+  }
+  writeFileSync(path.join(outDir, "places.json"), JSON.stringify(out));
+  console.log(`✔ public/projects/${slug}/places.json — labels/fit "place:<name>", routes "<id>". Write the sources in the brief.`);
 }

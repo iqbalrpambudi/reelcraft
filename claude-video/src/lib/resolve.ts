@@ -70,6 +70,9 @@ export type TimingFile = {
     string,
     { text: string; hash: string; file: string; duration: number; words: { text: string; start: number; end: number }[] }
   >;
+  /** One take cut per scene in the pauses (reelcraft, Gemini): each clip already holds its share of the pause, so the
+   *  lead-in/tail silence is added only before the first and after the last scene. */
+  gapless?: boolean;
 };
 
 export type SfxManifest = {
@@ -160,8 +163,11 @@ export const resolveProps = (opts: {
     const voice = useAudio ? { duration: t.duration, words: t.words } : estimateWords(scene.narration, sb.language);
     if (!useAudio) anyEstimated = true;
 
-    const audioOffset = Math.round(LEAD_IN * FPS);
-    const durationInFrames = Math.ceil((LEAD_IN + voice.duration + TAIL + scene.hold) * FPS);
+    const gapless = Boolean(useAudio && timing?.gapless);
+    const lead = gapless && index > 0 ? 0 : LEAD_IN;
+    const tail = gapless && index < sb.scenes.length - 1 ? 0 : TAIL;
+    const audioOffset = Math.round(lead * FPS);
+    const durationInFrames = Math.ceil((lead + voice.duration + tail + scene.hold) * FPS);
     const words: Word[] = voice.words.map((w) => ({
       text: w.text,
       start: audioOffset + Math.round(w.start * FPS),

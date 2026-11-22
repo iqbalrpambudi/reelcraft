@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { ELEMENT_SCHEMAS, THREE_D_ELEMENTS, type ElementType } from "../src/elements/schemas";
-import { resolveProps, splitWords } from "../src/lib/resolve";
+import { resolveProps, sfxId, splitWords } from "../src/lib/resolve";
 import { PRESETS } from "../src/styles/presets";
 import { loadSfxManifest, loadStoryboard, loadTiming, PUBLIC, slugArg } from "./lib";
 
@@ -13,6 +13,15 @@ const errors: string[] = [];
 const warnings: string[] = [];
 
 if (!PRESETS[sb.style]) errors.push(`style "${sb.style}" does not exist. Available: ${Object.keys(PRESETS).join(", ")}`);
+
+// Micro-detail rules: things a reviewer notices that are easy to get wrong scene by scene.
+/** Whole-globe shots (`center` + `zoom`) below this zoom leave the globe under ~80% of the frame width (2.6 ≈ 87%). */
+const GLOBE_MIN_ZOOM = 2.5;
+/** Paper sounds belong to the papercut look, not to a satellite map. */
+const PAPER_SFX = /paper|cardboard|tear/i;
+const library = loadSfxManifest();
+const headlineSizes = new Set<string>();
+let routeShown = false;
 
 const ids = new Set<string>();
 for (const scene of sb.scenes) {
@@ -45,12 +54,35 @@ for (const scene of sb.scenes) {
       const map = (r.data as { map: string }).map;
       if (!existsSync(path.join(PUBLIC, map))) errors.push(`${where}: public/${map} not found — run \`pnpm geo <slug> --countries …\``);
     }
+    if (el.type === "headline") headlineSizes.add((r.data as { size: string }).size);
+    if (el.type === "globe-map") {
+      const g = r.data as { routes: unknown[]; from: Record<string, unknown>; to?: Record<string, unknown> };
+      if (g.routes.length > 0) routeShown = true;
+      for (const [key, v] of [["from", g.from], ["to", g.to]] as const) {
+        if (!v || !("center" in v)) continue;
+        // `from` may carry the hook's whole-globe view over; where the camera goes must be framed on the subject.
+        if (scene !== sb.scenes[0] && key === "to")
+          errors.push(`${where}: props.${key} uses center + zoom; after the hook, frame what the scene is about with "fit": [country, "place:<name>", "route:<id>"].`);
+        else if (scene === sb.scenes[0] && (v.zoom as number) < GLOBE_MIN_ZOOM) errors.push(`${where}: props.${key}.zoom ${v.zoom} leaves the globe small; use ≥ ${GLOBE_MIN_ZOOM} so it fills the frame.`);
+      }
+    }
   });
+  if (scene.sfx.length > 1) errors.push(`[${scene.id}] ${scene.sfx.length} SFX — at most 1 per scene; more of them clutter the voice.`);
+  for (const cue of scene.sfx) {
+    if (!library.entries[sfxId(cue.cue, cue.duration)])
+      errors.push(`[${scene.id}] SFX "${cue.cue}" is not in the library. Use one of: ${Object.values(library.entries).map((e) => `"${e.prompt}"`).join(", ")}`);
+    if ((sb.style === "geo-map") && PAPER_SFX.test(cue.cue)) errors.push(`[${scene.id}] SFX "${cue.cue}" is a paper sound; style ${sb.style} uses "soft air whoosh" / "soft tick" / the bell.`);
+  }
   if (scene.mode === "3d" && !has3d) warnings.push(`[${scene.id}] mode is "3d" but it has no 3D element (diorama-3d / object-3d / city-3d).`);
   if (scene.mode === "3d" && scene.elements[0] && !THREE_D_ELEMENTS.includes(scene.elements[0].type as ElementType)) {
     warnings.push(`[${scene.id}] put the 3D element first so 2D elements render on top of it.`);
   }
 }
+
+if (headlineSizes.size > 1) errors.push(`headline sizes differ between scenes (${[...headlineSizes].join(", ")}): use one size for the whole video.`);
+const routeWords = /\b(jalur|rute|route|rel|kereta|railway|train|penerbangan|flight|pelayaran|perjalanan)\b/i;
+if (sb.scenes.some((s) => s.elements.some((e) => e.type === "globe-map")) && !routeShown && sb.scenes.some((s) => routeWords.test(s.narration)))
+  warnings.push("the narration talks about a route but no globe-map draws one: add `routes` (pnpm geo --route …).");
 
 if (sb.music && !existsSync(path.join(PUBLIC, sb.music.file))) errors.push(`music file public/${sb.music.file} not found`);
 

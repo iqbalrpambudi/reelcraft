@@ -1,14 +1,19 @@
+import io
 import json
 import os
 import subprocess
 import sys
 import time
+import wave
 from pathlib import Path
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
 from reelcraft.api.app import create_app
+from reelcraft.media import qc
+from reelcraft.media.transcribe import Word
 from reelcraft.pipeline import runner, worker
 from reelcraft.pipeline.context import Cancelled
 from reelcraft.pipeline.steps import explainer
@@ -27,8 +32,10 @@ pathlib.Path("model.log").write_text(sys.argv[sys.argv.index("--model") + 1])
 pathlib.Path("args.log").write_text("\\n".join(sys.argv[1:]))
 board = pathlib.Path("projects", slug, "storyboard.json")
 board.parent.mkdir(parents=True, exist_ok=True)
-narration = "Direvisi." if prompt.startswith("Revise") else "Halo dunia."
-board.write_text(json.dumps({"scenes": [{"id": "s01-hook", "narration": narration}]}))
+narration = "Direvisi ya." if prompt.startswith("Revise") else "Halo dunia."
+board.write_text(json.dumps({"scenes": [
+    {"id": "s01-hook", "narration": narration}, {"id": "s02-end", "narration": "Sampai jumpa."}
+]}))
 if "ESCAPE" in __import__("os").environ:  # an agent that wanders into the engine's code
     pathlib.Path("src").mkdir(exist_ok=True)
     pathlib.Path("src", "x.ts").write_text("oops")
@@ -45,14 +52,53 @@ if command == "stills":
     stills.mkdir(parents=True, exist_ok=True)
     for name in ("s01-hook-1.png", "contact-sheet.png"):
         (stills / name).write_bytes(b"png")
+if command == "props":
+    props = pathlib.Path("public", "projects", slug, "props.json")
+    props.parent.mkdir(parents=True, exist_ok=True)
+    props.write_text('{"fps": 30, "narrationIntervals": [[0, 30]], "scenes": [{"sfx": []}]}')
 if command == "render":
     pathlib.Path("out").mkdir(exist_ok=True)
     pathlib.Path("out", slug + ".mp4").write_bytes(b"mp4")
 """
+RATE = 24_000
+
+
+def _speech(*parts: tuple[str, float]) -> bytes:
+    """WAV of tone bursts ("say", seconds) and silences ("", seconds), like a TTS take."""
+    t = [np.sin(np.arange(round(s * RATE)) * 0.06) * (0.3 if kind else 0) for kind, s in parts]
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes((np.concatenate(t) * 32767).astype(np.int16).tobytes())
+    return out.getvalue()
 
 
 @pytest.fixture
-def engine(tmp_path, monkeypatch) -> Path:
+def voice(monkeypatch) -> dict[str, list[Word]]:
+    """Gemini and Whisper stand-ins: one take of two words a sentence, heard as `heard` says."""
+    calls: dict[str, list[Word]] = {"heard": [], "takes": []}
+
+    def synthesize(text: str) -> bytes:
+        calls["takes"].append(text)  # pyright: ignore[reportArgumentType]
+        sentences = text.split("\n\n")
+        parts = [p for _ in sentences for p in (("say", 0.4), ("say", 0.4), ("", 0.3))]
+        calls["heard"] = [
+            Word(w, 1.1 * i + 0.4 * k, 1.1 * i + 0.4 * (k + 1))
+            for i, s in enumerate(sentences)
+            for k, w in enumerate(s.split())
+        ]
+        return _speech(*parts)
+
+    monkeypatch.setattr(explainer, "synthesize", synthesize)
+    monkeypatch.setattr(explainer, "transcribe", lambda audio, model, report: calls["heard"])
+    monkeypatch.setattr(qc, "check", lambda video, speech, sfx: [])  # the fake mp4 has no sound
+    return calls
+
+
+@pytest.fixture
+def engine(tmp_path, monkeypatch, voice) -> Path:
     root, bin_dir = tmp_path / "claude-video", tmp_path / "bin"
     root.mkdir()
     bin_dir.mkdir()
@@ -82,12 +128,12 @@ def test_explainer_from_topic_to_render(engine):
     status = {s["step"]: s for s in client.get(f"{base}/steps").json()}
     assert status["stills"]["status"] == "done"
     assert status["voice"]["status"] == "failed" and "disetujui" in status["voice"]["error"]
-    assert "tts" not in (engine / "pnpm.log").read_text()
+    assert "tts" not in (engine / "pnpm.log").read_text()  # ElevenLabs is never called
     assert "3D globe" in (engine / "prompts.log").read_text()
     assert (engine / "model.log").read_text() == "opus"
 
     view = client.get(f"{base}/explainer").json()
-    assert view["scenes"] == [{"id": "s01-hook", "narration": "Halo dunia."}]
+    assert view["scenes"][0] == {"id": "s01-hook", "narration": "Halo dunia."}
     assert view["stills"] == ["stills/contact-sheet.png", "stills/s01-hook-1.png"]
     assert view["notes"] == "Storyboard siap." and not view["approved"]
 
@@ -103,7 +149,7 @@ def test_explainer_from_topic_to_render(engine):
     assert client.get(f"{base}/explainer").json()["revision"] == "Hook lebih pendek"
     assert worker.run_next()
     view = client.get(f"{base}/explainer").json()
-    assert view["scenes"][0]["narration"] == "Direvisi."
+    assert view["scenes"][0]["narration"] == "Direvisi ya."
     assert not view["approved"] and view["revision"] is None
     assert "Hook lebih pendek" in (engine / "prompts.log").read_text().split("---")[-2]
     status = {s["step"]: s["status"] for s in client.get(f"{base}/steps").json()}
@@ -144,8 +190,75 @@ def test_autopilot_explainer_runs_through_without_approval(engine):
         s.flush()
         pid = project.id
     assert runner.run(pid) == "done"  # nobody approves Autopilot videos; the pool caps it
-    assert "tts" in (engine / "pnpm.log").read_text()
     assert (project_dir(pid) / OUTPUT).is_file()
+
+
+def _approved_project(engine: Path) -> tuple[str, Path]:
+    with session_scope() as s:
+        project = Project(name="v", kind="explainer", topic="Apa saja", autopilot=True)
+        s.add(project)
+        s.flush()
+        pid = project.id
+    assert runner.run(pid, "storyboard", "storyboard") == "done"
+    return pid, engine / "public" / "projects" / explainer.slug(pid)
+
+
+def test_voice_is_one_take_cut_in_the_pauses(engine, voice):
+    pid, public = _approved_project(engine)
+    assert runner.run(pid, "voice", "voice") == "done"
+    [take] = voice["takes"]
+    assert take == "Halo dunia.\n\nSampai jumpa."
+    timing = json.loads((public / "timing.json").read_text())
+    assert timing["gapless"]
+    first, second = timing["scenes"]["s01-hook"], timing["scenes"]["s02-end"]
+    # Sentence one ends at 0.8 s, two starts at 1.1 s: the cut is at 0.95 s, so each clip holds half
+    # the pause and the two add up to the whole take
+    assert first["words"][0]["start"] == 0 and first["duration"] == pytest.approx(0.95, abs=0.01)
+    assert second["words"][0]["start"] == pytest.approx(0.15, abs=0.01)
+    assert first["duration"] + second["duration"] == pytest.approx(2.2, abs=0.01)
+    assert second["text"] == "Sampai jumpa." and (engine / "public" / second["file"]).is_file()
+
+    assert runner.run(pid, "voice", "voice") == "done"
+    assert len(voice["takes"]) == 1  # same narration and voice: cached
+
+    (public / "timing.json").unlink()
+    voice["heard"] = []  # a take that read something else, or skipped sentences
+
+    def wrong(audio, model, report):
+        return [Word("Read", 0, 0.1), Word("the", 0.1, 0.2), Word("following", 0.2, 0.3)]
+
+    explainer.transcribe = wrong  # pyright: ignore[reportAttributeAccessIssue]
+    assert runner.run(pid, "voice", "voice") == "failed"
+    with session_scope() as s:
+        assert "tidak sesuai naskah" in (s.get(StepRun, (pid, "voice")).error or "")
+
+
+def _wav_file(path: Path, pcm: np.ndarray) -> Path:
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(pcm.astype(np.int16).tobytes())
+    return path
+
+
+def test_audio_qc_hears_long_pauses_loud_sfx_and_clicks(tmp_path):
+    take = np.frombuffer(_speech(("say", 1.0), ("", 0.4), ("say", 1.0))[44:], np.int16)
+    issues = qc.check(_wav_file(tmp_path / "clean.wav", take), [(0, 2.4)], [])
+    assert not [i for i in issues if "jeda" in i or "klik" in i or "SFX" in i], issues
+
+    clicky = take.astype(np.int32)
+    clicky[round(1.2 * RATE)] = 30000  # in the pause
+    assert any("klik di 1.2" in i for i in qc.check(_wav_file(tmp_path / "c.wav", clicky), [], []))
+
+    slow = np.frombuffer(_speech(("say", 1.0), ("", 1.2), ("say", 1.0))[44:], np.int16)
+    loud = slow.astype(np.int32)
+    loud[round(2.4 * RATE) : round(2.6 * RATE)] *= 3  # an SFX over the voice
+    issues = qc.check(
+        _wav_file(tmp_path / "bad.wav", np.clip(loud, -32767, 32767)), [(0, 3.2)], [2.4]
+    )
+    assert any(i.startswith("jeda 1.") for i in issues), issues
+    assert any("SFX di 2.4" in i for i in issues), issues
 
 
 def test_the_bundled_engine_is_the_default(monkeypatch):

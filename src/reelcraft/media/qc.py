@@ -1,0 +1,72 @@
+"""Listening checks on a finished explainer: a stiff or noisy mix fails before anyone hears it."""
+
+import re
+import subprocess
+from itertools import pairwise
+from pathlib import Path
+
+import numpy as np
+
+from reelcraft.media.audio import FRAME, _runs
+from reelcraft.media.tools import require
+
+RATE = 22_050
+MAX_GAP = 0.6  # seconds of silence between sentences that still sounds like one narrator
+LOUD = -40.0  # dBFS per 10 ms: anything above is heard (voice, SFX)
+SFX_OVER = 1.0  # dB an SFX may poke above the voice's loud parts
+SFX_FRAMES = 30  # 0.3 s after an SFX starts: where its attack is
+CLICK = 0.25  # sample-to-sample jump out of near-silence that is heard as a click
+LUFS, LUFS_TOLERANCE = -14.0, 1.0
+
+
+def check(video: Path, speech: list[tuple[float, float]], sfx: list[float]) -> list[str]:
+    """Problems heard in the video: long gaps inside `speech` (start, end seconds of each scene's
+    narration), SFX louder than the voice at the `sfx` seconds, clicks, loudness off target."""
+    pcm = subprocess.run(
+        [
+            *(require("ffmpeg"), "-v", "error", "-i", str(video)),
+            *("-f", "s16le", "-ac", "1", "-ar", str(RATE), "-"),
+        ],
+        capture_output=True,
+        check=True,
+    ).stdout
+    a = np.frombuffer(pcm, np.int16).astype(np.float32) / 32768
+    step = round(RATE * FRAME)
+    frames = a[: len(a) // step * step].reshape(-1, step)
+    db = 20 * np.log10(np.sqrt((frames**2).mean(axis=1)) + 1e-9)
+    issues: list[str] = []
+
+    if speech:
+        lo, hi = round(speech[0][0] / FRAME), round(speech[-1][1] / FRAME)
+        runs = _runs(db[lo:hi] > LOUD)
+        for (_, end), (start, _) in pairwise(runs):
+            if (start - end) * FRAME > MAX_GAP:
+                t = (lo + end) * FRAME
+                issues.append(f"jeda {(start - end) * FRAME:.2f} s di {t:.1f} s (maks {MAX_GAP})")
+        # The voice's loud parts, measured away from the SFX so a loud one can't hide itself
+        windows = [(round(t / FRAME), round(t / FRAME) + SFX_FRAMES) for t in sfx]
+        alone = np.zeros(len(db), bool)
+        alone[lo:hi] = db[lo:hi] > LOUD
+        for i, j in windows:
+            alone[i:j] = False
+        voice = np.percentile(db[alone], 95) if alone.any() else 0
+        for t, (i, j) in zip(sfx, windows, strict=True):
+            peak = db[i:j].max(initial=-120)
+            if peak > voice + SFX_OVER:
+                issues.append(f"SFX di {t:.1f} s {peak - voice:+.1f} dB di atas suara narator")
+
+    quiet = np.repeat(np.concatenate([[False], db[:-1] < -45]), step)  # silence just before
+    jump = np.abs(np.diff(a))[: len(quiet)]
+    clicks = sorted({round(i / RATE, 1) for i in np.flatnonzero((jump > CLICK) & quiet)})
+    issues += [f"klik di {t:.1f} s" for t in clicks[:5]]
+
+    out = subprocess.run(
+        [require("ffmpeg"), "-nostats", "-i", str(video), "-af", "ebur128", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    found = re.findall(r"I:\s+(-?[\d.]+) LUFS", out.stderr)
+    if found and abs(float(found[-1]) - LUFS) > LUFS_TOLERANCE:
+        issues.append(f"loudness {found[-1]} LUFS (target {LUFS})")
+    return issues

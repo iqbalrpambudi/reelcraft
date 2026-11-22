@@ -4,13 +4,14 @@ import { cancelRender, continueRender, delayRender, staticFile } from "remotion"
 const pending = new Map<string, Promise<unknown>>();
 const loaded = new Map<string, unknown>();
 
-/** Loads a JSON file under public/ once per path and holds the render until it is there. `hint` says how to create it. */
-export const useStaticJson = <T>(src: string, hint: string): T | null => {
+/** Loads a JSON file under public/ once per path and holds the render until it is there. `hint` says how to create it.
+ *  A null src loads nothing (an optional file the scene doesn't use). */
+export const useStaticJson = <T>(src: string | null, hint: string): T | null => {
   // Already loaded (later scenes) → use it in the first render, so no frame is drawn without it.
-  const [data, setData] = useState<T | null>(() => (loaded.get(src) as T) ?? null);
-  const [handle] = useState(() => (data ? null : delayRender(`load ${src}`)));
+  const [data, setData] = useState<T | null>(() => (src ? ((loaded.get(src) as T) ?? null) : null));
+  const [handle] = useState(() => (data || !src ? null : delayRender(`load ${src}`)));
   useEffect(() => {
-    if (handle === null) return;
+    if (handle === null || !src) return;
     let p = pending.get(src);
     if (!p) {
       p = fetch(staticFile(src)).then((r) => {

@@ -356,12 +356,14 @@ export const Headline: React.FC<ElementComponentProps<ElementProps<"headline">>>
           {p.tag}
         </div>
       )}
-      <div style={{ fontFamily: type.display, fontWeight: type.displayWeight, fontSize: fs, lineHeight: 1.18, color: fg, textAlign: p.align, textShadow: `0 0 18px ${glow}, 0 0 4px ${glow}` }}>
+      {/* A flex gap, not a trailing margin per word: centred lines stay centred. */}
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: center ? "center" : "flex-start", columnGap: "0.24em", fontFamily: type.display, fontWeight: type.displayWeight, fontSize: fs, lineHeight: 1.18, color: fg, textShadow: `0 0 18px ${glow}, 0 0 4px ${glow}` }}>
         {p.text.split(/\s+/).map((w, i) => {
           const hit = marks.some((m) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").startsWith(m));
           const hk = interpolate(t, [6 + i * 1.5, 12 + i * 1.5], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
           return (
-            <span key={i} style={{ position: "relative", display: "inline-block", marginRight: "0.24em" }}>
+            // The highlight box sticks out 0.14em on each side; the margin keeps that much air around it.
+            <span key={i} style={{ position: "relative", display: "inline-block", margin: hit ? "0 0.14em" : undefined }}>
               {hit && (
                 <span
                   style={{

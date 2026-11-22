@@ -3,7 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cancelRender, continueRender, delayRender, interpolate, useCurrentFrame } from "remotion";
 import { usePop, useStyle } from "../lib/context";
-import { GIBS_TILES, mercY } from "../lib/geo";
+import { GIBS_TILES, haversine, lineUpTo, mercY, type PlacesFile } from "../lib/geo";
 import { FPS } from "../lib/resolve";
 import { useStaticJson } from "../lib/useStaticJson";
 import { useType } from "../paper/text";
@@ -18,7 +18,14 @@ type Countries = { type: "FeatureCollection"; features: { properties: CountryPro
 type Cam = { lon: number; lat: number; zoom: number; pitch: number; bearing: number };
 
 /** Fitted countries land between the headline (top) and the captions (y ≈ 1370). */
-const FIT_PADDING = { top: 420, bottom: 640, left: 90, right: 90 };
+const FIT_PADDING = { top: 420, bottom: 640, left: 48, right: 48 };
+/** Label font sizes: under the 64 px headline. */
+const LABEL_SIZE = { s: 34, m: 44, l: 56, xl: 72 };
+/** Vertical field of view: MapLibre's 36.87° puts the camera so close the map bulges like a fisheye; at 8° the
+ *  globe looks like a photo of Earth from afar (picked by comparing 36.87 / 15 / 8). */
+const FOV = 8;
+/** A fit on one city or a short hop would zoom to street level: frame at least this many degrees. */
+const MIN_SPAN = 12;
 const FADE = 8;
 const clamp01 = (u: number) => Math.min(1, Math.max(0, u));
 const easeInOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
@@ -47,6 +54,7 @@ const style = (data: Countries): StyleSpecification => ({
   sources: {
     earth: { type: "raster", tiles: [GIBS_TILES.replace("https://", "gibs://")], tileSize: 256, maxzoom: 8 },
     countries: { type: "geojson", data: data as unknown as GeoJSONSourceSpecification["data"], promoteId: "id" },
+    routes: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
   },
   layers: [
     // Ocean-colored globe under the imagery, so a tile that is late or a seam between tiles never shows black.
@@ -64,8 +72,37 @@ const style = (data: Countries): StyleSpecification => ({
       source: "countries",
       paint: { "line-color": "#ffffff", "line-width": 3, "line-opacity": ["coalesce", ["feature-state", "line"], 0] },
     },
+    {
+      id: "route-casing",
+      type: "line",
+      source: "routes",
+      filter: ["==", ["geometry-type"], "LineString"],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": "#0b1320", "line-width": 13, "line-opacity": 0.55 },
+    },
+    {
+      id: "route-line",
+      type: "line",
+      source: "routes",
+      filter: ["==", ["geometry-type"], "LineString"],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": ["get", "color"], "line-width": 8 },
+    },
+    {
+      id: "route-point",
+      type: "circle",
+      source: "routes",
+      filter: ["==", ["geometry-type"], "Point"],
+      paint: { "circle-color": ["get", "color"], "circle-radius": ["get", "r"], "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 },
+    },
   ],
 });
+
+/** Bounds grown around their centre to at least MIN_SPAN degrees. */
+const atLeast = ([w, s, e, n]: CountryProps["bounds"]): CountryProps["bounds"] => {
+  const [cx, cy, hx, hy] = [(w + e) / 2, (s + n) / 2, Math.max(e - w, MIN_SPAN) / 2, Math.max(n - s, MIN_SPAN / 2) / 2];
+  return [cx - hx, cy - hy, cx + hx, cy + hy];
+};
 
 /** Camera that frames bounds inside FIT_PADDING. Pure Web Mercator math: map.cameraForBounds depends on where the
  *  globe currently points, which differs per render tab and made the camera jump between frames. */
@@ -106,6 +143,9 @@ export const GlobeMap: React.FC<ElementComponentProps<P>> = ({ p, t, box, el }) 
   const pop = usePop();
   const frame = useCurrentFrame();
   const data = useStaticJson<Countries>(p.map, "run `pnpm geo <slug> --countries …`");
+  const refs = [...p.labels.map((l) => l.at), ...[p.from, ...(p.to ? [p.to] : [])].flatMap((v) => ("fit" in v ? v.fit : []))];
+  const usesPlaces = p.routes.length > 0 || refs.some((r) => r.startsWith("place:") || r.startsWith("route:"));
+  const places = useStaticJson<PlacesFile>(usesPlaces ? p.map.replace(/[^/]+$/, "places.json") : null, "run `pnpm geo <slug> --places … --route …`");
   const ref = useRef<HTMLDivElement>(null);
   const camRef = useRef<maplibregl.JumpToOptions | null>(null);
   const [map, setMap] = useState<maplibregl.Map | null>(null);
@@ -116,6 +156,7 @@ export const GlobeMap: React.FC<ElementComponentProps<P>> = ({ p, t, box, el }) 
   const labelIn = useItemTimes(p.labels.length, 0, p.labels.map((l) => l.enterAt ?? "start"), el.enterFrame);
   const labelStrike = useItemTimes(p.labels.length, 0, p.labels.map((l) => l.strikeAt ?? "end"), el.enterFrame);
   const labelOut = useItemTimes(p.labels.length, 0, p.labels.map((l) => l.exitAt ?? "end"), el.enterFrame);
+  const routeIn = useItemTimes(p.routes.length, 0, p.routes.map((r) => r.enterAt ?? "start"), el.enterFrame);
 
   useEffect(() => {
     if (!data || !ref.current) return;
@@ -128,6 +169,7 @@ export const GlobeMap: React.FC<ElementComponentProps<P>> = ({ p, t, box, el }) 
       // Remotion screenshots the page; without this the WebGL canvas can come out blank.
       canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true },
     });
+    m.setVerticalFieldOfView(FOV);
     m.once("load", () => {
       // The globe corrects latitude with a GPU measurement blended over 0.5 s of wall-clock time, so the same frame
       // rendered in another tab or order lands elsewhere. Pin the correction to 0 for deterministic frames.
@@ -153,20 +195,34 @@ export const GlobeMap: React.FC<ElementComponentProps<P>> = ({ p, t, box, el }) 
   }, [map, frame]);
 
   let content: React.ReactNode = null;
-  if (map && data) {
+  if (map && data && (places || !usesPlaces)) {
     const byId = new Map(data.features.map((f) => [f.properties.id, f.properties]));
+    const route = (id: string) => places?.routes[id];
+    const place = (name: string) => places?.places[name];
+    /** Bounds of a country id, `place:<name>` or `route:<id>`; undefined when it doesn't exist. */
+    const boundsOf = (ref: string): CountryProps["bounds"] | undefined => {
+      if (ref.startsWith("place:")) {
+        const q = place(ref.slice(6));
+        return q && [q.lon, q.lat, q.lon, q.lat];
+      }
+      if (ref.startsWith("route:")) {
+        const c = route(ref.slice(6))?.coordinates;
+        return c && [Math.min(...c.map((x) => x[0])), Math.min(...c.map((x) => x[1])), Math.max(...c.map((x) => x[0])), Math.max(...c.map((x) => x[1]))];
+      }
+      return byId.get(ref)?.bounds;
+    };
     const missing = [
-      ...[p.from, ...(p.to ? [p.to] : [])].flatMap((v) => ("fit" in v ? v.fit : [])),
-      ...p.countries.map((c) => c.id),
-      ...p.labels.flatMap((l) => (l.at ? [l.at] : [])),
-    ].filter((id) => !byId.has(id));
-    if (missing.length > 0) cancelRender(new Error(`globe-map: ${missing.join(", ")} not in ${p.map} — add them with \`pnpm geo <slug> --countries …\``));
+      ...refs.filter((r) => !boundsOf(r)),
+      ...p.countries.map((c) => c.id).filter((id) => !byId.has(id)),
+      ...p.routes.flatMap((r) => [...(route(r.id) ? [] : [`route ${r.id}`]), ...r.stops.filter((s) => !place(s)).map((s) => `place ${s}`)]),
+    ];
+    if (missing.length > 0) cancelRender(new Error(`globe-map: ${missing.join(", ")} not found — add countries with \`pnpm geo <slug> --countries …\`, places/routes with \`--places\` / \`--route\``));
 
     const camOf = (v: P["from"]): Cam => {
       if ("center" in v) return { lon: v.center[0], lat: v.center[1], zoom: v.zoom, pitch: v.pitch, bearing: v.bearing };
-      const bs = v.fit.map((id) => byId.get(id)!.bounds);
+      const bs = v.fit.map((id) => boundsOf(id)!);
       const b: CountryProps["bounds"] = [Math.min(...bs.map((x) => x[0])), Math.min(...bs.map((x) => x[1])), Math.max(...bs.map((x) => x[2])), Math.max(...bs.map((x) => x[3]))];
-      return fitCam(b, box, v.pitch, v.bearing);
+      return fitCam(atLeast(b), box, v.pitch, v.bearing);
     };
     const from = camOf(p.from);
     const cam = p.to ? fly(from, camOf(p.to), (t - moveT) / (p.seconds * FPS), box.w) : from;
@@ -179,19 +235,50 @@ export const GlobeMap: React.FC<ElementComponentProps<P>> = ({ p, t, box, el }) 
       const v = clamp01(k) * (1 - out);
       map.setFeatureState({ source: "countries", id: c.id }, { color: resolveColor(s, c.color, "accent3"), fill: v * c.opacity, line: v });
     });
+    if (p.routes.length > 0) {
+      const features = p.routes.flatMap((r, i) => {
+        const color = resolveColor(s, r.color, "highlight");
+        const all = r.reverse ? [...route(r.id)!.coordinates].reverse() : route(r.id)!.coordinates;
+        const u = r.enterAt === undefined ? 1 : easeInOut(clamp01((t - routeIn[i]) / (r.seconds * FPS)));
+        if (u <= 0) return [];
+        const drawn = lineUpTo(all, u);
+        const head = drawn[drawn.length - 1];
+        // A stop gets its dot once the line has reached the vertex nearest to it.
+        const reached = r.stops.map((name) => place(name)!).filter((q) => {
+          const near = all.reduce((best, c, j) => (haversine(c, [q.lon, q.lat]) < haversine(all[best], [q.lon, q.lat]) ? j : best), 0);
+          return near <= drawn.length - 1;
+        });
+        return [
+          { type: "Feature" as const, properties: { color }, geometry: { type: "LineString" as const, coordinates: drawn } },
+          ...reached.map((q) => ({ type: "Feature" as const, properties: { color, r: 7 }, geometry: { type: "Point" as const, coordinates: [q.lon, q.lat] } })),
+          ...(u < 1 ? [{ type: "Feature" as const, properties: { color, r: 11 }, geometry: { type: "Point" as const, coordinates: head } }] : []),
+        ];
+      });
+      (map.getSource("routes") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features });
+    }
 
-    const fs = { s: 56, m: 72, l: 92, xl: 116 };
     content = p.labels.map((l, i) => {
       const k = l.enterAt === undefined ? 1 : pop(t - labelIn[i], { damping: 11 });
       const out = l.exitAt === undefined ? 0 : clamp01((t - labelOut[i]) / FADE);
       if (k <= 0 || out >= 1) return null;
-      const [lon, lat] = l.at ? byId.get(l.at)!.label : [l.lon!, l.lat!];
+      const q = l.at.startsWith("place:") ? place(l.at.slice(6))! : null;
+      const [lon, lat] = q ? [q.lon, q.lat] : byId.get(l.at)!.label;
       const { x, y } = map.project([lon, lat]);
-      const size = fs[l.size];
+      const size = LABEL_SIZE[l.size];
+      // A city at the frame's edge keeps its dot there; its name slides inward instead of off-screen.
+      const inside = (px: number, text: string, fsz: number) => {
+        const half = text.length * fsz * 0.3 + 12;
+        return Math.min(Math.max(px, half + 16), box.w - half - 16);
+      };
       const strike = l.strikeAt === undefined ? 0 : t - labelStrike[i];
       const bar = (n: number) => interpolate(strike, [n * 4, n * 4 + 6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
       return (
-        <div key={i} style={{ position: "absolute", left: x, top: y, transform: `translate(-50%, -50%) scale(${0.6 + 0.4 * k})`, opacity: Math.min(1, k * 2) * (1 - out) }}>
+        // A place is a point: a dot marks it and the name sits above, so the text never hides where it is.
+        <React.Fragment key={i}>
+        {q && (
+          <div style={{ position: "absolute", left: x - 9, top: y - 9, width: 18, height: 18, borderRadius: 9, background: "#ffffff", border: `4px solid ${s.colors.ink}`, boxSizing: "border-box", transform: `scale(${k})`, opacity: 1 - out }} />
+        )}
+        <div style={{ position: "absolute", left: q ? inside(x, l.text, size) : x, top: q ? y - 18 : y, transform: `translate(-50%, ${q ? "-100%" : "-50%"}) scale(${0.6 + 0.4 * k})`, transformOrigin: q ? "50% 100%" : "50% 50%", opacity: Math.min(1, k * 2) * (1 - out) }}>
           <div
             style={{
               whiteSpace: "nowrap",
@@ -225,6 +312,7 @@ export const GlobeMap: React.FC<ElementComponentProps<P>> = ({ p, t, box, el }) 
             ) : null,
           )}
         </div>
+        </React.Fragment>
       );
     });
   }

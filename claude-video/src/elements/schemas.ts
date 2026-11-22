@@ -15,10 +15,11 @@ const GeoView = z.union([
   z.object({ fit: z.array(z.string()).min(1), pad: z.number().min(0).max(2).default(0.15) }),
   z.object({ center: z.tuple([z.number(), z.number()]), span: z.number().positive() }),
 ]);
-/** globe-map camera: frame some countries (ids from countries.geojson), or a center [lon, lat] + map zoom (≈1 = whole globe, 4 = a big country). */
+/** globe-map camera: frame what the scene is about (country ids, `place:<name>`, `route:<id>`), or a center [lon, lat] +
+ *  map zoom for the whole globe (2.5–2.7 fills the frame width). Pitch stays low: it skews the globe. */
 const GlobeView = z.union([
-  z.object({ fit: z.array(z.string()).min(1), pitch: z.number().min(0).max(60).default(0), bearing: z.number().default(0) }),
-  z.object({ center: z.tuple([z.number(), z.number()]), zoom: z.number().min(0).max(12), pitch: z.number().min(0).max(60).default(0), bearing: z.number().default(0) }),
+  z.object({ fit: z.array(z.string()).min(1), pitch: z.number().min(0).max(10).default(0), bearing: z.number().default(0) }),
+  z.object({ center: z.tuple([z.number(), z.number()]), zoom: z.number().min(0).max(12), pitch: z.number().min(0).max(10).default(0), bearing: z.number().default(0) }),
 ]);
 
 export const ELEMENT_SCHEMAS = {
@@ -204,21 +205,33 @@ export const ELEMENT_SCHEMAS = {
       .array(z.object({ id: z.string(), color: Color.default("accent3"), opacity: z.number().min(0).max(1).default(0.9), enterAt: TimeRef.optional(), exitAt: TimeRef.optional() }))
       .max(24)
       .default([]),
-    /** Big outlined text pinned to a place: `at` = a country id (its label point) or lon + lat. `strikeAt` draws a red X over it. */
+    /** Lines drawn along the globe as the narration names them: `id` from places.json (`pnpm geo --route`). `stops` =
+     *  place names marked with a dot on the way. */
+    routes: z
+      .array(
+        z.object({
+          id: z.string(),
+          color: Color.default("highlight"),
+          enterAt: TimeRef.optional(),
+          seconds: z.number().min(0.3).max(10).default(2.5),
+          reverse: z.boolean().default(false),
+          stops: z.array(z.string()).default([]),
+        }),
+      )
+      .max(4)
+      .default([]),
+    /** Outlined text pinned to a place: `at` = a country id (its label point) or `place:<name>` from places.json
+     *  (`pnpm geo --places`), never coordinates typed in. `strikeAt` draws a red X over it. */
     labels: z
       .array(
-        z
-          .object({
-            text: z.string(),
-            at: z.string().optional(),
-            lon: z.number().optional(),
-            lat: z.number().optional(),
-            size: Size.default("l"),
-            enterAt: TimeRef.optional(),
-            strikeAt: TimeRef.optional(),
-            exitAt: TimeRef.optional(),
-          })
-          .refine((l) => l.at !== undefined || (l.lon !== undefined && l.lat !== undefined), { message: "label needs `at` (country id) or `lon` + `lat`" }),
+        z.object({
+          text: z.string(),
+          at: z.string(),
+          size: Size.default("m"),
+          enterAt: TimeRef.optional(),
+          strikeAt: TimeRef.optional(),
+          exitAt: TimeRef.optional(),
+        }),
       )
       .max(8)
       .default([]),

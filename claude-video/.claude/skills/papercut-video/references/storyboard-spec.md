@@ -85,12 +85,14 @@ Prefer palette keys so the style stays consistent.
 
 ## SFX
 ```json
-{ "cue": "quick paper swipe whoosh", "at": "transition", "volume": 0.5, "duration": 1 }
+{ "cue": "soft air whoosh", "at": "transition", "volume": 0.5 }
 ```
-`cue` is the ElevenLabs sound-generation prompt and the cache key (with `duration`). Same text = same file, generated once
-for all videos. Reuse existing cues from `public/assets/sfx/manifest.json`. Volume 0.3–0.7 sits well under the voice.
-Good starter cues: `quick paper swipe whoosh`, `soft cardboard pop`, `paper tearing quickly` (duration 1),
-`small bright bell ding`, `paper rustle short`, `pencil scribble quick`.
+`cue` names a sound in the library, `public/assets/sfx/manifest.json` (the cache key, with `duration`); `validate` rejects
+cues that are not there, so no new sounds get generated (that costs ElevenLabs credits). Library files peak at −12 dBFS
+with a soft attack; volume 0.3–0.6 sits under the voice. **At most one SFX per scene**, on the moment that matters
+(a camera flight, the key number); every scene having one clutters the voice. Cues: `soft air whoosh`, `soft tick`,
+`small bright bell ding` (any style); `quick paper swipe whoosh`, `soft cardboard pop`, `paper tearing quickly`
+(duration 1) only in papercut styles, never in `geo-map`.
 
 ## Full example
 See `projects/demo/storyboard.json` (Indonesian, kraft-warm, 2D + 3D), `projects/example-2d/` (every 2D element,

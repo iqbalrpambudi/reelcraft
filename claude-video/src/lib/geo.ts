@@ -38,3 +38,27 @@ export const projector = (bbox: GeoMap["bbox"], res: number) => {
   const top = mercY(bbox[3]);
   return (lon: number, lat: number): [number, number] => [(lon - bbox[0]) * res, (top - mercY(lat)) * k];
 };
+
+/** places.json from `pnpm geo --places/--route`: coordinates looked up in OpenStreetMap, never typed in. */
+export type Place = { lon: number; lat: number; label: string; source: string };
+export type Route = { name: string; source: string; lengthKm: number; approximate: boolean; coordinates: [number, number][] };
+export type PlacesFile = { places: Record<string, Place>; routes: Record<string, Route> };
+
+/** Great-circle distance in km. */
+export const haversine = ([lon1, lat1]: [number, number], [lon2, lat2]: [number, number]) => {
+  const a = Math.sin(((lat2 - lat1) * RAD) / 2) ** 2 + Math.cos(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.sin(((lon2 - lon1) * RAD) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(a));
+};
+
+/** The first `u` (0–1) of a line, by distance; the last point is interpolated so the line grows smoothly. */
+export const lineUpTo = (coords: [number, number][], u: number): [number, number][] => {
+  if (u >= 1) return coords;
+  const cum = [0];
+  for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + haversine(coords[i - 1], coords[i]));
+  const target = Math.max(0, u) * cum[cum.length - 1];
+  const i = cum.findIndex((d) => d >= target);
+  if (i <= 0) return [coords[0], coords[0]];
+  const k = (target - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+  const [a, b] = [coords[i - 1], coords[i]];
+  return [...coords.slice(0, i), [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]];
+};

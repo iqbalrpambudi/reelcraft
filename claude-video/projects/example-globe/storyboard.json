@@ -25,14 +25,14 @@
                 20,
                 5
               ],
-              "zoom": 1.9
+              "zoom": 2.5
             },
             "to": {
               "center": [
                 -20,
                 0
               ],
-              "zoom": 2.1
+              "zoom": 2.7
             },
             "seconds": 3
           }
@@ -45,7 +45,7 @@
             "highlight": [
               "pindah"
             ],
-            "size": "l",
+            "size": "m",
             "align": "center",
             "color": "#ffffff"
           }
@@ -71,13 +71,13 @@
                 -20,
                 0
               ],
-              "zoom": 2.1
+              "zoom": 2.7
             },
             "to": {
               "fit": [
                 "BRA"
               ],
-              "pitch": 15
+              "pitch": 8
             },
             "seconds": 2.2,
             "countries": [
@@ -90,14 +90,14 @@
             "labels": [
               {
                 "text": "Rio de Janeiro",
-                "at": "BRA",
+                "at": "place:Rio de Janeiro",
                 "enterAt": "text:Rio",
                 "strikeAt": "text:Janeiro",
                 "exitAt": "text:Brasília"
               },
               {
                 "text": "Brasília",
-                "at": "BRA",
+                "at": "place:Brasília",
                 "enterAt": "text:Brasília"
               }
             ]
@@ -111,21 +111,12 @@
             "text": "Brasil",
             "tag": "Pindah tahun 1960",
             "align": "center",
-            "color": "#ffffff"
+            "color": "#ffffff",
+            "size": "m"
           }
         }
       ],
       "sfx": [
-        {
-          "cue": "quick paper swipe whoosh",
-          "at": 0,
-          "volume": 0.4
-        },
-        {
-          "cue": "soft cardboard pop",
-          "at": "text:ke",
-          "volume": 0.45
-        },
         {
           "cue": "small bright bell ding",
           "at": "text:Brasília",
@@ -150,13 +141,13 @@
               "fit": [
                 "BRA"
               ],
-              "pitch": 15
+              "pitch": 8
             },
             "to": {
               "fit": [
                 "NGA"
               ],
-              "pitch": 15
+              "pitch": 8
             },
             "seconds": 2.2,
             "countries": [
@@ -173,14 +164,14 @@
             "labels": [
               {
                 "text": "Lagos",
-                "at": "NGA",
+                "at": "place:Lagos",
                 "enterAt": "text:Lagos",
                 "strikeAt": "text:Lagos",
                 "exitAt": "text:Abuja"
               },
               {
                 "text": "Abuja",
-                "at": "NGA",
+                "at": "place:Abuja",
                 "enterAt": "text:Abuja"
               }
             ]
@@ -194,21 +185,12 @@
             "text": "Nigeria",
             "tag": "Pindah tahun 1991",
             "align": "center",
-            "color": "#ffffff"
+            "color": "#ffffff",
+            "size": "m"
           }
         }
       ],
       "sfx": [
-        {
-          "cue": "quick paper swipe whoosh",
-          "at": 0,
-          "volume": 0.4
-        },
-        {
-          "cue": "soft cardboard pop",
-          "at": "text:ke",
-          "volume": 0.45
-        },
         {
           "cue": "small bright bell ding",
           "at": "text:Abuja",
@@ -233,13 +215,13 @@
               "fit": [
                 "NGA"
               ],
-              "pitch": 15
+              "pitch": 8
             },
             "to": {
               "fit": [
                 "KAZ"
               ],
-              "pitch": 15
+              "pitch": 8
             },
             "seconds": 2.2,
             "countries": [
@@ -260,14 +242,14 @@
             "labels": [
               {
                 "text": "Almaty",
-                "at": "KAZ",
+                "at": "place:Almaty",
                 "enterAt": "text:Almaty",
                 "strikeAt": "text:Almaty",
                 "exitAt": "text:Astana"
               },
               {
                 "text": "Astana",
-                "at": "KAZ",
+                "at": "place:Astana",
                 "enterAt": "text:Astana"
               }
             ]
@@ -281,21 +263,12 @@
             "text": "Kazakhstan",
             "tag": "Pindah tahun 1997",
             "align": "center",
-            "color": "#ffffff"
+            "color": "#ffffff",
+            "size": "m"
           }
         }
       ],
       "sfx": [
-        {
-          "cue": "quick paper swipe whoosh",
-          "at": 0,
-          "volume": 0.4
-        },
-        {
-          "cue": "soft cardboard pop",
-          "at": "text:ke",
-          "volume": 0.45
-        },
         {
           "cue": "small bright bell ding",
           "at": "text:Astana",
@@ -320,13 +293,13 @@
               "fit": [
                 "KAZ"
               ],
-              "pitch": 15
+              "pitch": 8
             },
             "to": {
               "fit": [
                 "MMR"
               ],
-              "pitch": 15
+              "pitch": 8
             },
             "seconds": 2.2,
             "countries": [
@@ -351,14 +324,14 @@
             "labels": [
               {
                 "text": "Yangon",
-                "at": "MMR",
+                "at": "place:Yangon",
                 "enterAt": "text:Yangon",
                 "strikeAt": "text:Yangon",
                 "exitAt": "text:Naypyidaw"
               },
               {
                 "text": "Naypyidaw",
-                "at": "MMR",
+                "at": "place:Naypyidaw",
                 "enterAt": "text:Naypyidaw"
               }
             ]
@@ -372,21 +345,12 @@
             "text": "Myanmar",
             "tag": "Pindah tahun 2005",
             "align": "center",
-            "color": "#ffffff"
+            "color": "#ffffff",
+            "size": "m"
           }
         }
       ],
       "sfx": [
-        {
-          "cue": "quick paper swipe whoosh",
-          "at": 0,
-          "volume": 0.4
-        },
-        {
-          "cue": "soft cardboard pop",
-          "at": "text:ke",
-          "volume": 0.45
-        },
         {
           "cue": "small bright bell ding",
           "at": "text:Naypyidaw",
@@ -412,13 +376,13 @@
               "fit": [
                 "MMR"
               ],
-              "pitch": 15
+              "pitch": 8
             },
             "to": {
               "fit": [
                 "IDN"
               ],
-              "pitch": 15
+              "pitch": 8
             },
             "seconds": 2.2,
             "countries": [
@@ -447,9 +411,8 @@
             "labels": [
               {
                 "text": "Nusantara?",
-                "lon": 116.7,
-                "lat": -0.97,
-                "enterAt": "text:Nusantara"
+                "enterAt": "text:Nusantara",
+                "at": "place:Nusantara"
               }
             ]
           }
@@ -463,18 +426,13 @@
             "highlight": [
               "komentar"
             ],
-            "size": "l",
+            "size": "m",
             "align": "center",
             "color": "#ffffff"
           }
         }
       ],
       "sfx": [
-        {
-          "cue": "quick paper swipe whoosh",
-          "at": 0,
-          "volume": 0.4
-        },
         {
           "cue": "small bright bell ding",
           "at": "text:Tulis",

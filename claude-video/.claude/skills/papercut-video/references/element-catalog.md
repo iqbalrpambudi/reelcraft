@@ -121,7 +121,8 @@ newspaper headline), `note` (typed note, optional icon). Optional `stamp` (e.g. 
 ### headline: tag pill + bold line with highlighted words
 Chapter titles and hooks over a 3D scene (no paper card). `highlight` words get a yellow box.
 `{ "tag": "Masalah 1", "text": "Gak ada tempat buat tiang", "highlight": ["tiang"], "size": "m", "align": "left" }`
-Slot `{ "x": 4, "y": 7, "w": 92, "h": 14 }` for a chapter line; `size: "l"`, `align: "center"`, `y: 10` for the hook / ending.
+Slot `{ "x": 4, "y": 7, "w": 92, "h": 14 }` for a chapter line; `align: "center"`, `y: 10` for the hook / ending. Keep one
+`size` (`m`) for the whole video: titles that jump between sizes read as a mistake, and `validate` rejects it.
 
 ### world-map: satellite map with flag-filled countries and a flying camera
 The `geo-map` style's main visual (slot `full`, scene `background: {"type": "none"}`). Data comes from
@@ -138,16 +139,25 @@ country ids are Natural Earth ADM0_A3 codes); `map` points at its `geo.json`.
 
 ### globe-map: 3D globe (MapLibre GL) with highlighted countries and a flying camera
 `geo-map` style, for stories that span the world (slot `full`, scene `background: {"type": "none"}`). Data comes from
-`pnpm geo <slug> --countries BRA,NGA,…` (Natural Earth ADM0_A3 codes); `map` points at its `countries.geojson`. Imagery is
-NASA Blue Marble tiles fetched at render time (sharp up to about country level; no city close-ups).
-- Camera: `from` / `to` are `{ "fit": [ids], "pitch": 0–60, "bearing": 0 }` (frames those countries between headline and
-  captions) or `{ "center": [lon, lat], "zoom": 0–12, "pitch", "bearing" }` (zoom ~2 = whole globe). Flies `from` → `to`
-  at `moveAt` over `seconds`, pulling out mid-flight for long hops. Cut transitions; repeat the previous `to` as `from`.
+`pnpm geo <slug> --countries BRA,NGA,…` (Natural Earth ADM0_A3 codes); `map` points at its `countries.geojson`. Cities and
+routes come from the same command (`--places`, `--route`, written to `places.json` next to it): **real coordinates from
+OpenStreetMap / Wikidata, never typed in**. Imagery is NASA Blue Marble tiles fetched at render time (sharp up to about
+country level; no city close-ups). The camera uses a narrow 8° field of view, so the globe looks like Earth from afar.
+- Camera: `from` / `to` are `{ "fit": [refs], "pitch": 0–10, "bearing": 0 }` or `{ "center": [lon, lat], "zoom" }`.
+  `fit` frames what the scene is about between headline and captions; refs are country ids, `"place:<name>"`,
+  `"route:<id>"` (a single city is framed with at least 12° around it). `center` + `zoom` is only for the whole globe in
+  the hook, zoom 2.5–2.7 (fills the frame width); `validate` rejects it as a `to` after the hook. Flies `from` → `to` at
+  `moveAt` over `seconds`, pulling out mid-flight for long hops. Cut transitions; repeat the previous `to` as `from`.
 - `countries`: `{ id, color: "accent3" | "#hex", opacity: 0.9, enterAt?, exitAt? }`, solid fill + white outline, pops in
   on `enterAt`; without it, already there (carry them over).
-- `labels`: `{ text, at: id | lon+lat, size: "s"|"m"|"l"|"xl", enterAt?, strikeAt?, exitAt? }`. `at` a country id uses its
-  label point. `strikeAt` draws a red X over the label ("old capital").
-`{ "map": "projects/x/countries.geojson", "from": { "center": [20, 5], "zoom": 2 }, "to": { "fit": ["BRA"], "pitch": 15 }, "countries": [{ "id": "BRA", "color": "#f4a62a", "enterAt": "text:Brasil" }], "labels": [{ "text": "Rio", "lon": -43.2, "lat": -22.9, "strikeAt": "text:pindah" }] }`
+- `routes`: `{ id, color: "highlight", enterAt?, seconds: 2.5, reverse?, stops: [place names] }`. `id` from places.json
+  (`--route`); the line grows from start to end over `seconds` from `enterAt`, with a dot at its head; each stop gets a
+  dot once the line reaches it. `reverse` draws it from the other end. Without `enterAt` it is already drawn (carry
+  it over to later scenes). Every route, journey, railway or flight story draws its route.
+- `labels`: `{ text, at: id | "place:<name>", size: "s"|"m"|"l"|"xl" (default m), enterAt?, strikeAt?, exitAt? }`. A
+  country id uses its label point; a place gets a dot with the name above it. Sizes 34/44/56/72 px stay under the
+  headline. `strikeAt` draws a red X over the label ("old capital").
+`{ "map": "projects/x/countries.geojson", "from": { "center": [20, 5], "zoom": 2.6 }, "to": { "fit": ["BRA"] }, "countries": [{ "id": "BRA", "color": "#f4a62a", "enterAt": "text:Brasil" }], "labels": [{ "text": "Rio", "at": "place:Rio de Janeiro", "strikeAt": "text:pindah" }] }`
 
 ## Combination ideas
 - Hook: `title-card` (top) + `character` (lower), or `number-counter` alone.
