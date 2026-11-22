@@ -16,6 +16,8 @@ class Project(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     name: Mapped[str] = mapped_column(String(200))
+    # reel: cut from footage by the pipeline here; explainer: animated by the claude-video engine
+    kind: Mapped[str] = mapped_column(String(20), default="reel", server_default="reel")
     # Brief for the Script step: what the video is about and how to tell it
     topic: Mapped[str | None] = mapped_column(Text)
     template: Mapped[str] = mapped_column(String(40), default="auto")  # preset key

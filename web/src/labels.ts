@@ -8,6 +8,9 @@ export const STEP_LABEL: Record<string, string> = {
   edit: 'Assemble clips',
   preview: 'Preview',
   render: 'Render',
+  // explainer projects
+  storyboard: 'Storyboard (Claude)',
+  stills: 'Stills & approval',
 }
 export const STATUS_LABEL: Record<string, string> = {
   pending: 'not run',

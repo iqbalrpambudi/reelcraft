@@ -1,6 +1,6 @@
 import shutil
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import select
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from reelcraft.ai.scripting import TEMPLATES
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import runner
+from reelcraft.pipeline.steps.explainer import STYLES
 from reelcraft.storage import music
 from reelcraft.storage.files import project_dir
 from reelcraft.storage.models import Project
@@ -16,8 +17,12 @@ from reelcraft.storage.models import Project
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
+Kind = Literal["reel", "explainer"]
+
+
 class ProjectCreate(BaseModel):
     name: Name
+    kind: Kind = "reel"
 
 
 class ProjectUpdate(BaseModel):
@@ -35,6 +40,7 @@ class ProjectOut(BaseModel):
 
     id: str
     name: str
+    kind: str
     topic: str | None
     template: str
     instructions: str | None
@@ -51,7 +57,7 @@ def _get(session: Session, project_id: str) -> Project:
 
 
 def create(session: Session, data: ProjectCreate) -> ProjectOut:
-    project = Project(name=data.name)
+    project = Project(name=data.name, kind=data.kind)
     session.add(project)
     session.flush()  # fills id and timestamps
     return ProjectOut.model_validate(project)
@@ -72,8 +78,10 @@ def update(session: Session, project_id: str, data: ProjectUpdate) -> ProjectOut
     for required in ("name", "template"):
         if fields.get(required, "") is None:
             del fields[required]
-    if fields.get("template", "auto") not in TEMPLATES:
-        raise ReelcraftError(f"Template tidak dikenal. Pilihan: {', '.join(TEMPLATES)}")
+    explainer = project.kind == "explainer"
+    choices = STYLES if explainer else TEMPLATES  # an explainer's template is its visual style
+    if fields.get("template", "auto") not in choices:
+        raise ReelcraftError(f"Template tidak dikenal. Pilihan: {', '.join(choices)}")
     for key in ("topic", "instructions", "music"):
         if key in fields:
             fields[key] = (fields[key] or "").strip() or None
@@ -83,7 +91,8 @@ def update(session: Session, project_id: str, data: ProjectUpdate) -> ProjectOut
         )
     changed = {k for k, v in fields.items() if getattr(project, k) != v}
     if changed & {"topic", "template", "instructions"}:
-        runner.invalidate(session, project_id, "script")  # the old script no longer fits
+        # the old script no longer fits
+        runner.invalidate(session, project_id, "storyboard" if explainer else "script")
     elif "music" in changed:
         runner.invalidate(session, project_id, "render")
     for field, value in fields.items():
@@ -113,6 +122,11 @@ def resolve_id(session: Session, prefix: str) -> str:
 def templates() -> dict[str, str]:
     """Narration presets: key to description (empty for the free-form one)."""
     return TEMPLATES
+
+
+def styles() -> dict[str, str]:
+    """Visual styles of explainer projects: key to what the engine is told."""
+    return STYLES
 
 
 def music_moods() -> list[str]:

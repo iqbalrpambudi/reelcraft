@@ -9,7 +9,7 @@ from starlette.exceptions import HTTPException
 from starlette.types import Scope
 
 from reelcraft import __version__
-from reelcraft.api import jobs, pipeline, projects, publish, settings
+from reelcraft.api import explainer, jobs, pipeline, projects, publish, settings
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import runner, worker
 from reelcraft.services import projects as project_service
@@ -22,6 +22,7 @@ STATIC_DIR = Path(__file__).parent / "static"
 router = APIRouter(prefix="/api/v1")
 router.include_router(projects.router)
 router.include_router(pipeline.router)
+router.include_router(explainer.router)
 router.include_router(settings.router)
 router.include_router(jobs.router)
 router.include_router(publish.router)
@@ -35,6 +36,11 @@ def health() -> dict[str, str]:
 @router.get("/templates")
 def list_templates() -> dict[str, str]:
     return project_service.templates()
+
+
+@router.get("/explainer-styles")
+def list_explainer_styles() -> dict[str, str]:
+    return project_service.styles()
 
 
 @router.get("/music")

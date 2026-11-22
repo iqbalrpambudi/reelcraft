@@ -11,9 +11,11 @@ import {
   type Timeline,
   type Footage,
   type FramingIn,
+  useExplainer,
 } from './api/client'
 import { QC_STEPS, STATUS_LABEL, STATUS_TONE, STEP_LABEL } from './labels'
 import { PublishPanel } from './Posts'
+import { ExplainerBrief, ExplainerStills } from './Explainer'
 import { QcPanel } from './Qc'
 import { Empty } from './ui'
 
@@ -71,6 +73,7 @@ export function ProjectPage() {
     })
   }, [id, reloads])
 
+  const explainer = useExplainer(id, reloads, project?.kind === 'explainer')
   const path = { project_id: id }
   const busy = steps.some((s) => BUSY.includes(s.status))
   // Preview runs whatever is left up to it; if that's nothing, it runs again on its own
@@ -103,6 +106,7 @@ export function ProjectPage() {
       </p>
     )
   if (!project) return <span className="loading loading-spinner" aria-label="Loading" />
+  const isExplainer = project.kind === 'explainer'
 
   return (
     <>
@@ -121,6 +125,14 @@ export function ProjectPage() {
         {busy ? (
           <button type="button" className="btn btn-outline btn-error" onClick={cancel}>
             Cancel
+          </button>
+        ) : isExplainer ? (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => run('storyboard', 'stills')}
+          >
+            Generate storyboard
           </button>
         ) : (
           <div className="flex gap-2">
@@ -211,7 +223,28 @@ export function ProjectPage() {
                 disabled={busy}
               />
             )}
-            {current.step === 'voice' && <VoicePanel projectId={id} run={current} />}
+            {current.step === 'storyboard' && (
+              <ExplainerBrief
+                project={project}
+                onProject={setProject}
+                explainer={explainer}
+                disabled={busy}
+              />
+            )}
+            {current.step === 'stills' && (
+              <ExplainerStills
+                projectId={id}
+                explainer={explainer}
+                version={current.finished_at}
+                disabled={busy}
+              />
+            )}
+            {current.step === 'voice' &&
+              (isExplainer ? (
+                <Empty>Voice-over and sound effects are made after you approve the stills.</Empty>
+              ) : (
+                <VoicePanel projectId={id} run={current} />
+              ))}
             {current.step === 'edit' && (
               <TimelinePanel
                 projectId={id}
@@ -224,7 +257,7 @@ export function ProjectPage() {
             {(current.step === 'preview' || current.step === 'render') && (
               <VideoResult projectId={id} run={current} name={project.name} />
             )}
-            {QC_STEPS.includes(current.step) && current.status === 'done' && (
+            {!isExplainer && QC_STEPS.includes(current.step) && current.status === 'done' && (
               <QcPanel
                 key={`${current.step}-${current.finished_at}-${reloads}`}
                 projectId={id}

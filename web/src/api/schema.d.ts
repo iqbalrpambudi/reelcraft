@@ -374,6 +374,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/explainer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Explainer
+         * @description Storyboard scenes, stills, Claude's notes and approval of an explainer project.
+         */
+        get: operations["get_explainer_api_v1_projects__project_id__explainer_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/explainer/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revise Explainer
+         * @description Queue Claude to change the storyboard as the note asks; follow it via /events.
+         */
+        post: operations["revise_explainer_api_v1_projects__project_id__explainer_revise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/explainer/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Explainer
+         * @description Approve the storyboard and queue voice (ElevenLabs credits) and render.
+         */
+        post: operations["approve_explainer_api_v1_projects__project_id__explainer_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings": {
         parameters: {
             query?: never;
@@ -668,6 +728,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/explainer-styles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Explainer Styles */
+        get: operations["list_explainer_styles_api_v1_explainer_styles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/music": {
         parameters: {
             query?: never;
@@ -777,6 +854,21 @@ export interface components {
             errors: {
                 [key: string]: string;
             };
+        };
+        /** ExplainerOut */
+        ExplainerOut: {
+            /** Slug */
+            slug: string;
+            /** Scenes */
+            scenes: components["schemas"]["SceneText"][];
+            /** Stills */
+            stills: string[];
+            /** Notes */
+            notes: string | null;
+            /** Revision */
+            revision: string | null;
+            /** Approved */
+            approved: boolean;
         };
         /** FootageOut */
         FootageOut: {
@@ -981,6 +1073,12 @@ export interface components {
         ProjectCreate: {
             /** Name */
             name: string;
+            /**
+             * Kind
+             * @default reel
+             * @enum {string}
+             */
+            kind: "reel" | "explainer";
         };
         /** ProjectOut */
         ProjectOut: {
@@ -988,6 +1086,8 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Kind */
+            kind: string;
             /** Topic */
             topic: string | null;
             /** Template */
@@ -1034,6 +1134,11 @@ export interface components {
             /** Checked At */
             checked_at: string;
         };
+        /** RevisionIn */
+        RevisionIn: {
+            /** Note */
+            note: string;
+        };
         /** RunIn */
         RunIn: {
             /** Start */
@@ -1061,6 +1166,13 @@ export interface components {
             tags: string[] | null;
             /** Tag Error */
             tag_error: string | null;
+        };
+        /** SceneText */
+        SceneText: {
+            /** Id */
+            id: string;
+            /** Narration */
+            narration: string;
         };
         /** ScriptIn */
         ScriptIn: {
@@ -2004,6 +2116,103 @@ export interface operations {
             };
         };
     };
+    get_explainer_api_v1_projects__project_id__explainer_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplainerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revise_explainer_api_v1_projects__project_id__explainer_revise_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepRunOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_explainer_api_v1_projects__project_id__explainer_approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepRunOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_settings_api_v1_settings_get: {
         parameters: {
             query?: never;
@@ -2437,6 +2646,28 @@ export interface operations {
         };
     };
     list_templates_api_v1_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    list_explainer_styles_api_v1_explainer_styles_get: {
         parameters: {
             query?: never;
             header?: never;

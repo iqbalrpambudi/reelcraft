@@ -8,15 +8,16 @@ from sqlalchemy.orm import Session
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import qc
 from reelcraft.pipeline.context import Cancelled, Listener, StepContext
-from reelcraft.pipeline.steps import analyze, edit, ingest, render, script, tag, voice
+from reelcraft.pipeline.steps import analyze, edit, explainer, ingest, render, script, tag, voice
 from reelcraft.storage.db import session_scope, utcnow
 from reelcraft.storage.files import project_dir
 from reelcraft.storage.models import Job, Project, StepRun
 
 log = structlog.get_logger(__name__)
 
+StepTable = dict[str, Callable[[StepContext], None]]
 # Order is the pipeline; later milestones append publish
-STEPS: dict[str, Callable[[StepContext], None]] = {
+STEPS: StepTable = {
     "ingest": ingest.run,
     "analyze": analyze.run,
     "tag": tag.run,
@@ -26,24 +27,42 @@ STEPS: dict[str, Callable[[StepContext], None]] = {
     "preview": render.preview,
     "render": render.run,
 }
+# Explainer projects: the claude-video engine; voice runs only on an approved storyboard
+EXPLAINER_STEPS: StepTable = {
+    "storyboard": explainer.storyboard,
+    "stills": explainer.stills,
+    "voice": explainer.voice,
+    "render": explainer.render,
+}
+
+
+def steps_of(session: Session, project_id: str) -> StepTable:
+    """The project's pipeline, by its kind."""
+    project = session.get(Project, project_id)
+    return EXPLAINER_STEPS if project and project.kind == "explainer" else STEPS
 
 
 def ensure_runs(session: Session, project_id: str) -> list[StepRun]:
     """One step_runs row per step, in pipeline order."""
+    steps = steps_of(session, project_id)
     existing = {
         r.step: r for r in session.scalars(select(StepRun).where(StepRun.project_id == project_id))
     }
-    for step in STEPS:
+    for step in steps:
         if step not in existing:
             existing[step] = StepRun(project_id=project_id, step=step)
             session.add(existing[step])
     session.flush()
-    return [existing[step] for step in STEPS]
+    return [existing[step] for step in steps]
 
 
 def invalidate(session: Session, project_id: str, from_step: str) -> None:
-    """Outputs of `from_step` and everything after it are stale: mark them pending."""
-    stale = list(STEPS)[list(STEPS).index(from_step) :]
+    """Outputs of `from_step` and everything after it are stale: mark them pending.
+    A step the project's pipeline doesn't have changes nothing."""
+    names = list(steps_of(session, project_id))
+    if from_step not in names:
+        return
+    stale = names[names.index(from_step) :]
     for run in ensure_runs(session, project_id):
         if run.step in stale and run.status != "running":
             run.status, run.progress, run.message, run.error = "pending", 0, None, None
@@ -51,9 +70,9 @@ def invalidate(session: Session, project_id: str, from_step: str) -> None:
 
 def plan(session: Session, project_id: str, start: str | None, end: str | None) -> list[str]:
     """Steps to run: from `start` (default: first step not done) through `end` (default: last)."""
-    names = list(STEPS)
+    names = list(steps_of(session, project_id))
     for name in (start, end):
-        if name and name not in STEPS:
+        if name and name not in names:
             raise ReelcraftError(f"Step tidak dikenal: {name}. Pilihan: {', '.join(names)}")
     runs = ensure_runs(session, project_id)
     if start is None:
@@ -116,7 +135,7 @@ def next_queued() -> tuple[str, list[str]] | None:
                 )
             )
         )
-        return first.project_id, [step for step in STEPS if step in queued]
+        return first.project_id, [step for step in steps_of(s, first.project_id) if step in queued]
 
 
 def execute(project_id: str, steps: list[str], listener: Listener | None = None) -> str:
@@ -143,6 +162,8 @@ def _execute(
 ) -> tuple[str, str | None]:
     """Final status and the error of the step it ended on."""
     status, error = "done", None
+    with session_scope() as s:
+        table = steps_of(s, project_id)
     for i, step in enumerate(steps):
         with session_scope() as s:
             run = s.get(StepRun, (project_id, step))
@@ -156,8 +177,9 @@ def _execute(
         error = None
         began = time.monotonic()
         try:
-            STEPS[step](ctx)
-            qc.gate(step, ctx.dir)
+            table[step](ctx)
+            if table is STEPS:  # the gates check reel outputs
+                qc.gate(step, ctx.dir)
         except Cancelled:
             status = "cancelled"
         except KeyboardInterrupt:

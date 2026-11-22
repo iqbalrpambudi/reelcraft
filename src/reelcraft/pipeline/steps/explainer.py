@@ -1,0 +1,233 @@
+"""Explainer projects: an animated short rendered by the claude-video engine (Remotion), its
+storyboard written by Claude Code from the project's topic. Each step shells out to the engine
+and copies what the dashboard shows into the project dir."""
+
+import hashlib
+import json
+import os
+import shutil
+import signal
+import subprocess
+import threading
+from collections.abc import Callable
+from pathlib import Path
+
+from reelcraft.core.errors import ReelcraftError
+from reelcraft.media.tools import require
+from reelcraft.pipeline.context import Cancelled, StepContext
+from reelcraft.pipeline.steps.render import OUTPUT
+from reelcraft.storage import settings
+from reelcraft.storage.db import session_scope
+from reelcraft.storage.models import Project
+
+STORYBOARD, BRIEF, STILLS = "storyboard.json", "brief.md", "stills"
+NOTES = "notes.md"  # Claude's summary of its last storyboard run
+REVISION = "revision.txt"  # feedback waiting for the next storyboard run
+APPROVAL = "approved.txt"  # hash of the storyboard the user approved; voice spends credits
+WATCH_SECONDS = 2.0
+
+# Style key → what Claude is told; the engine's SKILL.md has a section per special style
+STYLES: dict[str, str] = {
+    "auto": "pick the preset that fits the topic",
+    "kraft-warm": "preset kraft-warm (warm papercut)",
+    "pastel-kids": "preset pastel-kids (cheerful papercut)",
+    "bold-editorial": "preset bold-editorial (news / business)",
+    "night-diorama": "preset night-diorama (dark, cinematic 3D)",
+    "vox-detective": "preset vox-detective (investigation collage)",
+    "dark-mystery": "preset dark-mystery (dark 2D riddle; SKILL.md 'Dark-mystery style')",
+    "mini-city": "preset mini-city (3D city from OpenStreetMap; SKILL.md 'Mini-city style')",
+    "geo-map": "preset geo-map, element world-map (flat satellite map with flags; "
+    "SKILL.md 'Geo-map style')",
+    "globe": "preset geo-map, element globe-map (3D globe; SKILL.md 'Globe-map style')",
+}
+_RULES = """You run unattended from the reelcraft dashboard: never ask questions; pick sensible
+defaults and write them into brief.md. Never run `pnpm tts`, `pnpm sfx` or `pnpm render`: the user
+approves the storyboard in the dashboard first. End with a short summary for the user, in
+Indonesian: the narration per scene, facts worth double-checking, and any problem."""
+# Everything the workflow up to the approval checkpoint needs, and nothing that spends credits
+_TOOLS = [
+    "Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch",
+    "Bash(pnpm validate:*)", "Bash(pnpm props:*)", "Bash(pnpm stills:*)",
+    "Bash(pnpm geo:*)", "Bash(pnpm map:*)",
+    "Bash(cp:*)", "Bash(ls:*)", "Bash(cat:*)", "Bash(mkdir:*)",
+]  # fmt: skip
+_BLOCKED = ["Bash(pnpm tts:*)", "Bash(pnpm sfx:*)", "Bash(pnpm render:*)"]
+
+
+def slug(project_id: str) -> str:
+    """The project's folder name in the engine (projects/<slug>/, public/projects/<slug>/)."""
+    return f"rc-{project_id[:8]}"
+
+
+def engine() -> Path:
+    with session_scope() as s:
+        home = settings.get(s, "claude_video_home") or os.environ.get("CLAUDE_VIDEO_HOME", "")
+    path = Path(home).expanduser()
+    package = path / "package.json"
+    if not home or not package.is_file() or '"claude-video"' not in package.read_text():
+        raise ReelcraftError(
+            "Folder claude-video belum diatur. Isi 'claude-video folder' di Settings > Explainer."
+        )
+    return path
+
+
+def digest(file: Path) -> str:
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
+def storyboard(ctx: StepContext) -> None:
+    """Claude Code writes (or revises, given feedback) brief + storyboard, then checks stills."""
+    root, name = engine(), slug(ctx.project_id)
+    with session_scope() as s:
+        project = s.get(Project, ctx.project_id)
+        assert project is not None
+        topic, style, extra = project.topic, project.template, project.instructions
+    if not topic:
+        raise ReelcraftError("Isi topik video dulu.")
+    revision = ctx.dir / REVISION
+    ctx.dir.mkdir(parents=True, exist_ok=True)
+    if revision.is_file() and (root / "projects" / name / STORYBOARD).is_file():
+        prompt = (
+            f"Revise the explainer video `{name}` (projects/{name}/) following "
+            f".claude/skills/papercut-video/SKILL.md. The user's feedback:\n\n"
+            f"{revision.read_text()}\n\nChange only what the feedback asks for, then run "
+            f"`pnpm validate {name}`, `pnpm props {name} --estimate` and "
+            f"`pnpm stills {name}` again.\n\n"
+            f"{_RULES}"
+        )
+    else:
+        # A fresh storyboard: drop what an earlier run for this project left in the engine
+        shutil.rmtree(root / "projects" / name, ignore_errors=True)
+        shutil.rmtree(root / "public" / "projects" / name, ignore_errors=True)
+        prompt = (
+            f"Make a 9:16 explainer video with slug `{name}`: read "
+            f".claude/skills/papercut-video/SKILL.md and follow it up to the approval checkpoint "
+            f"(brief, script, storyboard, validate, props, stills), then stop.\n\n"
+            f"Topic / brief:\n{topic}\n\nStyle: {STYLES.get(style, STYLES['auto'])}\n"
+            + (f"\nExtra instructions:\n{extra}\n" if extra else "")
+            + f"\n{_RULES}"
+        )
+    (ctx.dir / APPROVAL).unlink(missing_ok=True)
+    tools = 0
+    result: dict[str, object] = {}
+
+    def follow(line: str) -> tuple[int, str] | None:
+        nonlocal tools, result
+        try:
+            event = json.loads(line)
+        except ValueError:
+            event = {}
+        if event.get("type") == "result":
+            result = event
+        message = event.get("message", {}) if event.get("type") == "assistant" else {}
+        for part in message.get("content", []):
+            if part.get("type") == "tool_use":
+                tools += 1
+                args = part.get("input", {})
+                detail = args.get("command") or args.get("file_path") or args.get("query") or ""
+                return min(5 + tools * 2, 95), f"Claude: {part['name']} {detail}"[:200]
+        return None if tools else (1, "Claude sedang membaca workflow…")
+
+    command = [require("claude"), "-p", prompt, "--output-format", "stream-json", "--verbose"]
+    command += ["--permission-mode", "acceptEdits", "--allowedTools", *_TOOLS]
+    command += ["--disallowedTools", *_BLOCKED]
+    _run(ctx, command, root, follow)
+    if result.get("is_error") or not result:
+        raise ReelcraftError(f"Claude gagal: {result.get('result') or 'tanpa hasil'}")
+    (ctx.dir / NOTES).write_text(str(result.get("result") or ""))
+    if not (root / "projects" / name / STORYBOARD).is_file():
+        raise ReelcraftError("Claude selesai tanpa menulis storyboard. Lihat catatan Claude.")
+    revision.unlink(missing_ok=True)
+
+
+def stills(ctx: StepContext) -> None:
+    """Validate, estimated timing, key frames; copied here for the dashboard."""
+    root, name = engine(), slug(ctx.project_id)
+    pnpm = require("pnpm")
+    _run(ctx, [pnpm, "-s", "validate", name], root, _say(10, "Memeriksa storyboard…"))
+    _run(ctx, [pnpm, "-s", "props", name, "--estimate"], root, _say(20, "Menghitung timing…"))
+    _run(ctx, [pnpm, "-s", "stills", name], root, _say(40, "Merender stills…"))
+    shutil.rmtree(ctx.dir / STILLS, ignore_errors=True)
+    shutil.copytree(root / "public" / "projects" / name / STILLS, ctx.dir / STILLS)
+    for file in (STORYBOARD, BRIEF):
+        source = root / "projects" / name / file
+        if source.is_file():
+            shutil.copyfile(source, ctx.dir / file)
+
+
+def voice(ctx: StepContext) -> None:
+    """ElevenLabs voice and SFX: costs credits, so only for the storyboard the user approved."""
+    root, name = engine(), slug(ctx.project_id)
+    approval, current = ctx.dir / APPROVAL, root / "projects" / name / STORYBOARD
+    if not approval.is_file() or not current.is_file() or approval.read_text() != digest(current):
+        raise ReelcraftError("Storyboard belum disetujui. Cek stills lalu klik Approve.")
+    pnpm = require("pnpm")
+    _run(ctx, [pnpm, "-s", "tts", name], root, _say(10, "Membuat suara (ElevenLabs)…"))
+    _run(ctx, [pnpm, "-s", "sfx", name], root, _say(60, "Membuat efek suara…"))
+
+
+def render(ctx: StepContext) -> None:
+    """Final 1080x1920 video, copied to render.mp4 so publishing works as for reels."""
+    root, name = engine(), slug(ctx.project_id)
+    pnpm = require("pnpm")
+    _run(ctx, [pnpm, "-s", "props", name], root, _say(5, "Menyusun timing dari suara…"))
+    # shortcut: the engine prints its render percentage without newlines, so it isn't shown;
+    # read the output in chunks if a live percentage is wanted
+    _run(ctx, [pnpm, "-s", "render", name], root, _say(10, "Merender video (beberapa menit)…"))
+    shutil.copyfile(root / "out" / f"{name}.mp4", ctx.dir / OUTPUT)
+
+
+def _say(percent: int, message: str) -> Callable[[str], tuple[int, str] | None]:
+    return lambda line: (percent, message)
+
+
+def _run(
+    ctx: StepContext,
+    command: list[str],
+    cwd: Path,
+    follow: Callable[[str], tuple[int, str] | None],
+) -> None:
+    """Run a command, reading its output line by line. A watcher reports progress every few
+    seconds even while the command is silent, and kills it on a cancel from the dashboard."""
+    proc = subprocess.Popen(
+        command,
+        cwd=cwd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        start_new_session=True,  # its own process group: pnpm and claude spawn children
+    )
+    assert proc.stdout is not None
+    last = follow("")  # what to report before the first line
+    cancelled, done = threading.Event(), threading.Event()
+
+    def watch() -> None:
+        while not done.wait(WATCH_SECONDS):
+            try:
+                if last:
+                    ctx.progress(*last)
+            except Cancelled:
+                cancelled.set()
+                os.killpg(proc.pid, signal.SIGTERM)
+                return
+
+    watcher = threading.Thread(target=watch, daemon=True)
+    watcher.start()
+    tail: list[str] = []
+    try:
+        for line in proc.stdout:
+            tail = [*tail[-29:], line.rstrip()]
+            last = follow(line) or last
+    except BaseException:
+        os.killpg(proc.pid, signal.SIGTERM)
+        raise
+    finally:
+        code = proc.wait()
+        done.set()
+        watcher.join()
+    if cancelled.is_set():
+        raise Cancelled
+    if code != 0:
+        output = "\n".join(line for line in tail if not line.startswith("{"))
+        name = " ".join(a for a in [Path(command[0]).name, *command[1:4]] if len(a) < 40)
+        raise ReelcraftError(f"`{name}` gagal:\n{output}"[:2000])

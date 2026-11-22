@@ -128,6 +128,14 @@ _GROUPS: dict[str, list[Spec]] = {
         ),
         Spec("facebook_app_secret", "Facebook App secret", secret=True),
     ],
+    "Explainer": [
+        Spec(
+            "claude_video_home",
+            "claude-video folder",
+            help="Path of the claude-video repo that renders explainer projects. "
+            "Empty: the CLAUDE_VIDEO_HOME environment variable.",
+        ),
+    ],
     "Autopilot": [
         Spec(
             "autopilot",

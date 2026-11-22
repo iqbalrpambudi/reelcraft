@@ -21,6 +21,7 @@ export type Account = Schemas['AccountOut']
 export type Post = Schemas['PostOut']
 export type Autopilot = Schemas['AutopilotOut']
 export type QcReport = Schemas['ReportOut']
+export type Explainer = Schemas['ExplainerOut']
 
 /** URL of a file inside a project's data dir (thumbnails, media, renders). */
 export const fileUrl = (projectId: string, path: string) =>
@@ -75,4 +76,22 @@ export function usePosts(projectId?: string): [Post[] | undefined, () => void] {
     }
   }, [projectId, tick])
   return [posts, () => setTick((t) => t + 1)]
+}
+
+/** An explainer's storyboard, stills and approval; reloaded when a step starts or ends. */
+export function useExplainer(
+  projectId: string,
+  reloads: number,
+  enabled: boolean,
+): Explainer | undefined {
+  const [data, setData] = useState<Explainer>()
+  useEffect(() => {
+    if (!enabled) return
+    api
+      .GET('/api/v1/projects/{project_id}/explainer', {
+        params: { path: { project_id: projectId } },
+      })
+      .then(({ data }) => setData(data))
+  }, [projectId, reloads, enabled])
+  return data
 }

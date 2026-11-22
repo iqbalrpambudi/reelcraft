@@ -5,6 +5,7 @@ import { api, errorMessage, type Project } from './api/client'
 export function Projects() {
   const [projects, setProjects] = useState<Project[]>()
   const [name, setName] = useState('')
+  const [kind, setKind] = useState<'reel' | 'explainer'>('reel')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -21,7 +22,7 @@ export function Projects() {
   const create = async (e: React.FormEvent) => {
     e.preventDefault()
     setBusy(true)
-    const { error } = await api.POST('/api/v1/projects', { body: { name } })
+    const { error } = await api.POST('/api/v1/projects', { body: { name, kind } })
     setBusy(false)
     if (error) return setError(errorMessage(error))
     setName('')
@@ -57,6 +58,18 @@ export function Projects() {
           maxLength={200}
           required
         />
+        <label htmlFor="project-kind" className="sr-only">
+          Project type
+        </label>
+        <select
+          id="project-kind"
+          className="select join-item w-48"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as 'reel' | 'explainer')}
+        >
+          <option value="reel">Reel (footage)</option>
+          <option value="explainer">Explainer (animated)</option>
+        </select>
         <button type="submit" className="btn btn-primary join-item" disabled={busy}>
           Create
         </button>
@@ -81,7 +94,7 @@ export function Projects() {
                   {p.name}
                 </Link>
                 <div className="text-xs text-base-content/60">
-                  {p.id.slice(0, 8)} · created {new Date(p.created_at).toLocaleString()}
+                  {p.kind} · {p.id.slice(0, 8)} · created {new Date(p.created_at).toLocaleString()}
                 </div>
               </div>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => remove(p)}>
