@@ -22,7 +22,8 @@ dengan laporan terpisah (`qc.json`) yang tidak tampil di dashboard maupun Tinjau
 3. Gate `render` dipakai kedua jenis. Ia memeriksa:
    - ukuran dan durasi file;
    - hook sejak detik 0 (major);
-   - QC dengar (blocker): jeda, SFX, klik, loudness.
+   - QC dengar: klik dan loudness (blocker); jeda panjang dan SFX lebih keras dari narator
+     (major, tampil di Tinjau tanpa menggagalkan render).
 
    Posisi narasi diambil dari `voice.json` untuk reel atau `props.json` engine untuk explainer.
    - Reel juga dicek panjangnya 45–58 s (major) dan branding yang belum diisi (minor).

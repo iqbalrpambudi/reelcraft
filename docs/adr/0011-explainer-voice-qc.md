@@ -1,6 +1,6 @@
 # 0011. Explainer: suara Gemini satu take, data peta bersumber, QC dengar
 
-Tanggal: 2026-11-22. Status: diterima. QC dengar (poin 5) kini dijalankan gate `render` yang sama
+Tanggal: 2026-11-22. Status: diterima. QC dengar (poin 5) kini dijalankan gate `render` yang sama (jeda dan SFX hanya major, ADR 0015)
 dengan reel dan dilaporkan di `qc/render.json`, bukan `qc.json` (ROADMAP v1.4).
 
 ## Konteks

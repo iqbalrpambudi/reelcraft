@@ -20,6 +20,9 @@ from reelcraft.storage.db import session_scope
 HOOK_START = 0.5  # seconds: the hook is spoken from the first frame, after at most a breath
 REEL_SECONDS = (45, 58)  # the reference channel's length
 SFX_PER_SCENE = 1
+# What the listening check finds that fails the render: a click or a mix off the platforms'
+# loudness is a defect; a long pause or a loud SFX is a taste call the owner sees in Review
+HEARD_BLOCKERS = {"click", "loudness"}
 
 
 def check(project_dir: Path) -> list[Issue]:
@@ -49,7 +52,10 @@ def check(project_dir: Path) -> list[Issue]:
         )
     if speech:
         found = listen.check(project_dir / OUTPUT, speech, sfx)
-        issues += [Issue(check, "blocker", message) for check, message in found]
+        issues += [
+            Issue(check, "blocker" if check in HEARD_BLOCKERS else "major", message)
+            for check, message in found
+        ]
     return issues
 
 

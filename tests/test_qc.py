@@ -148,6 +148,10 @@ def test_quality_bar_hook_and_sources(tmp_path, monkeypatch):
     board = {"scenes": [{"narration": "Kenapa kota ini selalu macet setiap sore?"}]}
     (tmp_path / "storyboard.json").write_text(json.dumps(board))
     assert {i.check for i in render_gate.check(tmp_path)} == {"sfx-count"}
+    heard = [("loud-sfx", "SFX di 1.0 s +3.9 dB"), ("long-pause", "jeda"), ("click", "klik")]
+    monkeypatch.setattr(render_gate.listen, "check", lambda video, speech, sfx: heard)
+    found = {i.check: i.severity for i in render_gate.check(tmp_path)}
+    assert (found["loud-sfx"], found["long-pause"], found["click"]) == ("major", "major", "blocker")
 
     (tmp_path / "brief.md").write_text("# Macet\n\nFakta tanpa sumber.\n")
     assert "no-sources" in {i.check for i in stills_gate.check(tmp_path)}
