@@ -36,3 +36,7 @@ export const STATUS_TONE: Record<string, string> = {
   ready: 'badge-success',
   failed: 'badge-error',
 }
+
+// m:ss, for durations shown in the panels
+export const formatTime = (sec: number) =>
+  `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
