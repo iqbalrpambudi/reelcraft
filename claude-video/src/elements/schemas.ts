@@ -2,6 +2,7 @@
 // Adding an element: add its schema here, its component in this folder, and register both in registry.tsx.
 import { z } from "zod";
 import { TimeRef } from "../schema/storyboard";
+import { CAMERA_MOVES, CLUE_KINDS, EXPRESSIONS, FIGURE_KINDS, FIGURE_LOOKS, FIGURE_POSES, HAIR_STYLES, MARK_KINDS, PLACE_NAMES, WEATHERS } from "../mystery/names";
 import { ICON_NAMES } from "../paper/icons";
 
 const Icon = z.string().refine((v) => ICON_NAMES.includes(v), {
@@ -236,6 +237,77 @@ export const ELEMENT_SCHEMAS = {
       .max(8)
       .default([]),
   }),
+  /** dark-mystery: a night place drawn in layers, with a moving camera, weather, figures and what its hero surface shows. */
+  "mystery-set": z.object({
+    place: z.enum(PLACE_NAMES),
+    /** push-in/pull-out toward `focus`, pan across the set, a slow drift, or still. */
+    camera: z.enum(CAMERA_MOVES).default("drift"),
+    /** Where the camera goes, % of the frame [x, y]. Default: the place's hero surface. */
+    focus: z.tuple([z.number(), z.number()]).optional(),
+    /** Default per place: street rain, forest fog, the indoor places dust in the light. */
+    weather: z.enum(WEATHERS).optional(),
+    /** What the hero surface shows: the screen (room), poster (street), book (archive), sign (forest), sheet (board). */
+    show: z
+      .object({
+        text: z.string().optional(),
+        icon: Icon.optional(),
+        /** Rune-like marks: writing nobody can read yet. */
+        glyphs: z.boolean().default(false),
+        /** Type the text in, letter by letter. */
+        type: z.boolean().default(false),
+        enterAt: TimeRef.optional(),
+      })
+      .optional(),
+    /** People with a rim light from the place's light: silhouettes, or lit characters with a face. x/toX in % of the
+     *  frame width; `walk` goes from x to toX seen from the side. */
+    figures: z
+      .array(
+        z.object({
+          kind: z.enum(FIGURE_KINDS).default("hood"),
+          pose: z.enum(FIGURE_POSES).default("stand"),
+          look: z.enum(FIGURE_LOOKS).default("silhouette"),
+          /** Lit look: palette keys or CSS colors (toned down to the night), hair and face. */
+          skin: Color.default("#c68a62"),
+          hair: Color.default("#231b16"),
+          top: Color.default("paper2"),
+          bottom: Color.default("#2a2d3a"),
+          hairStyle: z.enum(HAIR_STYLES).default("short"),
+          expression: z.enum(EXPRESSIONS).default("neutral"),
+          x: z.number().min(-30).max(130),
+          toX: z.number().min(-30).max(130).optional(),
+          size: z.number().min(0.4).max(2).default(1),
+          flip: z.boolean().default(false),
+          /** Two small glowing eyes. */
+          eyes: z.boolean().default(false),
+          enterAt: TimeRef.optional(),
+        }),
+      )
+      .max(3)
+      .default([]),
+    /** Red marks drawn by hand at a point (% of the frame), r in % of the frame width. */
+    marks: z
+      .array(z.object({ kind: z.enum(MARK_KINDS).default("circle"), x: z.number(), y: z.number(), r: z.number().min(2).max(40).default(9), enterAt: TimeRef.optional() }))
+      .max(4)
+      .default([]),
+    /** Red pins (% of the frame) joined by string in order, each with an optional handwritten tag. */
+    pins: z
+      .array(z.object({ x: z.number(), y: z.number(), label: z.string().optional(), enterAt: TimeRef.optional() }))
+      .max(6)
+      .default([]),
+  }),
+  /** dark-mystery: a clue popping up over a set. `[[secret]]` parts of a redacted text are covered until revealAt. */
+  clue: z.object({
+    kind: z.enum(CLUE_KINDS).default("note"),
+    text: z.string(),
+    /** Handwritten kicker above, e.g. "Petunjuk 1". */
+    label: z.string().optional(),
+    /** The polaroid's picture. */
+    icon: Icon.optional(),
+    /** redacted: when the bars lift; magnifier: when the lens sweeps. Default 0.6 s after the clue appears. */
+    revealAt: TimeRef.optional(),
+    /** note: type the text in. */
+    type: z.boolean().default(true),
+  }),
   headline: z.object({
     text: z.string(),
     /** Words (prefix match) drawn on a highlight box. */
@@ -253,5 +325,5 @@ export type ElementType = keyof typeof ELEMENT_SCHEMAS;
 export const ELEMENT_TYPES = Object.keys(ELEMENT_SCHEMAS) as ElementType[];
 export const THREE_D_ELEMENTS: ElementType[] = ["diorama-3d", "object-3d", "city-3d"];
 /** Elements that fill the frame and must not get the stop-motion boil jitter. */
-export const STEADY_ELEMENTS: ElementType[] = [...THREE_D_ELEMENTS, "world-map", "globe-map"];
+export const STEADY_ELEMENTS: ElementType[] = [...THREE_D_ELEMENTS, "world-map", "globe-map", "mystery-set"];
 export type ElementProps<T extends ElementType> = z.infer<(typeof ELEMENT_SCHEMAS)[T]>;

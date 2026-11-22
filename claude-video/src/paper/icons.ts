@@ -215,6 +215,15 @@ export const ICONS: Record<string, Piece[]> = {
     { k: "circle", cx: 22, cy: 51, r: 4, c: "accent2" },
     { k: "circle", cx: 78, cy: 51, r: 4, c: "accent2" },
   ],
+  bug: [
+    { k: "poly", pts: lens(36, 60, 66, 13, 102), c: "light" },
+    { k: "poly", pts: lens(64, 60, 66, 13, 78), c: "light" },
+    { k: "ellipse", cx: 50, cy: 54, rx: 13, ry: 30, c: "main" },
+    { k: "ellipse", cx: 50, cy: 24, rx: 18, ry: 10, c: "main" },
+    { k: "circle", cx: 36, cy: 22, r: 6, c: "dark" },
+    { k: "circle", cx: 64, cy: 22, r: 6, c: "dark" },
+    { k: "rect", x: 47, y: 34, w: 6, h: 44, r: 3, c: "dark" },
+  ],
   search: [
     { k: "rect", x: 50, y: 64, w: 42, h: 14, r: 6, rot: 45, c: "dark" },
     { k: "circle", cx: 42, cy: 42, r: 32, c: "dark" },

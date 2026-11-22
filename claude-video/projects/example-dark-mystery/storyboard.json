@@ -7,24 +7,95 @@
     {
       "id": "hook",
       "narration": "Pria ini selalu berhenti di lantai tujuh. Kenapa?",
-      "background": { "type": "layers", "accent": "paper" },
+      "background": {
+        "type": "none"
+      },
       "elements": [
-        { "type": "title-card", "slot": "top", "props": { "kicker": "Teka-teki #1", "title": "Kenapa lantai tujuh?", "size": "l" } },
-        { "type": "character", "slot": "lower", "props": { "pose": "think", "expression": "neutral", "shirt": "accent2" } }
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "street",
+            "camera": "push-in",
+            "show": {
+              "text": "Lantai 7"
+            },
+            "figures": [
+              {
+                "kind": "person",
+                "pose": "walk",
+                "x": -10,
+                "toX": 34,
+                "look": "lit",
+                "top": "accent2",
+                "expression": "neutral"
+              }
+            ]
+          }
+        },
+        {
+          "type": "title-card",
+          "slot": "top",
+          "props": {
+            "kicker": "Teka-teki #1",
+            "title": "Kenapa lantai tujuh?",
+            "size": "m"
+          }
+        }
       ],
       "transitionOut": "pop"
     },
     {
       "id": "petunjuk-1",
       "narration": "Ia tinggal di lantai sepuluh. Tiap pagi, lift membawanya langsung ke bawah.",
+      "background": {
+        "type": "none"
+      },
       "elements": [
-        { "type": "title-card", "slot": "top", "props": { "kicker": "Petunjuk 1", "title": "Pagi hari", "size": "m" } },
         {
-          "type": "icon-row",
-          "slot": "lower",
+          "type": "mystery-set",
+          "slot": "full",
           "props": {
-            "items": [{ "icon": "house", "label": "Lantai 10" }, { "icon": "arrow", "label": "Lift turun" }, { "icon": "check", "label": "Lancar" }],
-            "itemsAt": ["text:sepuluh", "text:lift", "text:bawah"]
+            "place": "board",
+            "camera": "drift",
+            "show": {
+              "icon": "house",
+              "text": "Lantai 10"
+            },
+            "pins": [
+              {
+                "x": 17,
+                "y": 33,
+                "label": "Lantai 10",
+                "enterAt": "text:sepuluh"
+              },
+              {
+                "x": 83,
+                "y": 34,
+                "label": "Lift turun",
+                "enterAt": "text:lift"
+              },
+              {
+                "x": 50,
+                "y": 54,
+                "label": "Lancar",
+                "enterAt": "text:bawah"
+              }
+            ]
+          }
+        },
+        {
+          "type": "clue",
+          "slot": {
+            "x": 6,
+            "y": 9,
+            "w": 88,
+            "h": 18
+          },
+          "props": {
+            "kind": "note",
+            "label": "Petunjuk 1",
+            "text": "Pagi hari"
           }
         }
       ],
@@ -33,15 +104,42 @@
     {
       "id": "petunjuk-2",
       "narration": "Pulangnya, ia turun di lantai tujuh lalu naik tangga. Tapi saat hujan, ia langsung ke lantai sepuluh.",
+      "background": {
+        "type": "none"
+      },
       "elements": [
         {
-          "type": "compare",
-          "slot": "center",
+          "type": "mystery-set",
+          "slot": "full",
           "props": {
-            "left": { "title": "Hari biasa", "icon": "cross", "points": ["Lift sampai 7", "Naik tangga"] },
-            "right": { "title": "Hari hujan", "icon": "drop", "points": ["Lift sampai 10"] },
-            "vs": "?"
+            "place": "street",
+            "camera": "drift",
+            "figures": [
+              {
+                "kind": "person",
+                "pose": "stand",
+                "x": 30,
+                "look": "lit",
+                "top": "accent2",
+                "expression": "worried"
+              }
+            ]
           }
+        },
+        {
+          "type": "clue",
+          "slot": {
+            "x": 10,
+            "y": 8,
+            "w": 80,
+            "h": 34
+          },
+          "props": {
+            "kind": "polaroid",
+            "icon": "drop",
+            "text": "Hujan: lift sampai 10"
+          },
+          "enterAt": "text:hujan"
         }
       ],
       "transitionOut": "pop"
@@ -49,27 +147,131 @@
     {
       "id": "tebak",
       "narration": "Coba tebak dulu. Lima detik dari sekarang.",
-      "background": { "type": "sunburst" },
+      "background": {
+        "type": "none"
+      },
       "elements": [
-        { "type": "number-counter", "slot": "center", "props": { "from": 5, "to": 0, "seconds": 3, "label": "detik untuk menebak", "color": "highlight" } }
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "board",
+            "camera": "still",
+            "weather": "none"
+          }
+        },
+        {
+          "type": "number-counter",
+          "slot": "center",
+          "props": {
+            "from": 5,
+            "to": 0,
+            "seconds": 3,
+            "label": "detik untuk menebak",
+            "color": "highlight"
+          }
+        }
       ],
-      "transitionOut": "tear"
+      "transitionOut": "tear",
+      "hold": 1
     },
     {
       "id": "jawaban",
       "narration": "Jawabannya: ia terlalu pendek untuk menekan tombol sepuluh. Saat hujan, ia menekannya dengan payung.",
+      "background": {
+        "type": "none"
+      },
       "elements": [
-        { "type": "text-block", "slot": "top", "props": { "text": "Ia terlalu pendek.", "emphasis": ["pendek"], "size": "l" } },
-        { "type": "character", "slot": "lower", "props": { "pose": "cheer", "expression": "happy", "shirt": "accent2", "speech": "Payung!" }, "enterAt": "text:payung" }
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "street",
+            "camera": "push-in",
+            "focus": [
+              40,
+              50
+            ],
+            "figures": [
+              {
+                "kind": "person",
+                "pose": "point",
+                "x": 32,
+                "enterAt": "text:payung",
+                "look": "lit",
+                "top": "accent2",
+                "expression": "smile"
+              }
+            ],
+            "show": {
+              "icon": "drop",
+              "text": "Payung",
+              "enterAt": "text:payung"
+            }
+          }
+        },
+        {
+          "type": "clue",
+          "slot": {
+            "x": 6,
+            "y": 9,
+            "w": 88,
+            "h": 18
+          },
+          "props": {
+            "kind": "redacted",
+            "label": "Jawaban",
+            "text": "Ia terlalu [[pendek]].",
+            "revealAt": "text:pendek",
+            "type": false
+          }
+        }
       ],
       "transitionOut": "pop"
     },
     {
       "id": "cta",
       "narration": "Berhasil menebak? Tulis di komentar, dan ikuti untuk teka-teki berikutnya.",
+      "background": {
+        "type": "none"
+      },
       "elements": [
-        { "type": "icon-pop", "slot": "upper", "props": { "icon": "search", "size": "l", "motion": "float", "color": "accent3" } },
-        { "type": "cta-end", "slot": "lower", "props": { "text": "Ikuti!", "sub": "Teka-teki baru tiap minggu", "icon": "bell" } }
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "room",
+            "camera": "drift",
+            "show": {
+              "text": "Tebakanmu?",
+              "type": true
+            },
+            "figures": [
+              {
+                "kind": "person",
+                "pose": "back",
+                "x": 24,
+                "look": "lit",
+                "top": "accent2",
+                "expression": "neutral"
+              }
+            ]
+          }
+        },
+        {
+          "type": "cta-end",
+          "slot": {
+            "x": 5,
+            "y": 53,
+            "w": 90,
+            "h": 11
+          },
+          "props": {
+            "text": "Ikuti!",
+            "sub": "Teka-teki baru tiap minggu",
+            "icon": "bell"
+          }
+        }
       ],
       "transitionOut": "cut"
     }

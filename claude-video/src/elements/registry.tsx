@@ -3,11 +3,13 @@ import { boil, useSteppedSceneFrame, useStyle } from "../lib/context";
 import { HEIGHT, WIDTH, type ResolvedElement } from "../lib/resolve";
 import type { Slot } from "../schema/storyboard";
 import { Character } from "./Character";
+import { Clue } from "./Clue";
 import { City3D, Headline } from "./City3D";
 import { BarChart, Compare, ListReveal, NumberCounter } from "./DataElements";
 import { EvidenceBoard } from "./EvidenceBoard";
 import { GlobeMap } from "./GlobeMap";
 import { IconPop, IconRow, Sticker } from "./IconElements";
+import { MysterySet } from "./MysterySet";
 import { ELEMENT_SCHEMAS, STEADY_ELEMENTS, type ElementType } from "./schemas";
 import { CtaEnd, Quote, TextBlock, TitleCard } from "./TextElements";
 import { Diorama3D, Object3D } from "./ThreeElements";
@@ -35,6 +37,8 @@ const COMPONENTS: Record<ElementType, React.FC<ElementComponentProps<any>>> = {
   headline: Headline,
   "world-map": WorldMap,
   "globe-map": GlobeMap,
+  "mystery-set": MysterySet,
+  clue: Clue,
 };
 
 /**

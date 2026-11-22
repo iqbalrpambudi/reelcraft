@@ -118,6 +118,40 @@ newspaper headline), `note` (typed note, optional icon). Optional `stamp` (e.g. 
 (default: one stagger after the last card). Keep card text ≤ 4 words.
 `{ "items": [{ "text": "Upah kota lebih tinggi", "icon": "money", "kind": "photo" }, { "text": "Lahan makin sempit", "kind": "clipping" }], "itemsAt": ["text:upah", "text:lahan"], "stamp": "BELUM TERJAWAB", "stampAt": "text:kita" }`
 
+### mystery-set: an illustrated night place with a moving camera (dark-mystery)
+The whole frame (`slot: "full"`, scene `background: {"type": "none"}`): a flat 2D place drawn in layers that the camera
+moves at different speeds, with its own light, weather and one hero surface that shows the scene's clue.
+- `place`: `room` (desk, glowing monitor = screen, window, wall of notes), `street` (night street, lamp, poster on the pole),
+  `archive` (bookshelves, desk lamp, open book), `forest` (moon, pines, wooden sign), `board` (case board under a hanging
+  lamp, centre sheet). `weather` defaults per place (street rain, forest fog, indoors dust in the light); `none` turns it off.
+- `camera`: `push-in` / `pull-out` (toward `focus`, % of the frame; default the hero surface), `pan-left`, `pan-right`,
+  `drift` (default), `still`. Things at the frame edge leave it on a pan: keep who matters near the middle.
+- `show`: what the hero surface shows: `text` (≤ 4 words; on a screen it glows, on paper it is typed ink), `icon`,
+  `glyphs: true` (rune-like writing nobody can read yet), `type: true` (letters typed in, for screens), `enterAt`.
+- `figures` (≤ 3): people rim-lit by the place's light. `kind` `hood` / `detective` / `person`; `pose` `stand`, `point`,
+  `walk` (seen from the side, from `x` to `toX` over the scene), `side` (standing in profile, facing right; `flip` faces
+  left), `back` (seen from behind at a desk: `x` 20–30 in `room`); `size` (0.6 = far away), `enterAt`.
+  `look`: `silhouette` (default; the unknown, the suspect, anyone the story keeps faceless; `eyes: true` gives two glowing
+  dots) or `lit` (a character the viewer should recognise: a witness, a victim, the person a riddle is about), with
+  `skin`, `hair`, `top`, `bottom` (palette keys or CSS colors, toned down to the night), `hairStyle` (`short`, `long`,
+  `bun`, `hijab`, `bald`) and `expression` (`neutral`, `serious`, `worried`, `surprised`, `smile`).
+- `marks` (≤ 4): red hand-drawn `circle` / `arrow` / `cross` at `x`,`y` (% of the frame), `r` (% of the frame width), drawn
+  as the narration names the thing. Hero centres: street poster ≈ (65, 43.5), room screen ≈ (50, 43), board sheet ≈ (50, 37).
+- `pins` (≤ 6): red pins joined by string in order, each with a handwritten `label` tag (≤ 2 words), synced with `enterAt`.
+  Keep them at `y` ≤ 55 (the tag hangs below the pin and the camera pushes it down toward the captions) and below a top
+  `clue` (`y` ≥ 30), and use `drift` or `push-in` rather than a pan so none leaves the frame.
+`{ "place": "street", "camera": "push-in", "show": { "icon": "bug", "text": "3301" }, "figures": [{ "kind": "detective", "pose": "walk", "x": -12, "toX": 30 }], "marks": [{ "x": 64.8, "y": 43.5, "r": 15, "enterAt": "text:tiang" }] }`
+
+### clue: a clue popping up over a set (dark-mystery)
+Small, in a top box such as `{"x":6,"y":9,"w":88,"h":18}`, entering when the narration reaches it. `label` is a small
+handwritten kicker ("Petunjuk 1"). `kind`:
+- `note`: typed index card; `text` types in (`type: false` to show it at once); lines split with `\n` stay one line each.
+- `polaroid`: photo of an `icon` with a handwritten caption, taped on.
+- `redacted`: typed document where `[[secret]]` parts sit under black bars that lift at `revealAt` (use `type: false`).
+- `magnifier`: hidden, blurred text that a lens sweeps over at `revealAt`, leaving it lit.
+- `stamp`: a big rubber stamp, only for the ending or the answer ("TAK TERPECAHKAN").
+`{ "kind": "redacted", "label": "Kata pemenang", "text": "Mereka [[aktivis privasi]].", "revealAt": "text:aktivis", "type": false }`
+
 ### headline: tag pill + bold line with highlighted words
 Chapter titles and hooks over a 3D scene (no paper card). `highlight` words get a yellow box.
 `{ "tag": "Masalah 1", "text": "Gak ada tempat buat tiang", "highlight": ["tiang"], "size": "m", "align": "left" }`

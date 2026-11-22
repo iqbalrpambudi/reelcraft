@@ -102,11 +102,19 @@ For world-spanning stories (countries far apart, "negara mana saja…", moves, r
 ### Dark-mystery style (2D vector riddle / mystery)
 When the style is `dark-mystery` (riddles, unsolved cases, creepy facts; flat vector explainer look, but dark), start from
 `projects/example-dark-mystery/storyboard.json`:
-- All 2D (no 3D needed). Flat look comes from the preset: no rough edges, no stop-motion, outlined captions, a drifting
-  "flashlight" vignette. Keep backgrounds dark: `paper` (default), `layers`, or `sunburst` for the "your turn" beat.
-- Story shape: **hook question** (title-card with `kicker` "Teka-teki #N" / "Kasus #N" + a character) → **clues**, one per
-  scene, each titled with a kicker "Petunjuk 1/2/3" → **"tebak dulu" pause** (`number-counter` from 5 to 0, `hold` ~1 s so
-  viewers can think) → **reveal** (text-block with the answer word in `emphasis`) → **CTA** asking for comments.
+- Tell it with pictures, not cards: every scene is a `mystery-set` (`slot: "full"`, `background: {"type": "none"}`) — a
+  place, a light, a camera move, and the scene's clue on its hero surface (screen, poster, book, sign, board sheet). Pick
+  the place the narration is in; a camera move per scene (`push-in` to the clue is the default beat; `pull-out` for an
+  ending). People (`figures`) are who the case is about: silhouettes for the unknown and the faceless
+  (`eyes` only for the unknown one), `look: "lit"` with a face for someone the viewer should recognise and feel for.
+- Minimal text: big text only for the hook (`title-card`, size `m`) and the answer or ending (`clue` `stamp`). Everything
+  else is a small `clue` popup (typed `note`, `polaroid`, `redacted`, `magnifier`), a `pins` tag or the hero surface's
+  `show.text` (≤ 4 words), entering when the narration names it. Draw what is named: a `marks` circle on the poster when
+  the poster is mentioned, a pin and string for each place, rune `glyphs` for an unreadable book.
+- Story shape: **hook** (title-card with `kicker` "Teka-teki #N" / "Kasus #N" over a set with a figure) → **clues**, one
+  per scene, each a `clue` popup labelled "Petunjuk 1/2/3" or a clue on the hero surface → for riddles a **"tebak dulu"
+  pause** (`number-counter` from 5 to 0, `hold` ~1 s) → **reveal** (`clue` `stamp` or `redacted` lifting on the answer
+  word) → **CTA** asking for comments (`cta-end` above the caption band, e.g. `{"x":5,"y":53,"w":90,"h":11}`).
 - Colours carry meaning: `highlight`/`accent3` amber = clue, `accent` red = danger/wrong, `accent2` teal = answer/right.
 - Never give the answer away before the reveal scene (not in titles, labels or the hook). Keep it eerie, not gory.
 
