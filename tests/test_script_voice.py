@@ -160,7 +160,7 @@ def test_timeouts_are_transient_and_models_carry_a_limit():
     assert (model.settings or {}).get("timeout") == models.TIMEOUT
 
 
-def test_tts_pauses_are_capped_and_the_trailing_noise_burst_dropped():
+def test_tts_pauses_are_capped_and_the_noise_bursts_dropped():
     from reelcraft.media.audio import MAX_PAUSE, tidy
 
     rate = 24_000
@@ -168,9 +168,13 @@ def test_tts_pauses_are_capped_and_the_trailing_noise_burst_dropped():
     word = (np.sin(2 * np.pi * 220 * t) * 8000).astype(np.int16)  # 0.5 s of "speech"
     hush = lambda s: np.zeros(int(rate * s), np.int16)  # noqa: E731
     burst = np.random.default_rng(0).choice([-32768, 32767], int(rate * 0.18)).astype(np.int16)
-    raw = np.concatenate([hush(0.5), word, hush(1.2), word, hush(0.2), burst, hush(0.1)])
+    blip = np.array(
+        [8000, 0, 0, 24000, 0, -17500, 0, 0, 25000, 25000, -10000], np.int16
+    )  # Gemini's
+    raw = np.concatenate([blip, hush(0.5), word, hush(1.2), word, hush(0.2), burst, hush(0.1)])
     out = np.frombuffer(tidy(raw.tobytes(), rate), np.int16)
     assert np.abs(out).max() < 32000  # the burst is gone
+    assert np.abs(out[: int(rate * 0.1)]).max() == 0  # so is the blip before the first word
     assert len(out) / rate == pytest.approx(2 * 0.5 + MAX_PAUSE + 2 * 0.15, abs=0.03)
     silence = hush(1).tobytes()
     assert tidy(silence, rate) == silence  # nothing heard: left alone

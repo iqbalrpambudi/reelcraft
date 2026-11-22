@@ -250,6 +250,10 @@ def test_audio_qc_hears_long_pauses_loud_sfx_and_clicks(tmp_path):
     clicky = take.astype(np.int32)
     clicky[round(1.2 * RATE)] = 30000  # in the pause
     assert any("klik di 1.2" in i for i in qc.check(_wav_file(tmp_path / "c.wav", clicky), [], []))
+    consonant = take.astype(np.int32)
+    consonant[round(0.5 * RATE) : round(0.5 * RATE) + 40 : 2] = 25000  # a hiss inside a word
+    issues = qc.check(_wav_file(tmp_path / "s.wav", consonant), [], [])
+    assert not [i for i in issues if "klik" in i], issues
 
     slow = np.frombuffer(_speech(("say", 1.0), ("", 1.2), ("say", 1.0))[44:], np.int16)
     loud = slow.astype(np.int32)

@@ -15,7 +15,8 @@ MAX_GAP = 0.6  # seconds of silence between sentences that still sounds like one
 LOUD = -40.0  # dBFS per 10 ms: anything above is heard (voice, SFX)
 SFX_OVER = 1.0  # dB an SFX may poke above the voice's loud parts
 SFX_FRAMES = 30  # 0.3 s after an SFX starts: where its attack is
-CLICK = 0.25  # sample-to-sample jump out of near-silence that is heard as a click
+CLICK = 0.2  # a sample this loud with silence just before and after it is a click (a blip)
+HUSH = -40.0  # dBFS of the 20 ms on each side of a click; inside speech it is never this quiet
 LUFS, LUFS_TOLERANCE = -14.0, 1.0
 
 
@@ -55,9 +56,19 @@ def check(video: Path, speech: list[tuple[float, float]], sfx: list[float]) -> l
             if peak > voice + SFX_OVER:
                 issues.append(f"SFX di {t:.1f} s {peak - voice:+.1f} dB di atas suara narator")
 
-    quiet = np.repeat(np.concatenate([[False], db[:-1] < -45]), step)  # silence just before
-    jump = np.abs(np.diff(a))[: len(quiet)]
-    clicks = sorted({round(i / RATE, 1) for i in np.flatnonzero((jump > CLICK) & quiet)})
+    # A click is a blip with silence on both sides: Gemini starts some takes with one. Inside speech
+    # sharp edges are normal (and masked), so they aren't judged.
+    ms = lambda m: round(RATE * m / 1000)  # noqa: E731
+    power = np.concatenate([[0], np.cumsum(a.astype(np.float64) ** 2)])
+    i = np.flatnonzero(np.abs(a) > CLICK)
+
+    def level(start: np.ndarray, end: np.ndarray) -> np.ndarray:
+        start, end = np.clip(start, 0, len(a)), np.clip(end, 0, len(a))
+        mean = (power[end] - power[start]) / np.maximum(end - start, 1)
+        return 10 * np.log10(mean + 1e-12)
+
+    alone = (level(i - ms(25), i - ms(3)) < HUSH) & (level(i + ms(5), i + ms(25)) < HUSH)
+    clicks = sorted({round(t / RATE, 1) for t in i[alone]})
     issues += [f"klik di {t:.1f} s" for t in clicks[:5]]
 
     out = subprocess.run(
