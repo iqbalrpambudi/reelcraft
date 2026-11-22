@@ -8,11 +8,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from reelcraft.api.app import create_app
-from reelcraft.pipeline import worker
+from reelcraft.pipeline import runner, worker
 from reelcraft.pipeline.context import Cancelled
 from reelcraft.pipeline.steps import explainer
 from reelcraft.pipeline.steps.render import OUTPUT
+from reelcraft.storage.db import session_scope
 from reelcraft.storage.files import project_dir
+from reelcraft.storage.models import Project
 
 # Stand-ins for the engine's CLIs: same files written, same output shape, no Claude or credits
 FAKE_CLAUDE = """
@@ -20,6 +22,7 @@ import json, pathlib, re, sys
 prompt = sys.argv[sys.argv.index("-p") + 1]
 slug = re.search(r"`(rc-[0-9a-f]+)`", prompt).group(1)
 pathlib.Path("prompts.log").open("a").write(prompt + "\\n---\\n")
+pathlib.Path("model.log").write_text(sys.argv[sys.argv.index("--model") + 1])
 board = pathlib.Path("projects", slug, "storyboard.json")
 board.parent.mkdir(parents=True, exist_ok=True)
 narration = "Direvisi." if prompt.startswith("Revise") else "Halo dunia."
@@ -76,6 +79,7 @@ def test_explainer_from_topic_to_render(engine):
     assert status["voice"]["status"] == "failed" and "disetujui" in status["voice"]["error"]
     assert "tts" not in (engine / "pnpm.log").read_text()
     assert "3D globe" in (engine / "prompts.log").read_text()
+    assert (engine / "model.log").read_text() == "opus"
 
     view = client.get(f"{base}/explainer").json()
     assert view["scenes"] == [{"id": "s01-hook", "narration": "Halo dunia."}]
@@ -104,6 +108,17 @@ def test_explainer_from_topic_to_render(engine):
         "voice": "pending",
         "render": "pending",
     }
+
+
+def test_autopilot_explainer_runs_through_without_approval(engine):
+    with session_scope() as s:
+        project = Project(name="auto", kind="explainer", topic="Apa saja", autopilot=True)
+        s.add(project)
+        s.flush()
+        pid = project.id
+    assert runner.run(pid) == "done"  # nobody approves Autopilot videos; the pool caps it
+    assert "tts" in (engine / "pnpm.log").read_text()
+    assert (project_dir(pid) / OUTPUT).is_file()
 
 
 def test_explainer_needs_the_engine(monkeypatch):

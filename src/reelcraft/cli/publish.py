@@ -101,8 +101,8 @@ def autopilot(
     with user_errors():
         if now:
             with session_scope() as s:
-                niche = autopilot_service.config(s).niche
-            pid = autopilot_service.produce(niche)
+                cfg = autopilot_service.config(s)
+            pid = autopilot_service.produce(cfg)
             console.print(
                 f"Project [dim]{pid[:8]}[/dim] dibuat dan antre; server (`reelcraft serve`) "
                 "yang menjalankannya."

@@ -82,6 +82,7 @@ def storyboard(ctx: StepContext) -> None:
         project = s.get(Project, ctx.project_id)
         assert project is not None
         topic, style, extra = project.topic, project.template, project.instructions
+        model = settings.get(s, "explainer_model") or "opus"
     if not topic:
         raise ReelcraftError("Isi topik video dulu.")
     revision = ctx.dir / REVISION
@@ -128,7 +129,8 @@ def storyboard(ctx: StepContext) -> None:
                 return min(5 + tools * 2, 95), f"Claude: {part['name']} {detail}"[:200]
         return None if tools else (1, "Claude sedang membaca workflow…")
 
-    command = [require("claude"), "-p", prompt, "--output-format", "stream-json", "--verbose"]
+    command = [require("claude"), "-p", prompt, "--model", model]
+    command += ["--output-format", "stream-json", "--verbose"]
     command += ["--permission-mode", "acceptEdits", "--allowedTools", *_TOOLS]
     command += ["--disallowedTools", *_BLOCKED]
     _run(ctx, command, root, follow)
@@ -156,10 +158,15 @@ def stills(ctx: StepContext) -> None:
 
 
 def voice(ctx: StepContext) -> None:
-    """ElevenLabs voice and SFX: costs credits, so only for the storyboard the user approved."""
+    """ElevenLabs voice and SFX: costs credits, so only for the storyboard the user approved,
+    or for an Autopilot video (nobody reviews those; the pool size caps the spend)."""
     root, name = engine(), slug(ctx.project_id)
     approval, current = ctx.dir / APPROVAL, root / "projects" / name / STORYBOARD
-    if not approval.is_file() or not current.is_file() or approval.read_text() != digest(current):
+    with session_scope() as s:
+        project = s.get(Project, ctx.project_id)
+        autopilot = bool(project and project.autopilot)
+    approved = approval.is_file() and current.is_file() and approval.read_text() == digest(current)
+    if not (approved or autopilot):
         raise ReelcraftError("Storyboard belum disetujui. Cek stills lalu klik Approve.")
     pnpm = require("pnpm")
     _run(ctx, [pnpm, "-s", "tts", name], root, _say(10, "Membuat suara (ElevenLabs)…"))

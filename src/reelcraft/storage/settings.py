@@ -135,6 +135,12 @@ _GROUPS: dict[str, list[Spec]] = {
             help="Path of the claude-video repo that renders explainer projects. "
             "Empty: the CLAUDE_VIDEO_HOME environment variable.",
         ),
+        Spec(
+            "explainer_model",
+            "Storyboard model",
+            default="opus",
+            help="Claude Code model that writes storyboards: opus, sonnet, or a full model id.",
+        ),
     ],
     "Autopilot": [
         Spec(
@@ -142,6 +148,19 @@ _GROUPS: dict[str, list[Spec]] = {
             "Autopilot",
             default="off",
             help="on: makes videos at production times and posts them to slots. off: disabled.",
+        ),
+        Spec(
+            "autopilot_kind",
+            "Autopilot video type",
+            default="reel",
+            help="reel: cut from licensed footage. explainer: animated by claude-video; its "
+            "voice-over spends ElevenLabs credits with nobody approving the storyboard.",
+        ),
+        Spec(
+            "autopilot_style",
+            "Autopilot explainer style",
+            default="auto",
+            help="Style of autopilot explainers, as on an explainer project (auto, globe, …).",
         ),
         Spec(
             "autopilot_niche",

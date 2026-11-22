@@ -93,9 +93,27 @@ def test_no_footage_leaves_no_project(ai_and_search, monkeypatch):
         discovery, "search", lambda *a, **k: DiscoverOut(results=[], errors={"pexels": "no key"})
     )
     with pytest.raises(ReelcraftError, match="no key"):
-        autopilot.produce("niche")
+        with session_scope() as s:
+            cfg = autopilot.config(s)
+        autopilot.produce(cfg)
     with session_scope() as s:
         assert s.query(Project).count() == 0
+
+
+def test_explainer_autopilot_needs_no_footage(ai_and_search, monkeypatch):
+    with session_scope() as s:
+        settings.put(s, "autopilot_kind", "explainer")
+        settings.put(s, "autopilot_style", "globe")
+    autopilot.tick(NOON)
+    with session_scope() as s:
+        (project,) = s.query(Project).all()
+        assert (project.kind, project.template, project.autopilot) == ("explainer", "globe", True)
+        assert s.get(StepRun, (project.id, "storyboard")).status == "queued"
+    assert "search" not in ai_and_search
+    with session_scope() as s:
+        settings.put(s, "autopilot_style", "anime")
+        with pytest.raises(ReelcraftError, match="autopilot_style"):
+            autopilot.config(s)
 
 
 def _video(name: str, created: datetime, failed: bool = False) -> str:
