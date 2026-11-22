@@ -1,0 +1,716 @@
+{
+  "slug": "tegal-rotan-macet",
+  "title": "Kenapa Flyover Tegal Rotan Selalu Macet?",
+  "language": "id",
+  "style": "mini-city",
+  "scenes": [
+    {
+      "id": "hook",
+      "narration": "Tiap jam sibuk, Flyover Tegal Rotan di Bintaro selalu terkunci macet parah. Kenapa?",
+      "mode": "3d",
+      "elements": [
+        {
+          "type": "city-3d",
+          "slot": "full",
+          "props": {
+            "map": "projects/tegal-rotan-macet/map.json",
+            "shot": "close",
+            "move": "push-in",
+            "focus": [
+              15.3,
+              2.55
+            ],
+            "yaw": 25,
+            "density": 3,
+            "trafficSpeed": 0.15
+          }
+        },
+        {
+          "type": "headline",
+          "slot": {
+            "x": 4,
+            "y": 10,
+            "w": 92,
+            "h": 20
+          },
+          "props": {
+            "text": "Kenapa Tegal Rotan selalu macet?",
+            "highlight": [
+              "Tegal",
+              "Rotan",
+              "macet?"
+            ],
+            "tag": "Flyover Tegal Rotan",
+            "size": "l",
+            "align": "center"
+          }
+        }
+      ],
+      "transitionOut": "cut"
+    },
+    {
+      "id": "simpang",
+      "narration": "Jalur ini jadi titik temu arus Ciputat, Bintaro Jaya, dan akses gerbang tol.",
+      "mode": "3d",
+      "elements": [
+        {
+          "type": "city-3d",
+          "slot": "full",
+          "props": {
+            "map": "projects/tegal-rotan-macet/map.json",
+            "shot": "overhead",
+            "move": "drift",
+            "focus": [
+              16,
+              -2
+            ],
+            "yaw": 20,
+            "density": 2.5,
+            "trafficSpeed": 0.2,
+            "labels": [
+              {
+                "text": "Flyover Tegal Rotan",
+                "x": 15.3,
+                "z": 2.55,
+                "enterAt": "text:jalur"
+              },
+              {
+                "text": "Stasiun Jurangmangu",
+                "x": 20.8,
+                "z": 4.7,
+                "enterAt": "text:ciputat"
+              },
+              {
+                "text": "Bintaro Xchange",
+                "x": 16.5,
+                "z": -10.5,
+                "enterAt": "text:bintaro"
+              },
+              {
+                "text": "Tol BSD",
+                "x": 21,
+                "z": -3,
+                "enterAt": "text:tol"
+              }
+            ]
+          }
+        },
+        {
+          "type": "headline",
+          "slot": {
+            "x": 4,
+            "y": 7,
+            "w": 92,
+            "h": 14
+          },
+          "props": {
+            "text": "Titik temu arus komuter",
+            "highlight": [
+              "arus",
+              "komuter"
+            ],
+            "tag": "Masalah 1"
+          }
+        }
+      ],
+      "transitionOut": "cut"
+    },
+    {
+      "id": "antrean",
+      "narration": "Masalahnya, antrean kendaraan masuk tol dan persimpangan bikin arus tersendat parah.",
+      "mode": "3d",
+      "elements": [
+        {
+          "type": "city-3d",
+          "slot": "full",
+          "props": {
+            "map": "projects/tegal-rotan-macet/map.json",
+            "shot": "close",
+            "move": "pan",
+            "focus": [
+              15.3,
+              2.55
+            ],
+            "focusTo": [
+              11,
+              -7
+            ],
+            "yaw": 35,
+            "density": 3,
+            "trafficSpeed": 0.12,
+            "routes": [
+              {
+                "path": [
+                  [
+                    19.59,
+                    6.68
+                  ],
+                  [
+                    18.23,
+                    5.44
+                  ],
+                  [
+                    18.01,
+                    5.22
+                  ],
+                  [
+                    17.09,
+                    4.14
+                  ],
+                  [
+                    16.71,
+                    3.8
+                  ],
+                  [
+                    16.14,
+                    3.3
+                  ],
+                  [
+                    14.44,
+                    1.86
+                  ],
+                  [
+                    13.95,
+                    1.46
+                  ],
+                  [
+                    13.77,
+                    1.31
+                  ],
+                  [
+                    13.08,
+                    0.77
+                  ],
+                  [
+                    12.4,
+                    0.21
+                  ],
+                  [
+                    10,
+                    -1.79
+                  ],
+                  [
+                    8.99,
+                    -2.8
+                  ],
+                  [
+                    8.16,
+                    -3.74
+                  ],
+                  [
+                    7.52,
+                    -4.57
+                  ],
+                  [
+                    6.8,
+                    -5.61
+                  ],
+                  [
+                    6.01,
+                    -6.83
+                  ],
+                  [
+                    5.91,
+                    -6.98
+                  ],
+                  [
+                    5.46,
+                    -7.77
+                  ],
+                  [
+                    5.13,
+                    -8.62
+                  ],
+                  [
+                    4.88,
+                    -9.44
+                  ],
+                  [
+                    4.53,
+                    -10.96
+                  ],
+                  [
+                    4.36,
+                    -12.18
+                  ],
+                  [
+                    4.26,
+                    -12.83
+                  ],
+                  [
+                    4.15,
+                    -13.59
+                  ],
+                  [
+                    3.64,
+                    -16.97
+                  ],
+                  [
+                    3.52,
+                    -17.62
+                  ]
+                ],
+                "color": "#e5483b",
+                "seconds": 2.2,
+                "enterAt": "text:antrean"
+              }
+            ],
+            "labels": [
+              {
+                "text": "Bottleneck Flyover",
+                "x": 15.3,
+                "z": 2.55,
+                "enterAt": "text:antrean"
+              }
+            ]
+          }
+        },
+        {
+          "type": "headline",
+          "slot": {
+            "x": 4,
+            "y": 7,
+            "w": 92,
+            "h": 14
+          },
+          "props": {
+            "text": "Antrean tol potong jalur",
+            "highlight": [
+              "Antrean",
+              "tol"
+            ],
+            "tag": "Masalah 2"
+          }
+        }
+      ],
+      "transitionOut": "cut"
+    },
+    {
+      "id": "kanalisasi",
+      "narration": "Solusi pertama, pasang kanalisasi lajur agar arus flyover terpisah dari antrean gerbang tol.",
+      "mode": "3d",
+      "elements": [
+        {
+          "type": "city-3d",
+          "slot": "full",
+          "props": {
+            "map": "projects/tegal-rotan-macet/map.json",
+            "shot": "overhead",
+            "move": "drift",
+            "focus": [
+              15,
+              1
+            ],
+            "yaw": 0,
+            "density": 2,
+            "trafficSpeed": 0.4,
+            "routes": [
+              {
+                "path": [
+                  [
+                    18.23,
+                    5.44
+                  ],
+                  [
+                    18.01,
+                    5.22
+                  ],
+                  [
+                    17.09,
+                    4.14
+                  ],
+                  [
+                    16.71,
+                    3.8
+                  ],
+                  [
+                    16.14,
+                    3.3
+                  ],
+                  [
+                    14.44,
+                    1.86
+                  ],
+                  [
+                    13.95,
+                    1.46
+                  ],
+                  [
+                    13.77,
+                    1.31
+                  ],
+                  [
+                    13.08,
+                    0.77
+                  ],
+                  [
+                    12.4,
+                    0.21
+                  ],
+                  [
+                    10,
+                    -1.79
+                  ],
+                  [
+                    8.99,
+                    -2.8
+                  ],
+                  [
+                    8.16,
+                    -3.74
+                  ],
+                  [
+                    7.52,
+                    -4.57
+                  ],
+                  [
+                    6.8,
+                    -5.61
+                  ],
+                  [
+                    6.01,
+                    -6.83
+                  ],
+                  [
+                    5.91,
+                    -6.98
+                  ],
+                  [
+                    5.46,
+                    -7.77
+                  ],
+                  [
+                    5.13,
+                    -8.62
+                  ],
+                  [
+                    4.88,
+                    -9.44
+                  ],
+                  [
+                    4.53,
+                    -10.96
+                  ],
+                  [
+                    4.36,
+                    -12.18
+                  ],
+                  [
+                    4.26,
+                    -12.83
+                  ],
+                  [
+                    4.15,
+                    -13.59
+                  ],
+                  [
+                    3.64,
+                    -16.97
+                  ],
+                  [
+                    3.52,
+                    -17.62
+                  ],
+                  [
+                    9.09,
+                    -23.57
+                  ]
+                ],
+                "color": "#e0a82e",
+                "seconds": 2,
+                "enterAt": "text:kanalisasi"
+              }
+            ],
+            "labels": [
+              {
+                "text": "Lajur Khusus Menerus",
+                "x": 13.5,
+                "z": 0,
+                "enterAt": "text:terpisah"
+              }
+            ]
+          }
+        },
+        {
+          "type": "headline",
+          "slot": {
+            "x": 4,
+            "y": 7,
+            "w": 92,
+            "h": 14
+          },
+          "props": {
+            "text": "Pemisahan lajur menerus",
+            "highlight": [
+              "Pemisahan",
+              "lajur"
+            ],
+            "tag": "Solusi 1"
+          }
+        }
+      ],
+      "transitionOut": "cut"
+    },
+    {
+      "id": "satuarah",
+      "narration": "Kedua, terapkan sistem satu arah situasional saat jam sibuk dan lampu lalu lintas adaptif.",
+      "mode": "3d",
+      "elements": [
+        {
+          "type": "city-3d",
+          "slot": "full",
+          "props": {
+            "map": "projects/tegal-rotan-macet/map.json",
+            "shot": "establish",
+            "move": "orbit",
+            "focus": [
+              14,
+              -2
+            ],
+            "yaw": 30,
+            "density": 1.5,
+            "trafficSpeed": 0.5,
+            "labels": [
+              {
+                "text": "Satu Arah Situasional",
+                "x": 15,
+                "z": 2.5,
+                "enterAt": "text:satu arah"
+              },
+              {
+                "text": "Traffic Light Adaptif",
+                "x": 8,
+                "z": -10,
+                "enterAt": "text:lampu"
+              }
+            ]
+          }
+        },
+        {
+          "type": "headline",
+          "slot": {
+            "x": 4,
+            "y": 7,
+            "w": 92,
+            "h": 14
+          },
+          "props": {
+            "text": "Satu arah saat jam sibuk",
+            "highlight": [
+              "Satu",
+              "arah"
+            ],
+            "tag": "Solusi 2"
+          }
+        }
+      ],
+      "transitionOut": "cut"
+    },
+    {
+      "id": "hasil",
+      "narration": "Dengan rekayasa ini, kemacetan terurai dan laju kendaraan jauh lebih lancar.",
+      "mode": "3d",
+      "elements": [
+        {
+          "type": "city-3d",
+          "slot": "full",
+          "props": {
+            "map": "projects/tegal-rotan-macet/map.json",
+            "shot": "overhead",
+            "move": "drift",
+            "focus": [
+              15,
+              0
+            ],
+            "yaw": 15,
+            "density": 1.2,
+            "trafficSpeed": 0.8,
+            "routes": [
+              {
+                "path": [
+                  [
+                    19.59,
+                    6.68
+                  ],
+                  [
+                    18.23,
+                    5.44
+                  ],
+                  [
+                    18.01,
+                    5.22
+                  ],
+                  [
+                    17.09,
+                    4.14
+                  ],
+                  [
+                    16.71,
+                    3.8
+                  ],
+                  [
+                    16.14,
+                    3.3
+                  ],
+                  [
+                    14.44,
+                    1.86
+                  ],
+                  [
+                    13.95,
+                    1.46
+                  ],
+                  [
+                    13.77,
+                    1.31
+                  ],
+                  [
+                    13.08,
+                    0.77
+                  ],
+                  [
+                    12.4,
+                    0.21
+                  ],
+                  [
+                    10,
+                    -1.79
+                  ],
+                  [
+                    8.99,
+                    -2.8
+                  ],
+                  [
+                    8.16,
+                    -3.74
+                  ],
+                  [
+                    7.52,
+                    -4.57
+                  ],
+                  [
+                    6.8,
+                    -5.61
+                  ],
+                  [
+                    6.01,
+                    -6.83
+                  ],
+                  [
+                    5.91,
+                    -6.98
+                  ],
+                  [
+                    5.46,
+                    -7.77
+                  ],
+                  [
+                    5.13,
+                    -8.62
+                  ],
+                  [
+                    4.88,
+                    -9.44
+                  ],
+                  [
+                    4.53,
+                    -10.96
+                  ],
+                  [
+                    4.36,
+                    -12.18
+                  ],
+                  [
+                    4.26,
+                    -12.83
+                  ],
+                  [
+                    4.15,
+                    -13.59
+                  ],
+                  [
+                    3.64,
+                    -16.97
+                  ],
+                  [
+                    3.52,
+                    -17.62
+                  ],
+                  [
+                    9.09,
+                    -23.57
+                  ]
+                ],
+                "color": "#3b82f6",
+                "seconds": 2,
+                "enterAt": "text:terurai"
+              }
+            ]
+          }
+        },
+        {
+          "type": "headline",
+          "slot": {
+            "x": 4,
+            "y": 7,
+            "w": 92,
+            "h": 14
+          },
+          "props": {
+            "text": "Arus teratur, jalan lancar",
+            "highlight": [
+              "teratur,",
+              "lancar"
+            ],
+            "tag": "Hasilnya"
+          }
+        }
+      ],
+      "transitionOut": "cut"
+    },
+    {
+      "id": "cta",
+      "narration": "Kamu sering lewat Tegal Rotan? Tulis pengalamanmu di kolom komentar.",
+      "mode": "3d",
+      "hold": 0.8,
+      "elements": [
+        {
+          "type": "city-3d",
+          "slot": "full",
+          "props": {
+            "map": "projects/tegal-rotan-macet/map.json",
+            "shot": "close",
+            "move": "pull-out",
+            "focus": [
+              15.3,
+              2.55
+            ],
+            "yaw": 40,
+            "density": 1.2,
+            "trafficSpeed": 0.8
+          }
+        },
+        {
+          "type": "headline",
+          "slot": {
+            "x": 4,
+            "y": 10,
+            "w": 92,
+            "h": 20
+          },
+          "props": {
+            "text": "Sering lewat Tegal Rotan?",
+            "highlight": [
+              "Tegal",
+              "Rotan?"
+            ],
+            "tag": "Diskusi",
+            "size": "l",
+            "align": "center"
+          }
+        }
+      ],
+      "transitionOut": "cut"
+    }
+  ]
+}

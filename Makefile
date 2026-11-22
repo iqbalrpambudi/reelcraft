@@ -3,6 +3,7 @@
 setup:  ## Install deps and git hooks
 	uv sync
 	cd web && npm ci
+	cd claude-video && pnpm install --frozen-lockfile
 	uv run pre-commit install
 
 dev-api:  ## API with auto-reload on :8765
@@ -26,6 +27,7 @@ lint:
 	  (diff -q web/.schema-check.d.ts web/src/api/schema.d.ts >/dev/null; rc=$$?; rm -f web/.schema-check.d.ts; \
 	   [ $$rc -eq 0 ] || { echo "web/src/api/schema.d.ts is stale: run make api-types"; exit 1; })
 	cd web && npm run lint && npm run typecheck
+	cd claude-video && pnpm -s typecheck
 
 format:
 	uv run ruff check --fix .

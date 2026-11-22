@@ -25,6 +25,8 @@ NOTES = "notes.md"  # Claude's summary of its last storyboard run
 REVISION = "revision.txt"  # feedback waiting for the next storyboard run
 APPROVAL = "approved.txt"  # hash of the storyboard the user approved; voice spends credits
 WATCH_SECONDS = 2.0
+# The engine ships in this repo; an installed wheel has no copy and needs the setting
+BUNDLED = Path(__file__).resolve().parents[4] / "claude-video"
 
 # Style key → what Claude is told; the engine's SKILL.md has a section per special style
 STYLES: dict[str, str] = {
@@ -61,10 +63,10 @@ def slug(project_id: str) -> str:
 
 def engine() -> Path:
     with session_scope() as s:
-        home = settings.get(s, "claude_video_home") or os.environ.get("CLAUDE_VIDEO_HOME", "")
-    path = Path(home).expanduser()
+        home = settings.get(s, "claude_video_home") or os.environ.get("CLAUDE_VIDEO_HOME")
+    path = Path(home).expanduser() if home else BUNDLED
     package = path / "package.json"
-    if not home or not package.is_file() or '"claude-video"' not in package.read_text():
+    if not package.is_file() or '"claude-video"' not in package.read_text():
         raise ReelcraftError(
             "Folder claude-video belum diatur. Isi 'claude-video folder' di Settings > Explainer."
         )

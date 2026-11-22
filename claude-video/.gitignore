@@ -1,0 +1,15 @@
+node_modules/
+out/
+.env
+.DS_Store
+# generated per-video stills (regenerate with `pnpm stills <slug>`)
+public/projects/*/stills/
+# downloaded map sources (pnpm geo)
+.cache/
+# generated or downloaded media: regenerate with pnpm geo / map / tts / props / render
+public/projects/
+# reference clips downloaded from other creators: not ours to publish
+example/
+# projects made by reelcraft (slug rc-<id>); their state lives in reelcraft's data dir
+projects/rc-*/
+.claude/settings.local.json

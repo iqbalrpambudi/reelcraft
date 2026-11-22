@@ -50,6 +50,9 @@ path = "src/reelcraft/__init__.py"
 # The web build is gitignored but must ship inside the wheel
 artifacts = ["src/reelcraft/api/static/**"]
 
+[tool.hatch.build.targets.sdist]
+exclude = ["claude-video"]  # the Node video engine is developed here, not shipped
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

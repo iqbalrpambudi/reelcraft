@@ -1,0 +1,263 @@
+{
+  "slug": "desa-yang-menua",
+  "title": "Desa yang Menua",
+  "language": "id",
+  "style": "vox-detective",
+  "scenes": [
+    {
+      "id": "hook",
+      "narration": "Sawahnya masih hijau. Tapi coba lihat, siapa yang menanamnya?",
+      "elements": [
+        {
+          "type": "title-card",
+          "slot": "top",
+          "props": {
+            "kicker": "BERKAS #01",
+            "title": "Desa yang Menua",
+            "size": "l"
+          }
+        },
+        {
+          "type": "character",
+          "slot": "lower",
+          "enterAt": "text:siapa",
+          "props": {
+            "pose": "think",
+            "expression": "worried",
+            "hair": "#d8d4cc",
+            "shirt": "accent2",
+            "pants": "#6b4a2e"
+          }
+        }
+      ],
+      "sfx": [
+        {
+          "cue": "soft cardboard pop",
+          "at": "text:siapa"
+        },
+        {
+          "cue": "quick paper swipe whoosh",
+          "at": "transition"
+        }
+      ],
+      "transitionOut": "slide-stack"
+    },
+    {
+      "id": "saksi",
+      "narration": "Banyak petani di desa makin tua. Anak mudanya pergi, satu per satu.",
+      "elements": [
+        {
+          "type": "headline",
+          "slot": "top",
+          "props": {
+            "tag": "SAKSI",
+            "text": "Siapa yang tersisa di desa?",
+            "highlight": [
+              "tersisa"
+            ],
+            "size": "l",
+            "align": "left"
+          }
+        },
+        {
+          "type": "icon-row",
+          "slot": "lower",
+          "props": {
+            "items": [
+              {
+                "icon": "person",
+                "label": "Makin tua"
+              },
+              {
+                "icon": "arrow",
+                "label": "Pergi ke kota"
+              },
+              {
+                "icon": "house",
+                "label": "Rumah kosong"
+              }
+            ],
+            "itemsAt": [
+              "text:tua",
+              "text:pergi",
+              "text:satu"
+            ]
+          }
+        }
+      ],
+      "sfx": [
+        {
+          "cue": "soft cardboard pop",
+          "at": "text:tua"
+        },
+        {
+          "cue": "paper tearing quickly",
+          "duration": 1,
+          "at": "transition"
+        }
+      ],
+      "transitionOut": "tear"
+    },
+    {
+      "id": "petunjuk",
+      "narration": "Kami kumpulkan petunjuknya. Upah di kota lebih tinggi, lahan makin sempit, dan bertani dianggap kuno.",
+      "background": {
+        "type": "cork"
+      },
+      "elements": [
+        {
+          "type": "evidence-board",
+          "slot": {
+            "x": 4,
+            "y": 9,
+            "w": 92,
+            "h": 61
+          },
+          "props": {
+            "items": [
+              {
+                "text": "Upah kota lebih tinggi",
+                "icon": "money",
+                "kind": "photo"
+              },
+              {
+                "text": "Lahan makin sempit",
+                "kind": "clipping"
+              },
+              {
+                "text": "Bertani = kuno?",
+                "icon": "leaf",
+                "kind": "note"
+              }
+            ],
+            "itemsAt": [
+              "text:upah",
+              "text:lahan",
+              "text:bertani"
+            ]
+          }
+        }
+      ],
+      "sfx": [
+        {
+          "cue": "soft cardboard pop",
+          "at": "text:upah"
+        },
+        {
+          "cue": "soft cardboard pop",
+          "at": "text:lahan"
+        },
+        {
+          "cue": "soft cardboard pop",
+          "at": "text:bertani"
+        },
+        {
+          "cue": "quick paper swipe whoosh",
+          "at": "transition"
+        }
+      ],
+      "transitionOut": "paper-fold"
+    },
+    {
+      "id": "kesimpulan",
+      "narration": "Polanya jelas. Mereka pergi bukan karena benci desa, tapi karena desa belum memberi pilihan.",
+      "elements": [
+        {
+          "type": "text-block",
+          "slot": "center",
+          "props": {
+            "text": "Mereka pergi bukan karena benci desa, tapi karena desa belum memberi pilihan.",
+            "emphasis": [
+              "pilihan",
+              "benci"
+            ],
+            "size": "l"
+          }
+        }
+      ],
+      "sfx": [
+        {
+          "cue": "small bright bell ding",
+          "at": "text:pilihan"
+        },
+        {
+          "cue": "quick paper swipe whoosh",
+          "at": "transition"
+        }
+      ],
+      "transitionOut": "pop"
+    },
+    {
+      "id": "pertanyaan",
+      "narration": "Kalau petani terakhir pensiun, siapa yang mengisi piring kita?",
+      "background": {
+        "type": "cork"
+      },
+      "elements": [
+        {
+          "type": "evidence-board",
+          "slot": {
+            "x": 4,
+            "y": 9,
+            "w": 92,
+            "h": 61
+          },
+          "props": {
+            "items": [
+              {
+                "text": "Petani terakhir pensiun",
+                "icon": "person",
+                "kind": "photo"
+              },
+              {
+                "text": "Piring kita kosong?",
+                "kind": "clipping"
+              }
+            ],
+            "itemsAt": [
+              "text:petani",
+              "text:piring"
+            ],
+            "stamp": "BELUM TERJAWAB",
+            "stampAt": "text:kita"
+          }
+        }
+      ],
+      "sfx": [
+        {
+          "cue": "soft cardboard pop",
+          "at": "text:petani"
+        },
+        {
+          "cue": "soft cardboard pop",
+          "at": "text:piring"
+        }
+      ],
+      "hold": 0.8,
+      "transitionOut": "slide-stack"
+    },
+    {
+      "id": "cta",
+      "narration": "Menurutmu, apa yang bikin anak muda mau pulang? Tulis di komentar.",
+      "elements": [
+        {
+          "type": "cta-end",
+          "slot": "center",
+          "props": {
+            "text": "Tulis di komentar",
+            "sub": "Apa yang bikin anak muda mau pulang?",
+            "icon": "chat"
+          }
+        }
+      ],
+      "sfx": [
+        {
+          "cue": "small bright bell ding",
+          "at": "text:komentar"
+        }
+      ],
+      "hold": 1,
+      "transitionOut": "cut"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "slug": "example-dark-mystery",
+  "title": "Teka-teki lantai tujuh",
+  "language": "id",
+  "style": "dark-mystery",
+  "scenes": [
+    {
+      "id": "hook",
+      "narration": "Pria ini selalu berhenti di lantai tujuh. Kenapa?",
+      "background": { "type": "layers", "accent": "paper" },
+      "elements": [
+        { "type": "title-card", "slot": "top", "props": { "kicker": "Teka-teki #1", "title": "Kenapa lantai tujuh?", "size": "l" } },
+        { "type": "character", "slot": "lower", "props": { "pose": "think", "expression": "neutral", "shirt": "accent2" } }
+      ],
+      "transitionOut": "pop"
+    },
+    {
+      "id": "petunjuk-1",
+      "narration": "Ia tinggal di lantai sepuluh. Tiap pagi, lift membawanya langsung ke bawah.",
+      "elements": [
+        { "type": "title-card", "slot": "top", "props": { "kicker": "Petunjuk 1", "title": "Pagi hari", "size": "m" } },
+        {
+          "type": "icon-row",
+          "slot": "lower",
+          "props": {
+            "items": [{ "icon": "house", "label": "Lantai 10" }, { "icon": "arrow", "label": "Lift turun" }, { "icon": "check", "label": "Lancar" }],
+            "itemsAt": ["text:sepuluh", "text:lift", "text:bawah"]
+          }
+        }
+      ],
+      "transitionOut": "slide-stack"
+    },
+    {
+      "id": "petunjuk-2",
+      "narration": "Pulangnya, ia turun di lantai tujuh lalu naik tangga. Tapi saat hujan, ia langsung ke lantai sepuluh.",
+      "elements": [
+        {
+          "type": "compare",
+          "slot": "center",
+          "props": {
+            "left": { "title": "Hari biasa", "icon": "cross", "points": ["Lift sampai 7", "Naik tangga"] },
+            "right": { "title": "Hari hujan", "icon": "drop", "points": ["Lift sampai 10"] },
+            "vs": "?"
+          }
+        }
+      ],
+      "transitionOut": "pop"
+    },
+    {
+      "id": "tebak",
+      "narration": "Coba tebak dulu. Lima detik dari sekarang.",
+      "background": { "type": "sunburst" },
+      "elements": [
+        { "type": "number-counter", "slot": "center", "props": { "from": 5, "to": 0, "seconds": 3, "label": "detik untuk menebak", "color": "highlight" } }
+      ],
+      "transitionOut": "tear"
+    },
+    {
+      "id": "jawaban",
+      "narration": "Jawabannya: ia terlalu pendek untuk menekan tombol sepuluh. Saat hujan, ia menekannya dengan payung.",
+      "elements": [
+        { "type": "text-block", "slot": "top", "props": { "text": "Ia terlalu pendek.", "emphasis": ["pendek"], "size": "l" } },
+        { "type": "character", "slot": "lower", "props": { "pose": "cheer", "expression": "happy", "shirt": "accent2", "speech": "Payung!" }, "enterAt": "text:payung" }
+      ],
+      "transitionOut": "pop"
+    },
+    {
+      "id": "cta",
+      "narration": "Berhasil menebak? Tulis di komentar, dan ikuti untuk teka-teki berikutnya.",
+      "elements": [
+        { "type": "icon-pop", "slot": "upper", "props": { "icon": "search", "size": "l", "motion": "float", "color": "accent3" } },
+        { "type": "cta-end", "slot": "lower", "props": { "text": "Ikuti!", "sub": "Teka-teki baru tiap minggu", "icon": "bell" } }
+      ],
+      "transitionOut": "cut"
+    }
+  ]
+}

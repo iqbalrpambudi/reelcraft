@@ -1,0 +1,15 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "video-explainer",
+  "description": "9:16 explainer shorts (Remotion + three.js + ElevenLabs), one command per visual style.",
+  "owner": {
+    "name": "iqbalrpambudi"
+  },
+  "plugins": [
+    {
+      "name": "video",
+      "description": "/video:<style> <prompt> makes a 9:16 explainer video in that style.",
+      "source": "./plugin"
+    }
+  ]
+}

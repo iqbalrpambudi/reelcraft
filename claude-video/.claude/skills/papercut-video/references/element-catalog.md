@@ -1,0 +1,157 @@
+# Element catalog
+
+Props schemas: `src/elements/schemas.ts`. Components: `src/elements/*.tsx`. `color` props take a palette key or CSS color.
+`size` is `s | m | l | xl`. Icons (2D and 3D) come from `src/paper/icons.ts`:
+
+`star heart check cross bulb coin clock person team house leaf tree cloud sun drop phone chat rocket bolt chart-up
+chart-down warning globe book gift target lock bell cart money search shield trophy calendar planet boat arrow match balloon`
+
+Visual references: `public/projects/example-2d/stills/` and `public/projects/example-3d/stills/` (run `pnpm stills example-2d` to refresh).
+
+---
+
+### title-card: headline on a paper card
+Hook, chapter title, key term. Drops in and the words pop one by one.
+`{ "title": "Gaji habis duluan?", "subtitle"?: "…", "kicker"?: "Tips Keuangan", "color"?: "paper", "size": "l" }`
+Slot `top` above a visual, or `center` alone. Keep the title to ≤ 5 words.
+
+### text-block: sentence on a note, with highlighter
+A definition or rule. `emphasis` words get a marker stroke and display font.
+`{ "text": "Konsistensi lebih penting dari intensitas.", "emphasis": ["konsistensi"], "size": "m", "align": "center" }`
+
+### icon-pop: one big layered paper icon
+A single concept ("idea", "time", "money"). `motion`: `pop` (default), `drop`, `float` (calm, continuous), `wiggle` (attention).
+`{ "icon": "bulb", "label"?: "Ide besar", "color"?: "accent", "size": "l", "burst": true, "motion": "pop" }`
+
+### icon-row: 2–4 icons in a row
+Lists of things/benefits. Sync each to its word with `itemsAt`, otherwise they stagger by `stagger` s.
+`{ "items": [{ "icon": "money", "label": "Uang" }, { "icon": "clock", "label": "Waktu" }], "itemsAt": ["text:uang", "text:waktu"] }`
+
+### character: paper puppet person
+Relatable moments, reactions, the "you" of the story. Slides up from below.
+`pose`: `idle wave think point cheer shrug` · `expression`: `smile happy surprised worried neutral` ·
+`hairStyle`: `short long bun hijab bald` (`hair` = hair/hijab color) · `skin`, `shirt`, `pants` colors · `flip` (face left) ·
+`speech`: speech-bubble text.
+`{ "pose": "shrug", "expression": "worried", "hairStyle": "hijab", "hair": "accent2", "speech"?: "Kok habis?" }`
+Slot `lower` under a title, or two characters side by side with percent boxes (`{x:2,y:30,w:50,h:40}` / `{x:48,…}`).
+
+### list-reveal: 1–5 rows
+Steps, tips, checklists. `marker`: `check cross number dot`. Sync rows with `itemsAt`.
+`{ "title"?: "3 langkah", "items": ["Catat", "Pisahkan", "Tabung"], "marker": "number", "itemsAt": ["text:catat", "text:pisahkan", "text:tabung"] }`
+Items ≤ 4 words each.
+
+### bar-chart: 1–6 paper bars
+Proportions and comparisons with numbers. `highlight` = index of the bar in `accent`.
+`{ "title"?: "Bagi gajimu", "bars": [{ "label": "Kebutuhan", "value": 50 }, …], "unit": "%", "highlight": 2, "max"?: 100 }`
+
+### number-counter: big counting number
+A striking statistic. Counts from `from` to `to` over `seconds`.
+`{ "to": 12500, "from": 0, "prefix": "Rp", "suffix": "+", "decimals": 0, "label": "orang sudah coba", "seconds": 1.4 }`
+
+### compare: two columns + VS badge
+Before/after, wrong/right, A vs B. Left defaults to `accent2`, right to `accent`.
+`{ "left": { "title": "Dari sisa", "icon": "cross", "points": ["Sering nol"] }, "right": { "title": "Di awal", "icon": "check", "points": ["Pasti terkumpul"] }, "vs": "VS" }`
+
+### quote: quote card
+A quote, proverb, or memorable line, with words popping in.
+`{ "text": "…", "author"?: "…", "color"?: "paper" }`
+
+### sticker: user-supplied image as a die-cut sticker
+Logos, product shots, photos (transparent PNG works best). Put the file under `public/`, e.g. `public/assets/images/x.png`.
+`{ "src": "assets/images/x.png", "border": true, "rotate": -3, "caption"?: "…" }`
+
+### cta-end: call to action button
+The last scene. The icon rings and the button pulses.
+`{ "text": "Simpan & coba!", "sub"?: "Follow untuk tips lain", "icon": "bell" }`
+
+---
+
+## 3D elements (three.js)
+
+### diorama-3d: layered paper world with a moving camera
+Establishing shots, "big picture" moments, transitions between topics. Use in `mode: "3d"` scenes, `slot: "full"`, as the
+**first** element; add a `title-card` in `top` on top of it if needed.
+`world`: `hills` (nature, calm, home), `city` (work, economy, busy), `ocean` (journey, calm, global), `space` (future, ambition, big scale).
+`camera`: `push-in` (default, focus), `orbit` (show depth), `rise` (reveal, hope), `pan` (journey).
+`hero`: optional icon floating in front (`heroColor` sets its main color).
+`{ "world": "hills", "hero": "coin", "camera": "push-in" }`
+
+### object-3d: one extruded paper object
+A hero object turning in 3D: product, symbol, reward. Transparent by default, so it sits on the 2D background and casts a soft
+shadow. Works in 2D scenes in any slot (`upper` is typical).
+`motion`: `swing` (default), `turn` (continuous spin), `float`, `flip` (spins in on entry).
+`{ "icon": "coin", "motion": "flip", "scale": 1.1, "color"?: "accent", "backdrop": "none" }`
+(`backdrop` = a color for an opaque paper sheet behind it instead of transparency.)
+
+### city-3d: low-poly miniature city with a moving camera
+The whole world of the `mini-city` style (works with other presets too). `mode: "3d"`, `slot: "full"`, first element.
+The same `layout` string gives the same city in every scene, so the video feels like one continuous place.
+World map (units ≈ 5 m, city spans ±40): **highway** along x at z=0, **avenue** along z at x=0, an **elevated rail**
+from the west along the highway that bends north onto the avenue around `[-4, -3]`. Kampung blocks, mid-rises, towers,
+parks; cars drive, the train runs on the rail.
+- `shot`: `establish` (wide, 36°), `overhead` (map-like, 66°), `close` (detail, 30°), `street` (low, 12°)
+- `move`: `drift` (default, slow), `push-in`, `pull-out`, `orbit`, `rise`, `pan` (to `focusTo`, default 12 units east), `still`
+- `focus` `[x, z]` look-at point; `focusTo` to glide there; `yaw` camera angle in degrees (0 = from the south)
+- `labels`: pinned callouts that follow the camera: `{ "text": "Jl. Gatot Subroto", "x": 1.6, "z": -14, "enterAt": "text:gatot" }`
+  (optional `y` height, `lift` px of the leader line). Keep them within ~10 units of `focus` or they fall off screen.
+- `marks`: glowing translucent boxes for a zone/building/plot: `{ "x": -12, "z": -12, "w": 6, "d": 6, "h": 4, "enterAt": "text:gedung" }`
+- `traffic`, `train` (booleans), `trainSpeed` (0–1), `blur` (tilt-shift px, 0 = off)
+- `density` (cars ×, 3 = jammed) and `trafficSpeed` (×, 0.1–0.3 = crawling) to show congestion vs. smooth flow
+- `routes`: glowing lines that draw in along `[x, z]` points: `{ "path": [[-4.2, 19.8], …], "color": "#e5483b", "seconds": 2, "enterAt": "text:memutar" }`
+  (red = problem, default yellow = solution, blue = second solution)
+- `map`: **a real place.** `pnpm map <slug> --point name=lat,lon [--point …] [--radius 1100]` downloads the streets from
+  OpenStreetMap into `public/projects/<slug>/map.json` (1 unit = 20 m, north = -z) and prints each point's and each main
+  road's `[x, z]`. Use `"map": "projects/<slug>/map.json"` in every scene; take labels/focus/route points from that output
+  or from the road polylines in map.json (roads under construction show as dirt with barriers). Houses are procedural.
+  From OSM it also draws: **flyovers** (major/minor roads tagged bridge, with ramps, parapets and piers), **landmarks**
+  (stations, mosques/churches, schools, malls, hospitals as small models, printed under "Landmarks"), and **railways**
+  (KRL/MRT/LRT lines: ballast, sleepers, rails; long viaducts elevated; printed under "Railways"). The train runs on the
+  longest railway and passes the rail point nearest `focus` mid-scene; the station model lines up with the track.
+  `"train": false` hides the train in scenes where it distracts.
+`{ "shot": "overhead", "move": "drift", "focus": [-6, -4], "labels": [{ "text": "Jalan Tol", "x": -12, "z": 1.8 }] }`
+
+### evidence-board: pinned clues joined by red string
+Investigation beats: 2–5 clue cards slap onto the board one by one, each pinned, and a red string stretches from the
+previous pin to the new one. Best on `background: {"type": "cork"}` with style `vox-detective`. Use a tall slot such as
+`{"x":4,"y":9,"w":92,"h":61}` so the cards don't crowd. `kind`: `photo` (polaroid with an icon), `clipping` (torn
+newspaper headline), `note` (typed note, optional icon). Optional `stamp` (e.g. "TERBUKTI") lands at `stampAt`
+(default: one stagger after the last card). Keep card text ≤ 4 words.
+`{ "items": [{ "text": "Upah kota lebih tinggi", "icon": "money", "kind": "photo" }, { "text": "Lahan makin sempit", "kind": "clipping" }], "itemsAt": ["text:upah", "text:lahan"], "stamp": "BELUM TERJAWAB", "stampAt": "text:kita" }`
+
+### headline: tag pill + bold line with highlighted words
+Chapter titles and hooks over a 3D scene (no paper card). `highlight` words get a yellow box.
+`{ "tag": "Masalah 1", "text": "Gak ada tempat buat tiang", "highlight": ["tiang"], "size": "m", "align": "left" }`
+Slot `{ "x": 4, "y": 7, "w": 92, "h": 14 }` for a chapter line; `size: "l"`, `align: "center"`, `y: 10` for the hook / ending.
+
+### world-map: satellite map with flag-filled countries and a flying camera
+The `geo-map` style's main visual (slot `full`, scene `background: {"type": "none"}`). Data comes from
+`pnpm geo <slug> --bbox w,s,e,n --wide w,s,e,n --countries DNK,CHE,…` (NASA Blue Marble + Natural Earth + flag-icons;
+country ids are Natural Earth ADM0_A3 codes); `map` points at its `geo.json`.
+- Camera: `from` / `to` are `{ "fit": [ids], "pad": 0.15 }` (frame those countries between headline and captions) or
+  `{ "center": [lon, lat], "span": degrees }`. It flies `from` → `to` at `moveAt` over `seconds`, zooming out mid-flight
+  for long hops. Use `transitionOut: "cut"` and repeat the previous scene's `to` as `from` so the flight looks continuous.
+- `countries`: filled with the flag (stretched to the country's box) or `fill` color, white outline, shadow. With
+  `enterAt` they pop in on that word; without, they are already there (carry them over from the previous scene).
+  `exitAt` fades one out (e.g. `0.3` at the start of a scene that focuses on one country).
+- `pins`: `{ lon, lat, flag?: id, text?, enterAt? }`, a round flag badge and/or a dark label on a stem.
+`{ "map": "projects/x/geo.json", "from": { "fit": ["DNK"] }, "to": { "fit": ["DNK", "SWE", "NOR"], "pad": 0.05 }, "countries": [{ "id": "DNK" }, { "id": "SWE", "enterAt": "text:Swedia" }], "pins": [{ "lon": 12.57, "lat": 55.68, "flag": "DNK", "text": "Kopenhagen" }] }`
+
+### globe-map: 3D globe (MapLibre GL) with highlighted countries and a flying camera
+`geo-map` style, for stories that span the world (slot `full`, scene `background: {"type": "none"}`). Data comes from
+`pnpm geo <slug> --countries BRA,NGA,…` (Natural Earth ADM0_A3 codes); `map` points at its `countries.geojson`. Imagery is
+NASA Blue Marble tiles fetched at render time (sharp up to about country level; no city close-ups).
+- Camera: `from` / `to` are `{ "fit": [ids], "pitch": 0–60, "bearing": 0 }` (frames those countries between headline and
+  captions) or `{ "center": [lon, lat], "zoom": 0–12, "pitch", "bearing" }` (zoom ~2 = whole globe). Flies `from` → `to`
+  at `moveAt` over `seconds`, pulling out mid-flight for long hops. Cut transitions; repeat the previous `to` as `from`.
+- `countries`: `{ id, color: "accent3" | "#hex", opacity: 0.9, enterAt?, exitAt? }`, solid fill + white outline, pops in
+  on `enterAt`; without it, already there (carry them over).
+- `labels`: `{ text, at: id | lon+lat, size: "s"|"m"|"l"|"xl", enterAt?, strikeAt?, exitAt? }`. `at` a country id uses its
+  label point. `strikeAt` draws a red X over the label ("old capital").
+`{ "map": "projects/x/countries.geojson", "from": { "center": [20, 5], "zoom": 2 }, "to": { "fit": ["BRA"], "pitch": 15 }, "countries": [{ "id": "BRA", "color": "#f4a62a", "enterAt": "text:Brasil" }], "labels": [{ "text": "Rio", "lon": -43.2, "lat": -22.9, "strikeAt": "text:pindah" }] }`
+
+## Combination ideas
+- Hook: `title-card` (top) + `character` (lower), or `number-counter` alone.
+- Explain: `icon-row` / `list-reveal` / `bar-chart` with `itemsAt` synced to narration.
+- Contrast: `compare`, or `character` with `speech`.
+- Breather/establishing: `diorama-3d` + small `title-card`.
+- End: `object-3d` (upper) + `cta-end` (lower) on `sunburst`.

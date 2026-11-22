@@ -132,8 +132,8 @@ _GROUPS: dict[str, list[Spec]] = {
         Spec(
             "claude_video_home",
             "claude-video folder",
-            help="Path of the claude-video repo that renders explainer projects. "
-            "Empty: the CLAUDE_VIDEO_HOME environment variable.",
+            help="Path of the claude-video engine that renders explainer projects. "
+            "Empty: CLAUDE_VIDEO_HOME, else the claude-video/ folder of this repo.",
         ),
         Spec(
             "explainer_model",

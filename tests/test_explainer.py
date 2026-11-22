@@ -121,8 +121,15 @@ def test_autopilot_explainer_runs_through_without_approval(engine):
     assert (project_dir(pid) / OUTPUT).is_file()
 
 
-def test_explainer_needs_the_engine(monkeypatch):
+def test_the_bundled_engine_is_the_default(monkeypatch):
     monkeypatch.delenv("CLAUDE_VIDEO_HOME", raising=False)
+    assert explainer.engine() == explainer.BUNDLED
+    assert explainer.BUNDLED.parent.joinpath("pyproject.toml").is_file()  # the repo root
+
+
+def test_explainer_needs_the_engine(tmp_path, monkeypatch):
+    monkeypatch.delenv("CLAUDE_VIDEO_HOME", raising=False)
+    monkeypatch.setattr(explainer, "BUNDLED", tmp_path / "missing")  # as in an installed wheel
     client = TestClient(create_app())
     pid = client.post("/api/v1/projects", json={"name": "x", "kind": "explainer"}).json()["id"]
     base = f"/api/v1/projects/{pid}"

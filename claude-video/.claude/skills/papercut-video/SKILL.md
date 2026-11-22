@@ -1,0 +1,140 @@
+---
+name: papercut-video
+description: Produce a 9:16 papercut/3D animated explainer short in this repo (Remotion + three.js + ElevenLabs voice-over). Use when the user gives an idea or narration script and an animation style and wants a video, asks to make/edit/re-render a short in projects/<slug>/, or invokes /papercut-video. Covers script, storyboard JSON, preview stills, the approval checkpoint, voice + SFX generation, and the final render.
+---
+
+# Papercut video workflow
+
+You turn **an idea or script + a style** into `out/<slug>.mp4` (1080x1920, 30 fps, captions, voice-over, SFX, optional music).
+The only creative file you write per video is `projects/<slug>/storyboard.json`; everything visual comes from the
+component library in `src/`. Read `CLAUDE.md` for the architecture if you need to change code.
+
+Reference files (read the ones you need, when you need them):
+- `references/script-writing.md`: narration for shorts (hook, pacing, TTS-friendly text)
+- `references/storyboard-spec.md`: every storyboard field, time refs, slots, transitions, backgrounds, SFX
+- `references/element-catalog.md`: every element type, its props, and when to use it
+- `references/style-presets.md`: presets and how to map a free-form style description to overrides
+- `references/papercut-motion.md`: visual direction rules and how to add a new element type
+
+## 0. Intake
+1. Get the slug (lowercase, digits, dashes). If `projects/<slug>/` does not exist, copy `projects/_template/` there.
+2. Read `projects/<slug>/brief.md`. If the user gave the brief in chat instead, write it into `brief.md` first so it is kept.
+3. Settle: **language** (`id` or `en`), **idea vs. full script**, **style**, **target length** (default 30 s), voice, music file.
+   Ask only for what is missing *and* cannot be defaulted. Defaults: `id`, `kraft-warm`, 30 s, `.env` voice, no music.
+
+## 1. Script
+- **Full script given** → keep the wording. You may only split it into scenes; fix nothing except obvious typos (say so).
+- **Idea given** → write the narration following `references/script-writing.md` (hook in the first 2 s, one idea per scene, CTA at the end).
+
+## 2. Storyboard
+Write `projects/<slug>/storyboard.json` (spec: `references/storyboard-spec.md`):
+- 1 scene = 1 narration sentence/idea, ideally 3–7 s (6–16 words). 5–9 scenes for 30 s.
+- Pick elements from `references/element-catalog.md`. Vary them, and don't use the same element type in two consecutive scenes.
+  Sync entrances to the words that name them with `"enterAt": "text:<word>"`.
+- 3D: use `mode: "3d"` + `diorama-3d` (full slot, first element) for establishing/"world" moments, and `object-3d` for a hero object.
+  1–2 3D scenes per 30 s is a good default unless the brief asks for more.
+- Mix transitions (`pop` is the default; use `tear`/`paper-fold`/`slide-stack` at topic changes). The last scene uses `cut`.
+- Add SFX cues: a whoosh on most transitions (`"at": "transition"`), a pop/ding on key reveals. **Reuse the exact cue
+  strings already in `public/assets/sfx/manifest.json`** so no new credits are spent (list them with `cat public/assets/sfx/manifest.json`).
+
+Then run:
+```bash
+pnpm validate <slug>        # schema, element props, time refs, durations
+pnpm props <slug>           # estimated timing (no voice yet)
+pnpm stills <slug>          # key frames + contact sheet
+```
+Fix every validation error and warning that matters before going on.
+
+### Mini-city style (3D city explainer)
+When the style is `mini-city` (or the user asks for the 3D city / "kayak video LRT" look; reference: `example/*.mp4`),
+start from `projects/example-city/storyboard.json` and keep its structure:
+- Every scene: `mode: "3d"`, first element `city-3d` (same `layout`), `transitionOut: "cut"`. No paper elements.
+- Hook + ending: `headline` `size: "l"`, `align: "center"`, with the topic as `tag`.
+- Each chapter ("Masalah 1", "Solusi 1", "Hasilnya") opens with a left-aligned `headline` tag + one short line; keep the
+  same headline on the scenes of that chapter.
+- Show, don't tell: point at places with `labels` (synced with `enterAt: "text:<word>"`), mark areas with `marks`,
+  vary `shot`/`move`/`focus` per scene (establish → overhead → close → street…). 6–12 scenes per minute.
+- Numbers ("148 meter") go in the headline `highlight`; the captions already highlight the spoken word.
+- **Real place given (address / coordinates)** → run `pnpm map <slug> --point …` first, read the printed road names and
+  coordinates, and base the narration on that data (road names, lanes, one-ways, construction, flyovers, landmarks,
+  railways and stations). Use landmark/station names as `labels`. When re-running `pnpm map` on an existing project, pass
+  the same points and radius (they set the map centre, so all storyboard coordinates depend on them); record the exact
+  command in the brief. Say in the brief which facts
+  come from OSM and which are your analysis. Example: `projects/bukit-raya-macet/`.
+
+### Geo-map style (satellite map explainer)
+When the style is `geo-map` (countries, flags, "negara mana…", rankings on a map), start from
+`projects/eropa-bendera-salib/storyboard.json`:
+- First run `pnpm geo <slug> --bbox … --wide … --countries …` with every country the story touches (bbox = the region
+  the camera visits; `--wide` a much larger box so whole-continent 9:16 views have no empty edges). Record the command in the brief.
+- Every scene: `background: {"type": "none"}`, first element `world-map` (slot `full`), then a `headline` in slot `top`;
+  `transitionOut: "cut"`. Each scene's `from` equals the previous scene's `to`, so the camera never jumps.
+- Set `"captions": { "maxWords": 1 }`: the preset's `word` captions show one white word at a time.
+- One country or group per scene; countries pop in on the word that names them; numbers/years go in the headline `tag`.
+- Fact-check every claim (dates, "oldest", percentages) and note the sources in the brief.
+
+### Globe-map style (3D globe explainer)
+For world-spanning stories (countries far apart, "negara mana saja…", moves, routes), use `globe-map` instead of
+`world-map`, style `geo-map`. Start from `projects/example-globe/storyboard.json`:
+- First run `pnpm geo <slug> --countries …` (no `--bbox`; only `countries.geojson` + flags). Record the command in the brief.
+- Every scene: `background: {"type": "none"}`, `globe-map` (slot `full`), then a `headline` in slot `top` with
+  `"color": "#ffffff"` (it sits over the dark globe/space); `transitionOut: "cut"`; `from` = the previous scene's `to`.
+- Set `"captions": { "maxWords": 1 }`. Hook: whole globe (`center` + `zoom` ~2); then `fit` one country per scene with
+  `pitch` 10–20; carry earlier countries over and pop the new one in on its name.
+- "Was X, now Y": label X (`strikeAt` its last spoken word draws a red cross), then label Y entering on its name.
+- Tiles come from NASA GIBS at render time (network needed). Fact-check every claim and note sources in the brief.
+
+### Dark-mystery style (2D vector riddle / mystery)
+When the style is `dark-mystery` (riddles, unsolved cases, creepy facts; flat vector explainer look, but dark), start from
+`projects/example-dark-mystery/storyboard.json`:
+- All 2D (no 3D needed). Flat look comes from the preset: no rough edges, no stop-motion, outlined captions, a drifting
+  "flashlight" vignette. Keep backgrounds dark: `paper` (default), `layers`, or `sunburst` for the "your turn" beat.
+- Story shape: **hook question** (title-card with `kicker` "Teka-teki #N" / "Kasus #N" + a character) → **clues**, one per
+  scene, each titled with a kicker "Petunjuk 1/2/3" → **"tebak dulu" pause** (`number-counter` from 5 to 0, `hold` ~1 s so
+  viewers can think) → **reveal** (text-block with the answer word in `emphasis`) → **CTA** asking for comments.
+- Colours carry meaning: `highlight`/`accent3` amber = clue, `accent` red = danger/wrong, `accent2` teal = answer/right.
+- Never give the answer away before the reveal scene (not in titles, labels or the hook). Keep it eerie, not gory.
+
+## 3. Self-critique (before showing the user)
+Read `public/projects/<slug>/stills/contact-sheet.png`, and full-size stills where something looks off. Check:
+- Text readable and inside the frame; nothing hidden under the caption band (y ≈ 1370–1560) or the bottom 360 px.
+- Each scene reads in one second: a clear focal element, not cluttered, not empty.
+- Style consistent; colors from the palette; no red error boxes (= invalid element props).
+- 3D scenes rendered (not blank) and the hero isn't covering titles.
+Fix, re-run `pnpm props` + `pnpm stills`, and repeat until it looks right. Use `pnpm stills <slug> --scene <id>` (3 frames of one scene) to check motion.
+
+## 4. CHECKPOINT: get approval (required)
+Stop and show the user:
+- the narration, scene by scene (with estimated seconds from `pnpm validate`)
+- a one-line visual description per scene
+- the contact sheet path: `public/projects/<slug>/stills/contact-sheet.png`
+- what the next step will cost: ElevenLabs characters (`pnpm tts <slug> --dry`) and new SFX (`pnpm sfx <slug> --dry`)
+
+**Do not run `pnpm tts` or `pnpm sfx` (they spend ElevenLabs credits) until the user approves.** Apply requested changes
+and repeat steps 2–4 as needed.
+
+## 5. Voice, SFX, real timing
+```bash
+pnpm tts <slug>             # cached per scene: unchanged scenes cost nothing
+pnpm sfx <slug>             # only cues missing from the shared library
+pnpm props <slug>           # now with real voice timing
+pnpm stills <slug>          # re-check: elements synced to words, nothing cut off
+```
+If a word is mispronounced, rewrite that scene's narration phonetically (see script-writing.md) and re-run `pnpm tts <slug>`.
+Only that scene is regenerated.
+
+## 6. Render
+```bash
+pnpm render <slug>          # → out/<slug>.mp4, loudness-normalised to -14 LUFS, verified with ffprobe
+```
+(`pnpm render <slug> --draft` = half-res preview, ~1 min for 20 s.) Report the output path, duration, resolution and loudness
+printed by the script. If any check fails (no audio, wrong size), fix it before reporting success.
+
+## Edits after delivery
+Change `storyboard.json` → `pnpm validate` → (`pnpm tts` if narration changed) → `pnpm props` → `pnpm stills` → `pnpm render`.
+Never hand-edit `props.json` or `timing.json`; they are generated.
+
+## When the library is missing something
+If a scene needs a visual no element can do, add a new element type (pattern in `references/papercut-motion.md`), register it,
+document it in `element-catalog.md`, and verify it with stills. Prefer extending an existing element with a new prop when that is enough.
+New icons go in `src/paper/icons.ts` (they work in 2D and 3D automatically).
