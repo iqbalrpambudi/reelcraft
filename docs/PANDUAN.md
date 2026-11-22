@@ -107,18 +107,21 @@ Lalu buka step **Render**, isi judul dan deskripsi, pilih platform, dan **Unggah
 
 ## 6. Autopilot
 
-Autopilot membuat video sendiri dan mengisi jadwal posting. Atur di Settings:
+Autopilot membuat video sendiri dan mengisi jadwal posting.
+
+**Niche** diatur di halaman **Channel**: setiap niche punya tema (AI memilih ide di dalamnya) dan format, yaitu reel atau explainer dengan gayanya. Autopilot bergiliran dari atas ke bawah, satu video per giliran, dan ide baru tidak mengulang video terakhir di niche yang sama. Dari CLI: `reelcraft niche list | add | rm`.
+
+Jadwal diatur di **Settings → Channel**:
 
 | Setting | Contoh | Arti |
 |---|---|---|
 | Autopilot | `on` | nyalakan |
-| Niche | Fakta unik seputar kerajinan... | tema channel; AI memilih ide di dalamnya |
 | Jam produksi | `12:00,18:00` | tiap jam ini satu video baru mulai dibuat |
 | Slot posting | `07:00,17:00` | jam tayang harian |
 | Platform | `youtube,facebook` | akun harus sudah terhubung |
 | Ukuran pool | `4` | produksi berhenti bila 4 video jadi belum terjadwal |
 
-Pada jam produksi, AI mengusulkan ide (judul, topik, kata kunci), footage dicari (berlisensi bebas didahulukan), lalu pipeline penuh berjalan. Video yang selesai mengisi slot kosong terdekat di setiap platform. Status, pool, dan slot kosong tampil di halaman **Jobs**; **Buat video sekarang** membuat satu tanpa menunggu jam produksi. Autopilot hanya berjalan selama `reelcraft serve` atau service menyala.
+Pada jam produksi, AI mengusulkan ide untuk niche berikutnya (judul, topik, kata kunci). Untuk reel, footage berlisensi dicari; explainer digambar oleh engine. Lalu pipeline penuh berjalan. Video yang selesai mengisi slot kosong terdekat di setiap platform. Status, pool, niche berikutnya, dan slot kosong tampil di halaman **Channel**; **Buat video sekarang** membuat satu tanpa menunggu jam produksi. Autopilot hanya berjalan selama `reelcraft serve` atau service menyala.
 
 Tanpa key Pexels/Pixabay, footage Autopilot banyak berasal dari YouTube milik orang lain dan bisa membawa watermark atau klaim hak cipta. Isi key Pexels/Pixabay, dan periksa video di pool sebelum slotnya tiba.
 

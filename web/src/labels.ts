@@ -40,3 +40,7 @@ export const STATUS_TONE: Record<string, string> = {
 // m:ss, for durations shown in the panels
 export const formatTime = (sec: number) =>
   `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
+
+// Short local date and time, for jobs, slots and posts
+export const when = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })

@@ -1,12 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { api, errorMessage, usePosts, useQueue, type Autopilot, type Job } from './api/client'
-import { STATUS_LABEL, STATUS_TONE, STEP_LABEL } from './labels'
-import { PostList } from './Posts'
+import { api, useQueue, type Job } from './api/client'
+import { STATUS_LABEL, STATUS_TONE, STEP_LABEL, when } from './labels'
 import { Card, Empty } from './ui'
-
-const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
 
 const took = (job: Job) => {
   if (!job.finished_at) return ''
@@ -16,7 +12,6 @@ const took = (job: Job) => {
 
 export function JobsPage() {
   const queue = useQueue()
-  const [posts, reloadPosts] = usePosts()
   const [jobs, setJobs] = useState<Job[]>()
   const queueKey = queue.map((q) => `${q.project_id}:${q.step}:${q.status}`).join()
 
@@ -28,50 +23,38 @@ export function JobsPage() {
   return (
     <>
       <h1 className="text-2xl font-bold">Jobs</h1>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card id="queue-title" title="Queue">
-          {queue.length === 0 ? (
-            <Empty>Nothing running or waiting.</Empty>
-          ) : (
-            <ol className="list">
-              {queue.map((q) => (
-                <li key={`${q.project_id}-${q.step}`} className="list-row items-center px-0">
-                  <div className="list-col-grow min-w-0">
-                    <Link
-                      to={`/projects/${q.project_id}?step=${q.step}`}
-                      className="link link-hover font-medium"
-                    >
-                      {q.project_name}
-                    </Link>
-                    <span className="text-base-content/60"> · {STEP_LABEL[q.step] ?? q.step}</span>
-                    {q.message && <div className="text-xs text-base-content/60">{q.message}</div>}
-                    {q.status === 'running' && (
-                      <progress
-                        className="progress progress-primary mt-1"
-                        max={100}
-                        value={q.progress}
-                        aria-label={`Progress ${q.step}`}
-                      />
-                    )}
-                  </div>
-                  <span className={`badge badge-sm ${STATUS_TONE[q.status] ?? 'badge-ghost'}`}>
-                    {STATUS_LABEL[q.status] ?? q.status}
-                    {q.status === 'running' && ` ${q.progress}%`}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Card>
-
-        <AutopilotPanel refreshKey={queueKey} />
-      </div>
-
-      <Card id="posts-title" title="Posts">
-        {posts?.length ? (
-          <PostList posts={posts} onChange={reloadPosts} showProject />
+      <Card id="queue-title" title="Queue">
+        {queue.length === 0 ? (
+          <Empty>Nothing running or waiting.</Empty>
         ) : (
-          <Empty>No posts yet.</Empty>
+          <ol className="list">
+            {queue.map((q) => (
+              <li key={`${q.project_id}-${q.step}`} className="list-row items-center px-0">
+                <div className="list-col-grow min-w-0">
+                  <Link
+                    to={`/projects/${q.project_id}?step=${q.step}`}
+                    className="link link-hover font-medium"
+                  >
+                    {q.project_name}
+                  </Link>
+                  <span className="text-base-content/60"> · {STEP_LABEL[q.step] ?? q.step}</span>
+                  {q.message && <div className="text-xs text-base-content/60">{q.message}</div>}
+                  {q.status === 'running' && (
+                    <progress
+                      className="progress progress-primary mt-1"
+                      max={100}
+                      value={q.progress}
+                      aria-label={`Progress ${q.step}`}
+                    />
+                  )}
+                </div>
+                <span className={`badge badge-sm ${STATUS_TONE[q.status] ?? 'badge-ghost'}`}>
+                  {STATUS_LABEL[q.status] ?? q.status}
+                  {q.status === 'running' && ` ${q.progress}%`}
+                </span>
+              </li>
+            ))}
+          </ol>
         )}
       </Card>
 
@@ -119,103 +102,5 @@ export function JobsPage() {
         )}
       </Card>
     </>
-  )
-}
-
-const POOL_STATE: Record<string, string> = {
-  producing: 'producing',
-  ready: 'ready, waiting for a slot',
-  failed: 'failed',
-}
-
-function AutopilotPanel({ refreshKey }: { refreshKey: string }) {
-  const [status, setStatus] = useState<Autopilot>()
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const load = () =>
-    api.GET('/api/v1/autopilot').then(({ data, error }) => {
-      setStatus(data)
-      if (error) setMessage(errorMessage(error))
-    })
-  useEffect(() => {
-    load()
-  }, [refreshKey])
-
-  const produce = async () => {
-    setBusy(true)
-    setMessage('Finding an idea and footage...')
-    const { error } = await api.POST('/api/v1/autopilot/produce')
-    setBusy(false)
-    setMessage(error ? errorMessage(error) : 'New video queued.')
-    load()
-  }
-
-  return (
-    <Card
-      id="autopilot-title"
-      title="Autopilot"
-      actions={
-        <button type="button" className="btn btn-sm" onClick={produce} disabled={busy}>
-          Make a video now
-        </button>
-      }
-    >
-      {status && (
-        <>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className={`badge ${status.enabled ? 'badge-success' : 'badge-ghost'}`}>
-              {status.enabled ? 'On' : 'Off'}
-            </span>
-            <span>
-              {status.platforms.length
-                ? `posts to ${status.platforms.join(', ')}`
-                : 'no account connected'}
-            </span>
-            <Link to="/settings" className="link ml-auto">
-              configure
-            </Link>
-          </div>
-          <div className="stats stats-vertical border border-base-300 sm:stats-horizontal">
-            <div className="stat py-3">
-              <div className="stat-title">Pool</div>
-              <div className="stat-value text-2xl">
-                {status.pool.length}/{status.pool_size}
-              </div>
-            </div>
-            {status.enabled && status.next_production && (
-              <div className="stat py-3">
-                <div className="stat-title">Next production</div>
-                <div className="stat-value text-base">{when(status.next_production)}</div>
-              </div>
-            )}
-          </div>
-          {status.free_slots.length > 0 && (
-            <p className="text-xs text-base-content/60">
-              Free slots: {status.free_slots.slice(0, 3).map(when).join(', ')}
-            </p>
-          )}
-          {status.pool.length > 0 && (
-            <ol className="list">
-              {status.pool.map((item) => (
-                <li key={item.project_id} className="list-row items-center px-0">
-                  <Link to={`/projects/${item.project_id}`} className="list-col-grow link link-hover">
-                    {item.name}
-                  </Link>
-                  <span className={`badge badge-sm ${STATUS_TONE[item.state] ?? 'badge-ghost'}`}>
-                    {POOL_STATE[item.state]}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </>
-      )}
-      {message && (
-        <p role="status" className="text-sm">
-          {message}
-        </p>
-      )}
-    </Card>
   )
 }

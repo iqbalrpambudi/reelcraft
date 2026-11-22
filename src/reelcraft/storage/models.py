@@ -11,6 +11,19 @@ def _uuid() -> str:
     return uuid4().hex
 
 
+class Niche(Base):
+    """A theme of the channel with the format its videos take; Autopilot takes turns between
+    them, oldest first (PRODUCT.md)."""
+
+    __tablename__ = "niches"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    theme: Mapped[str] = mapped_column(Text)  # what the AI picks ideas within
+    kind: Mapped[str] = mapped_column(String(20), default="reel")  # reel or explainer
+    style: Mapped[str] = mapped_column(String(40), default="auto")  # of explainers
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 class Project(Base):
     __tablename__ = "projects"
 
@@ -24,6 +37,10 @@ class Project(Base):
     instructions: Mapped[str | None] = mapped_column(Text)  # custom, added to the preset
     music: Mapped[str | None] = mapped_column(String(100))  # mood folder; None = no music
     autopilot: Mapped[bool] = mapped_column(Boolean, default=False)  # made by, and posted by, it
+    # The channel theme Autopilot made it for; None for manual projects or a deleted niche
+    niche_id: Mapped[str | None] = mapped_column(
+        ForeignKey("niches.id", ondelete="SET NULL"), index=True
+    )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 

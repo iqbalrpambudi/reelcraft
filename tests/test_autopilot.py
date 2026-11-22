@@ -8,8 +8,9 @@ from reelcraft.cli import app
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.core.secrets import encrypt
 from reelcraft.pipeline import runner
-from reelcraft.services import autopilot, discovery
+from reelcraft.services import autopilot, discovery, niches
 from reelcraft.services.discovery import DiscoverOut, FootageOut
+from reelcraft.services.niches import NicheIn
 from reelcraft.storage import settings
 from reelcraft.storage.db import session_scope
 from reelcraft.storage.files import project_dir
@@ -41,7 +42,7 @@ def ai_and_search(monkeypatch):
     seen = {}
 
     async def suggest(model, niche, recent):
-        seen["recent"] = recent
+        seen["recent"], seen["niche"] = recent, niche
         return ideas.Idea(title=f"Ide {len(recent) + 1}", topic="Cara pandai besi", query="forge")
 
     monkeypatch.setattr(autopilot, "configured_model", lambda: None)
@@ -93,27 +94,43 @@ def test_no_footage_leaves_no_project(ai_and_search, monkeypatch):
         discovery, "search", lambda *a, **k: DiscoverOut(results=[], errors={"pexels": "no key"})
     )
     with pytest.raises(ReelcraftError, match="no key"):
-        with session_scope() as s:
-            cfg = autopilot.config(s)
-        autopilot.produce(cfg)
+        autopilot.produce()
     with session_scope() as s:
         assert s.query(Project).count() == 0
 
 
-def test_explainer_autopilot_needs_no_footage(ai_and_search, monkeypatch):
+def test_niches_take_turns_each_in_its_format(ai_and_search, monkeypatch):
     with session_scope() as s:
-        settings.put(s, "autopilot_kind", "explainer")
-        settings.put(s, "autopilot_style", "globe")
-    autopilot.tick(NOON)
+        [seeded] = niches.list_all(s)  # the migration's first niche, a reel one
+        assert seeded.kind == "reel" and "kerajinan" in seeded.theme
+        globe = niches.create(s, NicheIn(theme="Geografi aneh", kind="explainer", style="globe"))
+        with pytest.raises(ReelcraftError, match="Gaya"):
+            niches.create(s, NicheIn(theme="x", kind="explainer", style="anime"))
+        assert autopilot.status(s).next_niche == seeded.theme
+
+    first, second, third = autopilot.produce(), autopilot.produce(), autopilot.produce()
     with session_scope() as s:
-        (project,) = s.query(Project).all()
-        assert (project.kind, project.template, project.autopilot) == ("explainer", "globe", True)
-        assert s.get(StepRun, (project.id, "storyboard")).status == "queued"
-    assert "search" not in ai_and_search
+        made = [s.get(Project, pid) for pid in (first, second, third)]
+        assert [p.niche_id for p in made] == [seeded.id, globe.id, seeded.id]
+        explainer = made[1]
+        assert (explainer.kind, explainer.template, explainer.autopilot) == (
+            "explainer",
+            "globe",
+            True,
+        )
+        assert s.get(StepRun, (explainer.id, "storyboard")).status == "queued"
+        assert not s.query(Media).filter_by(project_id=explainer.id).count()  # no footage
+    # Ideas avoid the niche's own recent videos, not the other niche's
+    assert (ai_and_search["niche"], ai_and_search["recent"]) == (seeded.theme, ["Ide 1"])
+
     with session_scope() as s:
-        settings.put(s, "autopilot_style", "anime")
-        with pytest.raises(ReelcraftError, match="autopilot_style"):
-            autopilot.config(s)
+        niches.delete(s, globe.id)
+        assert s.get(Project, second).niche_id is None  # the video stays
+        for n in niches.list_all(s):
+            niches.delete(s, n.id)
+        assert autopilot.status(s).next_niche is None
+    with pytest.raises(ReelcraftError, match="niche"):
+        autopilot.produce()
 
 
 def _video(name: str, created: datetime, failed: bool = False) -> str:
@@ -170,3 +187,51 @@ def test_cli_shows_status():
     out = CliRunner().invoke(app, ["autopilot"])
     assert out.exit_code == 0, out.output
     assert "Autopilot OFF" in out.output and "Pool 0/4" in out.output
+
+
+def test_niches_api_and_cli():
+    from fastapi.testclient import TestClient
+
+    from reelcraft.api.app import create_app
+
+    client = TestClient(create_app())
+    made = client.post("/api/v1/niches", json={"theme": "Peta", "kind": "explainer"}).json()
+    assert made["style"] == "auto"
+    assert client.post("/api/v1/niches", json={"theme": " "}).status_code == 422
+    changed = {"theme": "Peta dunia", "kind": "explainer", "style": "globe"}
+    assert client.put(f"/api/v1/niches/{made['id']}", json=changed).json()["style"] == "globe"
+    assert [n["theme"] for n in client.get("/api/v1/niches").json()][-1] == "Peta dunia"
+    assert client.delete(f"/api/v1/niches/{made['id']}").status_code == 204
+    assert client.delete(f"/api/v1/niches/{made['id']}").status_code == 404
+
+    cli = CliRunner().invoke
+    assert cli(app, ["niche", "add", "Sejarah kota", "--kind", "explainer"]).exit_code == 0
+    listed = cli(app, ["niche", "list"]).output
+    assert "Sejarah kota" in listed and "kerajinan" in listed
+    with session_scope() as s:
+        nid = niches.list_all(s)[-1].id
+    assert cli(app, ["niche", "rm", nid[:6]]).exit_code == 0
+    assert "Sejarah kota" not in cli(app, ["niche", "list"]).output
+
+
+def test_the_old_niche_settings_become_the_first_niche(tmp_path):
+    from alembic import command
+    from sqlalchemy import create_engine, text
+
+    from reelcraft.storage.db import alembic_config
+
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    command.upgrade(alembic_config(url), "298099810745")  # before niches
+    engine = create_engine(url)
+    with engine.begin() as c:
+        for key, value in [("autopilot_niche", "Kereta api"), ("autopilot_kind", "explainer"),
+                           ("autopilot_style", "globe"), ("autopilot", "on")]:  # fmt: skip
+            c.execute(
+                text("INSERT INTO settings VALUES (:k, :v, '2026-11-22')"), {"k": key, "v": value}
+            )
+    command.upgrade(alembic_config(url), "head")
+    with engine.begin() as c:
+        assert c.execute(text("SELECT theme, kind, style FROM niches")).all() == [
+            ("Kereta api", "explainer", "globe")
+        ]
+        assert [k for (k,) in c.execute(text("SELECT key FROM settings"))] == ["autopilot"]

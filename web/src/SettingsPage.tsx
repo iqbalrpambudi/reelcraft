@@ -26,7 +26,8 @@ export function SettingsPage() {
   const [status, setStatus] = useState('')
   const [checked, setChecked] = useState<AICheck>()
   const [checking, setChecking] = useState(false)
-  const [tab, setTab] = useState('')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState(params.get('tab') ?? '') // a group, linked to from elsewhere
   const [providers, setProviders] = useState<AIProvider[]>([])
 
   useEffect(() => {

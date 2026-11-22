@@ -37,7 +37,7 @@ punya antrean job, log, publish YouTube/Facebook, dan Settings.
 - Persentase render tidak tampil live (engine menulisnya tanpa baris baru).
 - Model storyboard diatur lewat setting `explainer_model` (bawaan `opus`), diteruskan sebagai
   `claude -p --model`.
-- Autopilot bisa membuat explainer (`autopilot_kind: explainer`, gaya `autopilot_style`). Ide
+- Autopilot bisa membuat explainer (niche berformat explainer, ADR 0013). Ide
   tetap dari model teks; tidak ada footage yang dicari. Project Autopilot dianggap disetujui:
   tidak ada orang yang meninjau, jadi kredit ElevenLabs terpakai otomatis dan `autopilot_pool`
   menjadi batas biayanya.

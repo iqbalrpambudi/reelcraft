@@ -100,9 +100,7 @@ def autopilot(
     """Status Autopilot: pool, jadwal produksi, slot kosong. Atur di `reelcraft config`."""
     with user_errors():
         if now:
-            with session_scope() as s:
-                cfg = autopilot_service.config(s)
-            pid = autopilot_service.produce(cfg)
+            pid = autopilot_service.produce()
             console.print(
                 f"Project [dim]{pid[:8]}[/dim] dibuat dan antre; server (`reelcraft serve`) "
                 "yang menjalankannya."
@@ -116,6 +114,9 @@ def autopilot(
     )
     if st.next_production:
         console.print(f"Produksi berikutnya: {st.next_production:{fmt}}")
+    console.print(
+        f"Niche berikutnya: {st.next_niche or 'belum ada, tambah dengan reelcraft niche add'}"
+    )
     console.print(f"Pool {len(st.pool)}/{st.pool_size}:")
     for item in st.pool:
         console.print(f"  {item.project_id[:8]}  {item.state:<9}  {item.name}")

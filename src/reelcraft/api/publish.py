@@ -83,6 +83,6 @@ def get_autopilot(db: Db) -> AutopilotOut:
 
 
 @router.post("/autopilot/produce", status_code=201)
-def produce_now(db: Db) -> dict[str, str]:
+def produce_now() -> dict[str, str]:
     """Make one video now, outside the production times. Takes a few seconds (AI + search)."""
-    return {"project_id": autopilot.produce(autopilot.config(db))}
+    return {"project_id": autopilot.produce()}

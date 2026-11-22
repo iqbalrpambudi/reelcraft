@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes } from 'react-router'
 import { api, useQueue } from './api/client'
+import { ChannelPage } from './ChannelPage'
 import { JobsPage } from './JobsPage'
 import { ProjectPage } from './ProjectPage'
 import { Projects } from './Projects'
@@ -33,6 +34,11 @@ export default function App() {
                 </NavLink>
               </li>
               <li>
+                <NavLink to="/channel" className={navClass}>
+                  Channel
+                </NavLink>
+              </li>
+              <li>
                 <QueueIndicator />
               </li>
               <li>
@@ -48,6 +54,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Projects />} />
           <Route path="/projects/:id" element={<ProjectPage />} />
+          <Route path="/channel" element={<ChannelPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/jobs" element={<JobsPage />} />
           <Route path="*" element={<p>Page not found.</p>} />

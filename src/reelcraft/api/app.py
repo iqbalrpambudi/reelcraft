@@ -9,7 +9,7 @@ from starlette.exceptions import HTTPException
 from starlette.types import Scope
 
 from reelcraft import __version__
-from reelcraft.api import explainer, jobs, pipeline, projects, publish, settings
+from reelcraft.api import explainer, jobs, niches, pipeline, projects, publish, settings
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import runner, worker
 from reelcraft.services import projects as project_service
@@ -26,6 +26,7 @@ router.include_router(explainer.router)
 router.include_router(settings.router)
 router.include_router(jobs.router)
 router.include_router(publish.router)
+router.include_router(niches.router)
 
 
 @router.get("/health")

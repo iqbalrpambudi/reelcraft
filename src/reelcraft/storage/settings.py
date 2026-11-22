@@ -113,25 +113,6 @@ _GROUPS: dict[str, list[Spec]] = {
             help="on: makes videos at production times and posts them to slots. off: disabled.",
         ),
         Spec(
-            "autopilot_kind",
-            "Autopilot video type",
-            default="reel",
-            help="reel: cut from licensed footage. explainer: animated by claude-video, its "
-            "storyboard approved automatically.",
-        ),
-        Spec(
-            "autopilot_style",
-            "Autopilot explainer style",
-            default="auto",
-            help="Style of autopilot explainers, as on an explainer project (auto, globe, …).",
-        ),
-        Spec(
-            "autopilot_niche",
-            "Autopilot niche",
-            default="Fakta unik seputar kerajinan, proses pembuatan, pertanian, dan industri.",
-            help="Channel theme; AI picks ideas within it.",
-        ),
-        Spec(
             "autopilot_production",
             "Production times",
             default="12:00,18:00",

@@ -1,6 +1,6 @@
-"""Autopilot: at production times a new video is thought up, sourced and queued; finished
-videos wait in a pool and take the next free posting slot. State lives in projects and posts,
-so a restart loses nothing (ADR 0003)."""
+"""Autopilot: at production times a new video is thought up for the next niche in turn, sourced
+and queued; finished videos wait in a pool and take the next free posting slot. State lives in
+projects and posts, so a restart loses nothing (ADR 0003, 0013)."""
 
 import asyncio
 import re
@@ -18,12 +18,11 @@ from reelcraft.ai import ideas
 from reelcraft.ai.models import configured_model, retrying
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.pipeline import runner
-from reelcraft.pipeline.steps.explainer.engine import STYLES
-from reelcraft.services import discovery, media, publishing
+from reelcraft.services import discovery, media, niches, publishing
 from reelcraft.services.publishing import PostIn
 from reelcraft.storage import script, settings
 from reelcraft.storage.db import session_scope
-from reelcraft.storage.models import Account, Post, Project, StepRun
+from reelcraft.storage.models import Account, Niche, Post, Project, StepRun
 
 log = structlog.get_logger(__name__)
 CLIPS = 3  # footage per video
@@ -36,13 +35,10 @@ _last_attempt: float | None = None  # monotonic time; it starts near 0 right aft
 @dataclass
 class Config:
     enabled: bool
-    niche: str
     production: list[clock]
     slots: list[clock]
     platforms: list[str]
     pool: int
-    kind: str  # reel or explainer
-    style: str  # of explainers
 
 
 class PoolItem(BaseModel):
@@ -57,6 +53,7 @@ class AutopilotOut(BaseModel):
     pool: list[PoolItem]
     pool_size: int
     next_production: datetime | None
+    next_niche: str | None  # theme the next video is made for
     free_slots: list[datetime]
 
 
@@ -76,20 +73,12 @@ def config(session: Session) -> Config:
         pool = int(get("autopilot_pool"))
     except ValueError as e:
         raise ReelcraftError("autopilot_pool harus angka") from e
-    kind, style = get("autopilot_kind").strip() or "reel", get("autopilot_style").strip() or "auto"
-    if kind not in ("reel", "explainer"):
-        raise ReelcraftError("autopilot_kind harus reel atau explainer")
-    if style not in STYLES:
-        raise ReelcraftError(f"autopilot_style tidak dikenal. Pilihan: {', '.join(STYLES)}")
     return Config(
         enabled=get("autopilot").strip().lower() in ("on", "1", "true", "ya"),
-        niche=get("autopilot_niche"),
         production=_times(get("autopilot_production"), "autopilot_production"),
         slots=_times(get("autopilot_slots"), "autopilot_slots"),
         platforms=[p.strip() for p in get("autopilot_platforms").split(",") if p.strip()],
         pool=pool,
-        kind=kind,
-        style=style,
     )
 
 
@@ -152,8 +141,16 @@ def status(session: Session) -> AutopilotOut:
         pool=[PoolItem(project_id=p.id, name=p.name, state=s) for p, s in _pool(session)],
         pool_size=cfg.pool,
         next_production=next((t for t in upcoming if t > now), None),
+        next_niche=next((n.theme for n in [_next_niche(session)] if n), None),
         free_slots=_free_slots(session, cfg, now)[:6],
     )
+
+
+def _next_niche(session: Session) -> Niche | None:
+    try:
+        return niches.next_turn(session)
+    except ReelcraftError:
+        return None
 
 
 def schedule(session: Session, cfg: Config, now: datetime) -> int:
@@ -176,30 +173,34 @@ def schedule(session: Session, cfg: Config, now: datetime) -> int:
     return len(pairs)
 
 
-def produce(cfg: Config) -> str:
-    """Think up a video, find its footage (reels) and queue the whole pipeline. Returns the
-    project id."""
+def produce() -> str:
+    """Think up a video for the next niche, find its footage (reels) and queue the whole
+    pipeline. Returns the project id."""
     with session_scope() as s:
+        niche = niches.next_turn(s)
+        niche_id, theme, kind, style = niche.id, niche.theme, niche.kind, niche.style
         recent = list(
             s.scalars(
                 select(Project.name)
-                .where(Project.autopilot.is_(True))
+                .where(Project.autopilot.is_(True), Project.niche_id == niche_id)
                 .order_by(Project.created_at.desc())
                 .limit(20)
             )
         )
     model = configured_model()
-    idea = retrying(lambda: asyncio.run(ideas.suggest(model, cfg.niche, recent)))
+    idea = retrying(lambda: asyncio.run(ideas.suggest(model, theme, recent)))
     with session_scope() as s:
-        project = Project(name=idea.title[:200], topic=idea.topic, autopilot=True, kind=cfg.kind)
-        if cfg.kind == "explainer":
-            project.template = cfg.style
+        project = Project(
+            name=idea.title[:200], topic=idea.topic, autopilot=True, kind=kind, niche_id=niche_id
+        )
+        if kind == "explainer":
+            project.template = style
         s.add(project)
         s.flush()
         pid = project.id
-    if cfg.kind == "explainer":  # the engine draws everything; no footage to find
+    if kind == "explainer":  # the engine draws everything; no footage to find
         runner.claim(pid, None, None, queue=True)
-        log.info("autopilot.produced", project=pid, title=idea.title, kind=cfg.kind)
+        log.info("autopilot.produced", project=pid, title=idea.title, kind=kind)
         return pid
     try:
         with session_scope() as s:
@@ -233,4 +234,4 @@ def tick(now: datetime | None = None) -> None:
         due = _due(s, cfg, now)
     if due and (_last_attempt is None or time.monotonic() - _last_attempt >= RETRY_AFTER):
         _last_attempt = time.monotonic()
-        produce(cfg)
+        produce()

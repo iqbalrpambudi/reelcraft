@@ -87,8 +87,8 @@ Disusun dari [PRODUCT.md](PRODUCT.md): satu channel, kualitas konsisten, Autopil
 - [x] Teks ElevenLabs yang usang diganti; perintah engine tidak bisa memakai kredit ElevenLabs
 
 ### v1.2 Channel dan niche
-- [ ] Daftar niche, masing-masing dengan format (reel/explainer) dan gaya
-- [ ] Autopilot bergiliran per niche
+- [x] Daftar niche, masing-masing dengan format (reel/explainer) dan gaya (ADR 0013)
+- [x] Autopilot bergiliran per niche; halaman Channel: niche, Autopilot, posting
 
 ### v1.3 Tinjau
 - [ ] Satu halaman Tinjau: stills yang menunggu approve, render siap tayang, episode gagal QC

@@ -715,6 +715,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/niches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Niches
+         * @description The channel's niches in Autopilot's turn order.
+         */
+        get: operations["list_niches_api_v1_niches_get"];
+        put?: never;
+        /** Create Niche */
+        post: operations["create_niche_api_v1_niches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/niches/{niche_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Niche */
+        put: operations["update_niche_api_v1_niches__niche_id__put"];
+        post?: never;
+        /** Delete Niche */
+        delete: operations["delete_niche_api_v1_niches__niche_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -854,6 +893,8 @@ export interface components {
             pool_size: number;
             /** Next Production */
             next_production: string | null;
+            /** Next Niche */
+            next_niche: string | null;
             /** Free Slots */
             free_slots: string[];
         };
@@ -1008,6 +1049,38 @@ export interface components {
              * @default 0
              */
             scene_count: number;
+        };
+        /** NicheIn */
+        NicheIn: {
+            /** Theme */
+            theme: string;
+            /**
+             * Kind
+             * @default reel
+             * @enum {string}
+             */
+            kind: "reel" | "explainer";
+            /**
+             * Style
+             * @default auto
+             */
+            style: string;
+        };
+        /** NicheOut */
+        NicheOut: {
+            /** Id */
+            id: string;
+            /** Theme */
+            theme: string;
+            /** Kind */
+            kind: string;
+            /** Style */
+            style: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** OrderIn */
         OrderIn: {
@@ -2671,6 +2744,123 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    list_niches_api_v1_niches_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NicheOut"][];
+                };
+            };
+        };
+    };
+    create_niche_api_v1_niches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NicheIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NicheOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_niche_api_v1_niches__niche_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                niche_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NicheIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NicheOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_niche_api_v1_niches__niche_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                niche_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
