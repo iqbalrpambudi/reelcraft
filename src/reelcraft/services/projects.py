@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from reelcraft.ai.scripting import TEMPLATES
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import runner
-from reelcraft.pipeline.steps.explainer import STYLES
+from reelcraft.pipeline.steps.explainer.engine import STYLES
 from reelcraft.storage import music
 from reelcraft.storage.files import project_dir
 from reelcraft.storage.models import Project

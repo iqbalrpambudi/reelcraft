@@ -8,7 +8,10 @@ from sqlalchemy.orm import Session
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import qc
 from reelcraft.pipeline.context import Cancelled, Listener, StepContext
-from reelcraft.pipeline.steps import analyze, edit, explainer, ingest, render, script, tag, voice
+from reelcraft.pipeline.steps import analyze, edit, ingest, render, script, tag, voice
+from reelcraft.pipeline.steps.explainer import render as explainer_render
+from reelcraft.pipeline.steps.explainer import stills, storyboard
+from reelcraft.pipeline.steps.explainer import voice as explainer_voice
 from reelcraft.storage.db import session_scope, utcnow
 from reelcraft.storage.files import project_dir
 from reelcraft.storage.models import Job, Project, StepRun
@@ -29,10 +32,10 @@ STEPS: StepTable = {
 }
 # Explainer projects: the claude-video engine; voice runs only on an approved storyboard
 EXPLAINER_STEPS: StepTable = {
-    "storyboard": explainer.storyboard,
-    "stills": explainer.stills,
-    "voice": explainer.voice,
-    "render": explainer.render,
+    "storyboard": storyboard.run,
+    "stills": stills.run,
+    "voice": explainer_voice.run,
+    "render": explainer_render.run,
 }
 
 

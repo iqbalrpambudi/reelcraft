@@ -11,12 +11,15 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from reelcraft.ai import agent
 from reelcraft.api.app import create_app
+from reelcraft.core.errors import ReelcraftError
 from reelcraft.media import qc
 from reelcraft.media.transcribe import Word
 from reelcraft.pipeline import runner, worker
 from reelcraft.pipeline.context import Cancelled
-from reelcraft.pipeline.steps import explainer
+from reelcraft.pipeline.steps.explainer import engine as explainer
+from reelcraft.pipeline.steps.explainer import voice as voice_step
 from reelcraft.pipeline.steps.render import OUTPUT
 from reelcraft.storage.db import session_scope
 from reelcraft.storage.files import project_dir
@@ -47,6 +50,7 @@ FAKE_PNPM = """
 import pathlib, sys
 command, slug = sys.argv[2], sys.argv[3]
 pathlib.Path("pnpm.log").open("a").write(command + "\\n")
+pathlib.Path("key.log").write_text(repr(__import__("os").environ.get("ELEVENLABS_API_KEY")))
 if command == "stills":
     stills = pathlib.Path("public", "projects", slug, "stills")
     stills.mkdir(parents=True, exist_ok=True)
@@ -91,8 +95,8 @@ def voice(monkeypatch) -> dict[str, list[Word]]:
         ]
         return _speech(*parts)
 
-    monkeypatch.setattr(explainer, "synthesize", synthesize)
-    monkeypatch.setattr(explainer, "transcribe", lambda audio, model, report: calls["heard"])
+    monkeypatch.setattr(voice_step, "synthesize", synthesize)
+    monkeypatch.setattr(voice_step, "transcribe", lambda audio, model, report: calls["heard"])
     monkeypatch.setattr(qc, "check", lambda video, speech, sfx: [])  # the fake mp4 has no sound
     return calls
 
@@ -112,7 +116,8 @@ def engine(tmp_path, monkeypatch, voice) -> Path:
     return root
 
 
-def test_explainer_from_topic_to_render(engine):
+def test_explainer_from_topic_to_render(engine, monkeypatch):
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "real")
     client = TestClient(create_app())
     pid = client.post("/api/v1/projects", json={"name": "globe", "kind": "explainer"}).json()["id"]
     base = f"/api/v1/projects/{pid}"
@@ -129,6 +134,7 @@ def test_explainer_from_topic_to_render(engine):
     assert status["stills"]["status"] == "done"
     assert status["voice"]["status"] == "failed" and "disetujui" in status["voice"]["error"]
     assert "tts" not in (engine / "pnpm.log").read_text()  # ElevenLabs is never called
+    assert (engine / "key.log").read_text() == "''"  # nor could it be: no key reaches it
     assert "3D globe" in (engine / "prompts.log").read_text()
     assert (engine / "model.log").read_text() == "opus"
 
@@ -173,7 +179,7 @@ def test_storyboard_agent_is_scoped_to_its_project(engine, monkeypatch):
     args = (engine / "args.log").read_text().split("\n")
     name = explainer.slug(pid)
     assert f"Edit(/{engine}/projects/{name}/**)" in args and "Edit" not in args
-    assert "acceptEdits" not in args and f"Bash(pnpm validate {name})" in args
+    assert "acceptEdits" not in args and f"Bash(pnpm validate {name}:*)" in args
 
     monkeypatch.setenv("ESCAPE", "1")
     assert runner.run(pid, "storyboard", "storyboard") == "failed"
@@ -227,7 +233,7 @@ def test_voice_is_one_take_cut_in_the_pauses(engine, voice):
     def wrong(audio, model, report):
         return [Word("Read", 0, 0.1), Word("the", 0.1, 0.2), Word("following", 0.2, 0.3)]
 
-    explainer.transcribe = wrong  # pyright: ignore[reportAttributeAccessIssue]
+    voice_step.transcribe = wrong  # pyright: ignore[reportAttributeAccessIssue]
     assert runner.run(pid, "voice", "voice") == "failed"
     with session_scope() as s:
         assert "tidak sesuai naskah" in (s.get(StepRun, (pid, "voice")).error or "")
@@ -267,7 +273,7 @@ def test_audio_qc_hears_long_pauses_loud_sfx_and_clicks(tmp_path):
 
 def test_the_bundled_engine_is_the_default(monkeypatch):
     monkeypatch.delenv("CLAUDE_VIDEO_HOME", raising=False)
-    assert explainer.engine() == explainer.BUNDLED
+    assert explainer.home() == explainer.BUNDLED
     assert explainer.BUNDLED.parent.joinpath("pyproject.toml").is_file()  # the repo root
 
 
@@ -304,5 +310,38 @@ def test_cancel_kills_a_silent_command(tmp_path, monkeypatch):
     monkeypatch.setattr(explainer, "WATCH_SECONDS", 0.05)
     began = time.monotonic()
     with pytest.raises(Cancelled):
-        explainer._run(Ctx(), ["sleep", "30"], tmp_path, explainer._say(10, "diam"))  # pyright: ignore[reportArgumentType]
+        explainer.run(Ctx(), ["sleep", "30"], tmp_path, explainer.say(10, "diam"))  # pyright: ignore[reportArgumentType]
     assert time.monotonic() - began < 5
+
+
+def test_antigravity_agent_writes_only_in_its_folder(tmp_path, monkeypatch):
+    root = tmp_path / "engine"
+    for path in ("src/x.ts", "projects/rc-other/storyboard.json", "package.json"):
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text("")
+    monkeypatch.setattr(agent.shutil, "which", lambda binary: f"/bin/{binary}")
+    folder = root / "projects" / "rc-mine"
+    line = agent.command("antigravity:gemini-x", "go", root, folder, ["pnpm validate rc-mine"])
+    options = json.loads(line[-1].removeprefix("--settings="))
+    assert options["permissions"] == {
+        "allow": ["command(pnpm validate rc-mine)"],
+        "deny": [
+            f"write_file({root}/package.json)",
+            f"write_file({root}/projects/rc-other/)",
+            f"write_file({root}/src/)",
+        ],
+    }
+    with pytest.raises(ReelcraftError, match="claude-code"):
+        agent.command("google:gemini-x", "go", root, folder, [])
+
+    follow = agent.Follow("antigravity:gemini-x")
+    tool = {"step_type": "tool", "state": "ACTIVE", "tool_name": "run_command"}
+    tool["tool_info"] = {"parameters": {"CommandLine": "pnpm validate rc-mine"}}
+    assert follow(json.dumps({"event": "step_update", "step_update": tool})) == (
+        7,
+        "Antigravity CLI: run_command pnpm validate rc-mine",
+    )
+    denied = {"status": "SUCCESS", "response": "", "denied_actions": [{"action": "write_file"}]}
+    follow(json.dumps({"event": "result", "result": denied}))
+    with pytest.raises(ReelcraftError, match="ditolak: write_file"):
+        follow.result()

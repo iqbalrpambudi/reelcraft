@@ -43,7 +43,7 @@ def transcribe(audio: Path, model: str, report: Callable[[int], None]) -> list[W
     return words
 
 
-def _norm(word: str) -> str:
+def norm(word: str) -> str:
     return re.sub(r"\W+", "", word.lower())
 
 
@@ -54,7 +54,7 @@ def align(words: list[str], heard: list[Word], duration: float) -> list[Word]:
     their matched neighbours."""
     times: list[tuple[float, float] | None] = [None] * len(words)
     matcher = SequenceMatcher(
-        None, [_norm(w) for w in words], [_norm(h.text) for h in heard], autojunk=False
+        None, [norm(w) for w in words], [norm(h.text) for h in heard], autojunk=False
     )
     for a, b, n in matcher.get_matching_blocks():
         for k in range(n):

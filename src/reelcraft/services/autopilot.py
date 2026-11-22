@@ -18,7 +18,7 @@ from reelcraft.ai import ideas
 from reelcraft.ai.models import model_for, retrying
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.pipeline import runner
-from reelcraft.pipeline.steps.explainer import STYLES
+from reelcraft.pipeline.steps.explainer.engine import STYLES
 from reelcraft.services import discovery, media, publishing
 from reelcraft.services.publishing import PostIn
 from reelcraft.storage import script, settings
