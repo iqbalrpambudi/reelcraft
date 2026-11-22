@@ -2,6 +2,8 @@ from pydantic import BaseModel
 from pydantic_ai import Agent
 from sqlalchemy.orm import Session
 
+from reelcraft.ai import cli
+from reelcraft.ai.cli import ProviderInfo
 from reelcraft.ai.models import Task, ai_errors, model_for
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.core.secrets import mask
@@ -67,3 +69,19 @@ def check_ai() -> list[AICheck]:
         except ReelcraftError as e:
             results.append(AICheck(task=task, model=spec, ok=False, message=str(e)))
     return results
+
+
+def providers(session: Session) -> list[ProviderInfo]:
+    """AI providers to pick from: the API ones (usable once their key is set) and the CLIs
+    found on this machine. Only reported; the model settings are left as they are."""
+    gemini = bool(settings.get(session, "gemini_api_key"))
+    openai = bool(
+        settings.get(session, "openai_api_key") or settings.get(session, "openai_base_url")
+    )
+    return [
+        ProviderInfo(provider="google", label="Gemini API", available=gemini, models=[],
+                     message="" if gemini else "Set the Gemini API key"),
+        ProviderInfo(provider="openai", label="OpenAI-compatible API", available=openai, models=[],
+                     message="" if openai else "Set the OpenAI key or base URL"),
+        *cli.detect(),
+    ]  # fmt: skip

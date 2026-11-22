@@ -40,13 +40,14 @@ _GROUPS: dict[str, list[Spec]] = {
             "text_model",
             "Text model",
             default="google:gemini-flash-latest",
-            help="Format provider:model, provider = google or openai. Used for scripts.",
+            help="Format provider:model; provider = google, openai, claude-code or antigravity "
+            "(the last two use your installed CLI's subscription). Used for scripts and ideas.",
         ),
         Spec(
             "vision_model",
             "Vision model",
             default="google:gemini-flash-lite-latest",
-            help="Format provider:model. Used to describe scenes.",
+            help="Format provider:model, as for the text model. Used to describe scenes.",
         ),
     ],
     "Voice & subtitles": [
@@ -54,7 +55,7 @@ _GROUPS: dict[str, list[Spec]] = {
             "tts_model",
             "Voice model (TTS)",
             default="google:gemini-3.8-flash-tts",
-            help="Format provider:model. Provider is google for now.",
+            help="Format provider:model. Provider is google (the CLIs cannot speak).",
         ),
         Spec(
             "tts_voice",

@@ -13,6 +13,7 @@ from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
 from sqlalchemy.orm import Session
 
+from reelcraft.ai import cli
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.storage import settings
 from reelcraft.storage.db import session_scope
@@ -43,6 +44,8 @@ def build(session: Session, spec: str) -> Model:
     provider, _, name = spec.partition(":")
     if not name:
         raise ReelcraftError(f"Model '{spec}' harus berformat provider:model")
+    if provider in cli.PROVIDERS:  # the user's Claude Code / Antigravity subscription
+        return cli.model(provider, name)
     if provider == "google":
         key = settings.get(session, "gemini_api_key")
         if not key:
@@ -57,7 +60,8 @@ def build(session: Session, spec: str) -> Model:
         return OpenAIChatModel(
             name, provider=OpenAIProvider(base_url=base_url, api_key=key or "-"), settings=_LIMITS
         )
-    raise ReelcraftError(f"Provider '{provider}' tidak dikenal. Pilihan: google, openai")
+    choices = ", ".join(["google", "openai", *cli.PROVIDERS])
+    raise ReelcraftError(f"Provider '{provider}' tidak dikenal. Pilihan: {choices}")
 
 
 def model_for(task: Task) -> Model:

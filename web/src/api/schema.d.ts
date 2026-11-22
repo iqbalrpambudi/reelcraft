@@ -469,6 +469,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/ai-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Ai Providers
+         * @description Providers for the text/vision models, with the Claude Code / Antigravity CLIs detected
+         *     on this machine and their models.
+         */
+        get: operations["list_ai_providers_api_v1_settings_ai_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/queue": {
         parameters: {
             query?: never;
@@ -1122,6 +1143,22 @@ export interface components {
             instructions?: string | null;
             /** Music */
             music?: string | null;
+        };
+        /** ProviderInfo */
+        ProviderInfo: {
+            /** Provider */
+            provider: string;
+            /** Label */
+            label: string;
+            /** Available */
+            available: boolean;
+            /** Models */
+            models: string[];
+            /**
+             * Message
+             * @default
+             */
+            message: string;
         };
         /** ReportOut */
         ReportOut: {
@@ -2284,6 +2321,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AICheck"][];
+                };
+            };
+        };
+    };
+    list_ai_providers_api_v1_settings_ai_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderInfo"][];
                 };
             };
         };

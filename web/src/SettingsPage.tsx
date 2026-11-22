@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { api, errorMessage, type Account, type AICheck, type SettingItem } from './api/client'
+import {
+  api,
+  errorMessage,
+  type Account,
+  type AICheck,
+  type AIProvider,
+  type SettingItem,
+} from './api/client'
 import { Card } from './ui'
+
+// Settings picked as provider + model; the providers come from the server's detection
+const MODEL_KEYS = ['text_model', 'vision_model']
 
 const SOURCE_LABEL: Record<string, string> = {
   db: 'saved',
@@ -17,9 +27,11 @@ export function SettingsPage() {
   const [checks, setChecks] = useState<AICheck[]>()
   const [checking, setChecking] = useState(false)
   const [tab, setTab] = useState('')
+  const [providers, setProviders] = useState<AIProvider[]>([])
 
   useEffect(() => {
     api.GET('/api/v1/settings').then(({ data }) => setItems(data))
+    api.GET('/api/v1/settings/ai-providers').then(({ data }) => setProviders(data ?? []))
   }, [])
 
   const save = async (e: React.FormEvent) => {
@@ -90,17 +102,26 @@ export function SettingsPage() {
                 <label htmlFor={`setting-${it.key}`} className="fieldset-legend">
                   {it.label}
                 </label>
-                <input
-                  id={`setting-${it.key}`}
-                  className="input w-full"
-                  type={it.secret ? 'password' : 'text'}
-                  autoComplete="off"
-                  placeholder={it.value ?? it.default ?? ''}
-                  value={
-                    draft[it.key] ?? (it.secret ? '' : it.source === 'db' ? (it.value ?? '') : '')
-                  }
-                  onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value })}
-                />
+                {MODEL_KEYS.includes(it.key) && providers.length > 0 ? (
+                  <ModelPicker
+                    id={`setting-${it.key}`}
+                    value={draft[it.key] ?? it.value ?? it.default ?? ''}
+                    providers={providers}
+                    onChange={(spec) => setDraft({ ...draft, [it.key]: spec })}
+                  />
+                ) : (
+                  <input
+                    id={`setting-${it.key}`}
+                    className="input w-full"
+                    type={it.secret ? 'password' : 'text'}
+                    autoComplete="off"
+                    placeholder={it.value ?? it.default ?? ''}
+                    value={
+                      draft[it.key] ?? (it.secret ? '' : it.source === 'db' ? (it.value ?? '') : '')
+                    }
+                    onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value })}
+                  />
+                )}
                 <div className="flex items-start justify-between gap-2">
                   <span className="label whitespace-normal">
                     {SOURCE_LABEL[it.source]}
@@ -149,6 +170,77 @@ export function SettingsPage() {
         )}
       </Card>
     </>
+  )
+}
+
+/** `provider:model` as two controls: a provider (CLIs found on the server are listed with
+ *  their models; unavailable ones say why) and its model. */
+function ModelPicker({
+  id,
+  value,
+  providers,
+  onChange,
+}: {
+  id: string
+  value: string
+  providers: AIProvider[]
+  onChange: (spec: string) => void
+}) {
+  const [provider, ...rest] = value.split(':')
+  const model = rest.join(':')
+  const current = providers.find((p) => p.provider === provider)
+  const pick = (next: string) => {
+    const models = providers.find((p) => p.provider === next)?.models ?? []
+    onChange(`${next}:${models[0] ?? ''}`)
+  }
+  return (
+    <div className="space-y-1">
+      <div className="join w-full">
+        <select
+          id={id}
+          className="select join-item w-44"
+          aria-label="Provider"
+          value={provider}
+          onChange={(e) => pick(e.target.value)}
+        >
+          {providers.map((p) => (
+            <option key={p.provider} value={p.provider} disabled={!p.available}>
+              {p.label}
+              {p.available ? '' : ' (unavailable)'}
+            </option>
+          ))}
+        </select>
+        {current && current.models.length > 0 ? (
+          <select
+            className="select join-item w-full"
+            aria-label="Model"
+            value={model}
+            onChange={(e) => onChange(`${provider}:${e.target.value}`)}
+          >
+            {!current.models.includes(model) && <option value={model}>{model}</option>}
+            {current.models.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            className="input join-item w-full"
+            aria-label="Model"
+            autoComplete="off"
+            value={model}
+            onChange={(e) => onChange(`${provider}:${e.target.value}`)}
+          />
+        )}
+      </div>
+      <p className="text-xs text-base-content/60">
+        {providers
+          .filter((p) => p.models.length > 0 || p.message)
+          .map((p) => `${p.label}: ${p.available ? 'detected' : p.message}`)
+          .join(' · ')}
+      </p>
+    </div>
   )
 }
 

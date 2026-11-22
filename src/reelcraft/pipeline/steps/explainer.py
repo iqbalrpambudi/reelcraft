@@ -45,15 +45,52 @@ STYLES: dict[str, str] = {
 _RULES = """You run unattended from the reelcraft dashboard: never ask questions; pick sensible
 defaults and write them into brief.md. Never run `pnpm tts`, `pnpm sfx` or `pnpm render`: the user
 approves the storyboard in the dashboard first. End with a short summary for the user, in
-Indonesian: the narration per scene, facts worth double-checking, and any problem."""
-# Everything the workflow up to the approval checkpoint needs, and nothing that spends credits
-_TOOLS = [
-    "Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch",
-    "Bash(pnpm validate:*)", "Bash(pnpm props:*)", "Bash(pnpm stills:*)",
-    "Bash(pnpm geo:*)", "Bash(pnpm map:*)",
-    "Bash(cp:*)", "Bash(ls:*)", "Bash(cat:*)", "Bash(mkdir:*)",
-]  # fmt: skip
+Indonesian: the narration per scene, facts worth double-checking, and any problem.
+Scope: create or change files only in projects/{slug}/. Never touch src/, scripts/, other
+projects, or anything outside this folder; if the video seems to need new code, say so in the
+summary instead."""
 _BLOCKED = ["Bash(pnpm tts:*)", "Bash(pnpm sfx:*)", "Bash(pnpm render:*)"]
+# Files the engine's own commands may add: flags downloaded by `pnpm geo`
+_ENGINE_WRITES = ("public/assets/flags/",)
+
+
+def _tools(root: Path, name: str) -> list[str]:
+    """The workflow up to the approval checkpoint, for this project only: edits inside its
+    folder, the engine commands for its slug, and nothing that spends credits."""
+    folder = f"/{root}/projects/{name}/**"  # a leading // makes the rule an absolute path
+    return [
+        "Read", "Glob", "Grep", "WebSearch", "WebFetch", f"Edit({folder})", f"Write({folder})",
+        f"Bash(pnpm validate {name})", f"Bash(pnpm props {name}:*)",
+        f"Bash(pnpm stills {name}:*)", f"Bash(pnpm geo {name}:*)", f"Bash(pnpm map {name}:*)",
+    ]  # fmt: skip
+
+
+def _changes(root: Path) -> set[str] | None:
+    """Changed or new files of the repo holding the engine, relative to the engine; None when
+    it isn't in git (then there is nothing to compare against)."""
+    out = subprocess.run(
+        ["git", "ls-files", "--modified", "--deleted", "--others", "--exclude-standard", "."],
+        cwd=root, capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    if out.returncode != 0:
+        return None
+    return set(out.stdout.splitlines())
+
+
+def _guard(root: Path, name: str, before: set[str] | None) -> None:
+    """Fail the step if Claude changed anything outside its project folder; nothing is reverted,
+    the user decides what to keep."""
+    after = _changes(root)
+    if before is None or after is None:
+        return
+    # shortcut: a file that was already dirty before the run and changed again isn't caught;
+    # hash the dirty files too if that ever matters
+    allowed = (f"projects/{name}/", *_ENGINE_WRITES)
+    outside = sorted(f for f in after - before if not f.startswith(allowed))
+    if outside:
+        raise ReelcraftError(
+            "Claude mengubah file di luar folder project: " + ", ".join(outside[:10])
+        )
 
 
 def slug(project_id: str) -> str:
@@ -96,7 +133,7 @@ def storyboard(ctx: StepContext) -> None:
             f"{revision.read_text()}\n\nChange only what the feedback asks for, then run "
             f"`pnpm validate {name}`, `pnpm props {name} --estimate` and "
             f"`pnpm stills {name}` again.\n\n"
-            f"{_RULES}"
+            f"{_RULES.format(slug=name)}"
         )
     else:
         # A fresh storyboard: drop what an earlier run for this project left in the engine
@@ -108,7 +145,7 @@ def storyboard(ctx: StepContext) -> None:
             f"(brief, script, storyboard, validate, props, stills), then stop.\n\n"
             f"Topic / brief:\n{topic}\n\nStyle: {STYLES.get(style, STYLES['auto'])}\n"
             + (f"\nExtra instructions:\n{extra}\n" if extra else "")
-            + f"\n{_RULES}"
+            + f"\n{_RULES.format(slug=name)}"
         )
     (ctx.dir / APPROVAL).unlink(missing_ok=True)
     tools = 0
@@ -133,9 +170,11 @@ def storyboard(ctx: StepContext) -> None:
 
     command = [require("claude"), "-p", prompt, "--model", model]
     command += ["--output-format", "stream-json", "--verbose"]
-    command += ["--permission-mode", "acceptEdits", "--allowedTools", *_TOOLS]
-    command += ["--disallowedTools", *_BLOCKED]
+    # Default permission mode: in print mode anything not allowed below is refused, not asked
+    command += ["--allowedTools", *_tools(root, name), "--disallowedTools", *_BLOCKED]
+    before = _changes(root)
     _run(ctx, command, root, follow)
+    _guard(root, name, before)
     if result.get("is_error") or not result:
         raise ReelcraftError(f"Claude gagal: {result.get('result') or 'tanpa hasil'}")
     (ctx.dir / NOTES).write_text(str(result.get("result") or ""))

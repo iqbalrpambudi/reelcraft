@@ -22,6 +22,7 @@ export type Post = Schemas['PostOut']
 export type Autopilot = Schemas['AutopilotOut']
 export type QcReport = Schemas['ReportOut']
 export type Explainer = Schemas['ExplainerOut']
+export type AIProvider = Schemas['ProviderInfo']
 
 /** URL of a file inside a project's data dir (thumbnails, media, renders). */
 export const fileUrl = (projectId: string, path: string) =>
