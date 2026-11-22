@@ -6,7 +6,10 @@ from itertools import pairwise
 import numpy as np
 
 FRAME = 0.01  # seconds per loudness frame
-SILENT = -50.0  # dBFS; TTS silence sits near -70, speech near -20
+# dBFS per frame a listener hears (speech sits near -20, TTS silence near -70); breaths and tails
+# below it are pause. The listening check (media/qc) uses the same line, so a pause trimmed here
+# is a pause it measures
+HEARD = -40.0
 MAX_PAUSE = 0.35  # longest pause kept, between sentences and segments alike
 EDGE = 0.15  # silence kept before the first and after the last word
 BURST = 0.5  # a last sound this short that clips, after a pause, is noise not speech
@@ -18,7 +21,7 @@ def tidy(pcm: bytes, rate: int) -> bytes:
     a = np.frombuffer(pcm, np.int16)
     step = round(rate * FRAME)
     frames = a[: len(a) // step * step].astype(np.float32).reshape(-1, step) / 32768
-    loud = 20 * np.log10(np.sqrt((frames**2).mean(axis=1)) + 1e-9) > SILENT
+    loud = 20 * np.log10(np.sqrt((frames**2).mean(axis=1)) + 1e-9) > HEARD
     runs = _runs(loud)
     if not runs:
         return pcm  # nothing heard: leave it for the caller to judge
@@ -81,7 +84,7 @@ def quietest(pcm: bytes, rate: int, around: float, reach: float = 0.6) -> float:
         return around
     frames = a[lo * step : hi * step].reshape(-1, step)
     db = 20 * np.log10(np.sqrt((frames**2).mean(axis=1)) + 1e-9)
-    runs = _runs(db < SILENT)
+    runs = _runs(db < HEARD)
     if runs:
         start, end = max(runs, key=lambda r: r[1] - r[0])
         return (lo + (start + end) / 2) * FRAME

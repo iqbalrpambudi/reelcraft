@@ -179,6 +179,12 @@ def test_tts_pauses_are_capped_and_the_noise_bursts_dropped():
     silence = hush(1).tobytes()
     assert tidy(silence, rate) == silence  # nothing heard: left alone
 
+    # A breath (-48 dBFS) in the pause is pause to a listener: capped like silence, so the
+    # listening check measures no longer gap than MAX_PAUSE
+    breath = (np.sin(2 * np.pi * 90 * np.arange(int(rate * 0.8)) / rate) * 180).astype(np.int16)
+    out = np.frombuffer(tidy(np.concatenate([word, breath, word]).tobytes(), rate), np.int16)
+    assert len(out) / rate == pytest.approx(2 * 0.5 + MAX_PAUSE, abs=0.03)
+
 
 def test_script_tells_one_story_with_one_shot_per_line(monkeypatch):
     from pydantic_ai.messages import ModelResponse, ToolCallPart

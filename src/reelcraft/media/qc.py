@@ -7,12 +7,12 @@ from pathlib import Path
 
 import numpy as np
 
-from reelcraft.media.audio import FRAME, _runs
+from reelcraft.media.audio import FRAME, HEARD, _runs
 from reelcraft.media.tools import require
 
 RATE = 22_050
 MAX_GAP = 0.6  # seconds of silence between sentences that still sounds like one narrator
-LOUD = -40.0  # dBFS per 10 ms: anything above is heard (voice, SFX)
+LOUD = HEARD  # dBFS per 10 ms: anything above is heard (voice, SFX)
 SFX_OVER = 1.0  # dB an SFX may poke above the voice's loud parts
 SFX_FRAMES = 30  # 0.3 s after an SFX starts: where its attack is
 CLICK = 0.2  # a sample this loud with silence just before and after it is a click (a blip)
