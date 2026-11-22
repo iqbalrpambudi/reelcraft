@@ -18,7 +18,7 @@ from reelcraft.ai import ideas
 from reelcraft.ai.models import configured_model, retrying
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.pipeline import runner
-from reelcraft.services import discovery, media, niches, publishing
+from reelcraft.services import discovery, media, niches, publishing, review
 from reelcraft.services.publishing import PostIn
 from reelcraft.storage import script, settings
 from reelcraft.storage.db import session_scope
@@ -44,7 +44,7 @@ class Config:
 class PoolItem(BaseModel):
     project_id: str
     name: str
-    state: str  # producing, ready, failed
+    state: str  # producing, review (rendered, waiting for the owner), ready (approved), failed
 
 
 class AutopilotOut(BaseModel):
@@ -94,7 +94,9 @@ def _state(session: Session, project: Project) -> str | None:
     runs = session.scalars(select(StepRun.status).where(StepRun.project_id == project.id)).all()
     if "failed" in runs:
         return "failed"
-    return "ready" if publishing.rendered(session, project.id) else "producing"
+    if not publishing.rendered(session, project.id):
+        return "producing"
+    return "ready" if review.approved(session, project) else "review"
 
 
 def _pool(session: Session) -> list[tuple[Project, str]]:
@@ -154,7 +156,7 @@ def _next_niche(session: Session) -> Niche | None:
 
 
 def schedule(session: Session, cfg: Config, now: datetime) -> int:
-    """Give ready videos the free slots, oldest first, on every connected platform."""
+    """Give approved videos the free slots, oldest first, on every connected platform."""
     platforms = [p for p in cfg.platforms if session.get(Account, p)]
     ready = [p for p, state in _pool(session) if state == "ready"]
     if not platforms or not ready:
@@ -204,7 +206,7 @@ def produce() -> str:
         return pid
     try:
         with session_scope() as s:
-            # Only footage it may use: nobody reviews an Autopilot video before it goes out
+            # Only footage it may use: the owner reviews the video, not its sources' licences
             found = discovery.search(
                 s, pid, idea.query, limit=6, min_duration=5, max_duration=600, free_only=True
             )

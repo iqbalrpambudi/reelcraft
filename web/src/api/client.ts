@@ -22,6 +22,7 @@ export type Post = Schemas['PostOut']
 export type Autopilot = Schemas['AutopilotOut']
 export type Niche = Schemas['NicheOut']
 export type NicheIn = Schemas['NicheIn']
+export type ReviewItem = Schemas['ReviewItem']
 export type QcReport = Schemas['ReportOut']
 export type Explainer = Schemas['ExplainerOut']
 export type AIProvider = Schemas['ProviderInfo']
@@ -97,4 +98,16 @@ export function useExplainer(
       .then(({ data }) => setData(data))
   }, [projectId, reloads, enabled])
   return data
+}
+
+/** Items waiting for a decision; refetched whenever a run starts or ends. */
+export function useReview(): [ReviewItem[] | undefined, () => void] {
+  const queue = useQueue()
+  const queueKey = queue.map((q) => `${q.project_id}:${q.step}:${q.status}`).join()
+  const [items, setItems] = useState<ReviewItem[]>()
+  const [reloads, setReloads] = useState(0)
+  useEffect(() => {
+    api.GET('/api/v1/review').then(({ data }) => setItems(data))
+  }, [queueKey, reloads])
+  return [items, () => setReloads((n) => n + 1)]
 }

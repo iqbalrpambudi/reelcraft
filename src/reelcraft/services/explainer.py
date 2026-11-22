@@ -53,7 +53,8 @@ def get(session: Session, project_id: str) -> ExplainerOut:
 
 
 def revise(project_id: str, note: str) -> None:
-    """Queue the agent to change the storyboard as the note asks, then fresh stills."""
+    """Queue the agent to change the storyboard as the note asks; the run goes on as far as it
+    may (the stills, until the new storyboard is approved; through render for Autopilot)."""
     note = note.strip()
     if not note:
         raise ReelcraftError("Tulis apa yang perlu diubah")
@@ -63,11 +64,11 @@ def revise(project_id: str, note: str) -> None:
     root = project_dir(project_id)
     root.mkdir(parents=True, exist_ok=True)
     (root / engine.REVISION).write_text(note)
-    runner.claim(project_id, "storyboard", "stills", queue=True)
+    runner.claim(project_id, "storyboard", None, queue=True)
 
 
 def approve(project_id: str) -> None:
-    """Approve the storyboard the stills show and queue voice (paid) and render."""
+    """Approve the storyboard the stills show and queue voice and render."""
     with session_scope() as s:
         _check(s, project_id)
         runs = {r.step: r.status for r in runner.ensure_idle(s, project_id)}

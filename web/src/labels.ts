@@ -25,6 +25,13 @@ export const STATUS_LABEL: Record<string, string> = {
 // Steps with a quality gate (pipeline/qc GATES)
 export const QC_STEPS = ['script', 'voice', 'edit', 'render']
 
+// daisyUI badge color per QC severity
+export const SEVERITY_TONE: Record<string, string> = {
+  blocker: 'badge-error',
+  major: 'badge-warning',
+  minor: 'badge-ghost',
+}
+
 // daisyUI badge color per status, shared by steps, jobs and posts
 export const STATUS_TONE: Record<string, string> = {
   reserved: 'badge-info',
@@ -34,6 +41,7 @@ export const STATUS_TONE: Record<string, string> = {
   producing: 'badge-primary',
   done: 'badge-success',
   ready: 'badge-success',
+  review: 'badge-warning',
   failed: 'badge-error',
 }
 

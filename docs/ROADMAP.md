@@ -91,8 +91,8 @@ Disusun dari [PRODUCT.md](PRODUCT.md): satu channel, kualitas konsisten, Autopil
 - [x] Autopilot bergiliran per niche; halaman Channel: niche, Autopilot, posting
 
 ### v1.3 Tinjau
-- [ ] Satu halaman Tinjau: stills yang menunggu approve, render siap tayang, episode gagal QC
-- [ ] Episode Autopilot mengisi slot hanya setelah disetujui; tolak dengan catatan untuk diperbaiki
+- [x] Satu halaman Tinjau: stills yang menunggu approve, render siap tayang, episode gagal (ADR 0014)
+- [x] Episode Autopilot mengisi slot hanya setelah disetujui; tolak dengan catatan untuk diperbaiki
 
 ### v1.4 Standar kualitas sebagai QC
 - [ ] Standar kualitas di PRODUCT.md sebagai pemeriksaan QC untuk kedua format

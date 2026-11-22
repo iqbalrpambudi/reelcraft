@@ -1,15 +1,11 @@
 import { useEffect, useState } from 'react'
 import { api, errorMessage, type QcReport } from './api/client'
+import { SEVERITY_TONE } from './labels'
 
 const SEVERITY_LABEL: Record<string, string> = {
   blocker: 'blocker',
   major: 'major',
   minor: 'minor',
-}
-const SEVERITY_TONE: Record<string, string> = {
-  blocker: 'badge-error',
-  major: 'badge-warning',
-  minor: 'badge-ghost',
 }
 
 /** The step's last quality report, with a recheck and, for the script, an auto-fix. */

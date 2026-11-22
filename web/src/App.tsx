@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes } from 'react-router'
-import { api, useQueue } from './api/client'
+import { api, useQueue, useReview } from './api/client'
 import { ChannelPage } from './ChannelPage'
 import { JobsPage } from './JobsPage'
 import { ProjectPage } from './ProjectPage'
+import { ReviewPage } from './ReviewPage'
 import { Projects } from './Projects'
 import { SettingsPage } from './SettingsPage'
 
@@ -34,6 +35,9 @@ export default function App() {
                 </NavLink>
               </li>
               <li>
+                <ReviewLink />
+              </li>
+              <li>
                 <NavLink to="/channel" className={navClass}>
                   Channel
                 </NavLink>
@@ -54,6 +58,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Projects />} />
           <Route path="/projects/:id" element={<ProjectPage />} />
+          <Route path="/review" element={<ReviewPage />} />
           <Route path="/channel" element={<ChannelPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/jobs" element={<JobsPage />} />
@@ -76,6 +81,16 @@ function QueueIndicator() {
           {running} running · {waiting} queued
         </span>
       )}
+    </NavLink>
+  )
+}
+
+function ReviewLink() {
+  const [items] = useReview()
+  return (
+    <NavLink to="/review" className={navClass}>
+      Review
+      {!!items?.length && <span className="badge badge-sm badge-warning">{items.length}</span>}
     </NavLink>
   )
 }

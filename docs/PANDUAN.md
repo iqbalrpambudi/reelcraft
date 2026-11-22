@@ -119,11 +119,13 @@ Jadwal diatur di **Settings → Channel**:
 | Jam produksi | `12:00,18:00` | tiap jam ini satu video baru mulai dibuat |
 | Slot posting | `07:00,17:00` | jam tayang harian |
 | Platform | `youtube,facebook` | akun harus sudah terhubung |
-| Ukuran pool | `4` | produksi berhenti bila 4 video jadi belum terjadwal |
+| Ukuran pool | `4` | produksi berhenti bila 4 video yang dibuat belum terjadwal (termasuk yang menunggu Review) |
 
-Pada jam produksi, AI mengusulkan ide untuk niche berikutnya (judul, topik, kata kunci). Untuk reel, footage berlisensi dicari; explainer digambar oleh engine. Lalu pipeline penuh berjalan. Video yang selesai mengisi slot kosong terdekat di setiap platform. Status, pool, niche berikutnya, dan slot kosong tampil di halaman **Channel**; **Buat video sekarang** membuat satu tanpa menunggu jam produksi. Autopilot hanya berjalan selama `reelcraft serve` atau service menyala.
+Pada jam produksi, AI mengusulkan ide untuk niche berikutnya (judul, topik, kata kunci). Untuk reel, footage berlisensi dicari; explainer digambar oleh engine. Lalu pipeline penuh berjalan. Video yang selesai menunggu di halaman **Review**: tonton, lalu **Approve for a slot** (video mengisi slot kosong terdekat di setiap platform) atau tulis catatan dan **Make again with this note**. Catatan untuk reel masuk ke instruksi naskah; untuk explainer menjadi revisi storyboard. Review juga memuat stills explainer yang menunggu approve dan project yang gagal. Dari CLI: `reelcraft review`, `reelcraft review approve <project>`, `reelcraft review reject <project> "<catatan>"`.
 
-Tanpa key Pexels/Pixabay, footage Autopilot banyak berasal dari YouTube milik orang lain dan bisa membawa watermark atau klaim hak cipta. Isi key Pexels/Pixabay, dan periksa video di pool sebelum slotnya tiba.
+Status, pool, niche berikutnya, dan slot kosong tampil di halaman **Channel**; **Buat video sekarang** membuat satu tanpa menunggu jam produksi. Autopilot hanya berjalan selama `reelcraft serve` atau service menyala.
+
+Tanpa key Pexels/Pixabay, footage Autopilot banyak berasal dari YouTube milik orang lain dan bisa membawa watermark atau klaim hak cipta. Isi key Pexels/Pixabay, dan tonton video di Review sebelum menyetujuinya.
 
 ## 7. CLI
 

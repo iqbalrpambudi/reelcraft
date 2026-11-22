@@ -37,6 +37,8 @@ class Project(Base):
     instructions: Mapped[str | None] = mapped_column(Text)  # custom, added to the preset
     music: Mapped[str | None] = mapped_column(String(100))  # mood folder; None = no music
     autopilot: Mapped[bool] = mapped_column(Boolean, default=False)  # made by, and posted by, it
+    # When the owner approved the render for posting; a newer render needs a new approval
+    approved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     # The channel theme Autopilot made it for; None for manual projects or a deleted niche
     niche_id: Mapped[str | None] = mapped_column(
         ForeignKey("niches.id", ondelete="SET NULL"), index=True

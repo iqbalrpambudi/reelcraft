@@ -214,7 +214,8 @@ function NichesPanel({ onChange }: { onChange: () => void }) {
 
 const POOL_STATE: Record<string, string> = {
   producing: 'producing',
-  ready: 'ready, waiting for a slot',
+  review: 'waiting for your review',
+  ready: 'approved, waiting for a slot',
   failed: 'failed',
 }
 
