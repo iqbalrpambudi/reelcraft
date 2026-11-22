@@ -1,8 +1,8 @@
 # Reelcraft
 
-A production line for short-form video (Shorts, Reels), from the CLI or a web dashboard.
+A personal studio that runs one faceless Shorts/Reels channel: the machine produces, the owner curates. Goals and scope: **[docs/PRODUCT.md](docs/PRODUCT.md)**.
 
-Footage → naskah AI → suara → klip yang dicocokkan dengan narasi → render 1080×1920 dengan subtitle karaoke dan musik → posting ke YouTube / Facebook Page, manual atau oleh Autopilot. QC mengecek tiap tahap.
+Dua metode produksi: **reel** (footage berlisensi → naskah AI → suara → klip dicocokkan dengan narasi → render 1080×1920) dan **explainer** (storyboard dan riset oleh AI → stills → suara → animasi dari engine `claude-video/`). Hasilnya diposting ke YouTube / Facebook Page, manual atau oleh Autopilot. QC mengecek tiap tahap.
 
 ## Pasang
 

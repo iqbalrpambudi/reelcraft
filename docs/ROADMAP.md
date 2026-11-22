@@ -2,7 +2,7 @@
 
 Milestone sampai 1.0. Rilis ditahan sampai 1.0 (lihat CONTRIBUTING, "Fase awal"); versi di sini adalah nama milestone, bukan tag. Centang tugas di commit yang menyelesaikannya.
 
-Pipeline per project: **Ingest → Analyze → Script → Voice → Edit → Render → Publish**.
+Pipeline reel: **Ingest → Analyze → Tag → Script → Voice → Edit → Preview → Render**; explainer: **Storyboard → Stills → Voice → Render**. Tujuan dan ruang lingkup: [PRODUCT.md](PRODUCT.md).
 
 ## v0.1 Skeleton ✅
 - [x] uv + hatch, Typer CLI, FastAPI, dashboard Vite + React
@@ -71,6 +71,29 @@ Pipeline per project: **Ingest → Analyze → Script → Voice → Edit → Ren
 - [x] Dokumentasi pengguna & installer (`docs/PANDUAN.md`, `install.sh`)
 - [x] Rilis pertama: push `main`, merge PR rilis
 
-## Setelah 1.0 (ide)
-- Adapter TTS ElevenLabs (sementara cukup Gemini)
-- Generator video perbandingan peta (ukuran asli negara/pulau) sebagai alternatif step Ingest
+## Setelah 1.0 ✅
+- [x] Project explainer dari engine claude-video, engine masuk repo (ADR 0008, 0009)
+- [x] Claude Code dan Antigravity CLI sebagai provider AI (ADR 0010)
+- [x] Suara explainer Gemini satu take, data peta bersumber, QC dengar (ADR 0011)
+
+## Arah berikutnya
+
+Disusun dari [PRODUCT.md](PRODUCT.md): satu channel, kualitas konsisten, Autopilot dengan kurasi.
+
+### v1.1 Satu konfigurasi
+- [ ] Satu setting model AI untuk teks dan vision, dipakai reel dan explainer; `explainer_model` dihapus
+- [ ] Storyboard explainer ikut provider yang dipilih (Claude Code atau Antigravity)
+- [ ] Settings dikelompokkan per fungsi: AI, Suara & subtitle, Branding, Channel, Footage, Publishing
+- [ ] Teks ElevenLabs yang usang diganti
+
+### v1.2 Channel dan niche
+- [ ] Daftar niche, masing-masing dengan format (reel/explainer) dan gaya
+- [ ] Autopilot bergiliran per niche
+
+### v1.3 Tinjau
+- [ ] Satu halaman Tinjau: stills yang menunggu approve, render siap tayang, episode gagal QC
+- [ ] Episode Autopilot mengisi slot hanya setelah disetujui; tolak dengan catatan untuk diperbaiki
+
+### v1.4 Standar kualitas sebagai QC
+- [ ] Standar kualitas di PRODUCT.md sebagai pemeriksaan QC untuk kedua format
+- [ ] QC explainer tampil di laporan yang sama dengan reel
