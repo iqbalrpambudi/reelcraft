@@ -114,7 +114,7 @@ def test_reports_after_a_run_and_fix_from_api_and_cli(sample_video):
     client = TestClient(create_app())
     base = f"/api/v1/projects/{pid}"
     reports = client.get(f"{base}/qc").json()
-    assert set(reports) == set(qc.GATES) and all(reports.values())
+    assert set(reports) == set(qc.GATES["reel"]) and all(reports.values())
     assert reports["render"]["issues"] == []
 
     client.put(f"{base}/script", json={"text": f"# T\n\nNarasi: halo kamu semua\n\n{LONG}\n"})

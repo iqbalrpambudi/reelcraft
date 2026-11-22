@@ -1,14 +1,17 @@
-"""Checks on the rendered file: what the platforms accept and that nothing was cut off."""
+"""Checks on the rendered file of either kind: what the platforms accept, that nothing was cut
+off, and how it sounds."""
 
 import json
 from pathlib import Path
 
 from reelcraft.core.errors import ReelcraftError
+from reelcraft.media import qc as listen
 from reelcraft.media.framing import SURE
 from reelcraft.media.probe import probe
 from reelcraft.media.subtitles import HEIGHT, WIDTH
 from reelcraft.pipeline.qc import Issue
 from reelcraft.pipeline.steps.edit import TIMELINE
+from reelcraft.pipeline.steps.explainer.engine import PROPS
 from reelcraft.pipeline.steps.render import FRAMING, OUTPUT, frame_key
 
 
@@ -37,7 +40,23 @@ def check(project_dir: Path) -> list[Issue]:
             )
     if info.duration > 90:
         issues.append(Issue("too-long", "major", f"{info.duration:.0f} detik; Reels maksimal 90."))
+    speech, sfx = _sound(project_dir)
+    if speech:
+        found = listen.check(project_dir / OUTPUT, speech, sfx)
+        issues += [Issue(check, "blocker", message) for check, message in found]
     return issues
+
+
+def _sound(project_dir: Path) -> tuple[list[tuple[float, float]], list[float]]:
+    """Where the narration is (start, end seconds per line) and where SFX start; none known for
+    a project without the engine's props."""
+    props = project_dir / PROPS
+    if not props.is_file():
+        return [], []
+    data = json.loads(props.read_text())
+    fps = data["fps"]
+    speech = [(s / fps, e / fps) for s, e in data["narrationIntervals"]]
+    return speech, [x["from"] / fps for sc in data["scenes"] for x in sc["sfx"]]
 
 
 def _unsure_crops(project_dir: Path, clips: list[dict]) -> list[Issue]:

@@ -1,4 +1,4 @@
-"""Listening checks on a finished explainer: a stiff or noisy mix fails before anyone hears it."""
+"""Listening checks on a finished video: a stiff or noisy mix fails before anyone hears it."""
 
 import re
 import subprocess
@@ -20,7 +20,10 @@ HUSH = -40.0  # dBFS of the 20 ms on each side of a click; inside speech it is n
 LUFS, LUFS_TOLERANCE = -14.0, 1.0
 
 
-def check(video: Path, speech: list[tuple[float, float]], sfx: list[float]) -> list[str]:
+Finding = tuple[str, str]  # stable check id, message
+
+
+def check(video: Path, speech: list[tuple[float, float]], sfx: list[float]) -> list[Finding]:
     """Problems heard in the video: long gaps inside `speech` (start, end seconds of each scene's
     narration), SFX louder than the voice at the `sfx` seconds, clicks, loudness off target."""
     pcm = subprocess.run(
@@ -35,7 +38,7 @@ def check(video: Path, speech: list[tuple[float, float]], sfx: list[float]) -> l
     step = round(RATE * FRAME)
     frames = a[: len(a) // step * step].reshape(-1, step)
     db = 20 * np.log10(np.sqrt((frames**2).mean(axis=1)) + 1e-9)
-    issues: list[str] = []
+    issues: list[Finding] = []
 
     if speech:
         lo, hi = round(speech[0][0] / FRAME), round(speech[-1][1] / FRAME)
@@ -43,7 +46,8 @@ def check(video: Path, speech: list[tuple[float, float]], sfx: list[float]) -> l
         for (_, end), (start, _) in pairwise(runs):
             if (start - end) * FRAME > MAX_GAP:
                 t = (lo + end) * FRAME
-                issues.append(f"jeda {(start - end) * FRAME:.2f} s di {t:.1f} s (maks {MAX_GAP})")
+                gap = f"jeda {(start - end) * FRAME:.2f} s di {t:.1f} s (maks {MAX_GAP})"
+                issues.append(("long-pause", gap))
         # The voice's loud parts, measured away from the SFX so a loud one can't hide itself
         windows = [(round(t / FRAME), round(t / FRAME) + SFX_FRAMES) for t in sfx]
         alone = np.zeros(len(db), bool)
@@ -54,7 +58,8 @@ def check(video: Path, speech: list[tuple[float, float]], sfx: list[float]) -> l
         for t, (i, j) in zip(sfx, windows, strict=True):
             peak = db[i:j].max(initial=-120)
             if peak > voice + SFX_OVER:
-                issues.append(f"SFX di {t:.1f} s {peak - voice:+.1f} dB di atas suara narator")
+                loud = f"SFX di {t:.1f} s {peak - voice:+.1f} dB di atas suara narator"
+                issues.append(("loud-sfx", loud))
 
     # A click is a blip with silence on both sides: Gemini starts some takes with one. Inside speech
     # sharp edges are normal (and masked), so they aren't judged.
@@ -69,7 +74,7 @@ def check(video: Path, speech: list[tuple[float, float]], sfx: list[float]) -> l
 
     alone = (level(i - ms(25), i - ms(3)) < HUSH) & (level(i + ms(5), i + ms(25)) < HUSH)
     clicks = sorted({round(t / RATE, 1) for t in i[alone]})
-    issues += [f"klik di {t:.1f} s" for t in clicks[:5]]
+    issues += [("click", f"klik di {t:.1f} s") for t in clicks[:5]]
 
     out = subprocess.run(
         [require("ffmpeg"), "-nostats", "-i", str(video), "-af", "ebur128", "-f", "null", "-"],
@@ -79,5 +84,5 @@ def check(video: Path, speech: list[tuple[float, float]], sfx: list[float]) -> l
     )
     found = re.findall(r"I:\s+(-?[\d.]+) LUFS", out.stderr)
     if found and abs(float(found[-1]) - LUFS) > LUFS_TOLERANCE:
-        issues.append(f"loudness {found[-1]} LUFS (target {LUFS})")
+        issues.append(("loudness", f"loudness {found[-1]} LUFS (target {LUFS})"))
     return issues

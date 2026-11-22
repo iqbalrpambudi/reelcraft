@@ -40,9 +40,9 @@ def approved(session: Session, project: Project) -> bool:
     return bool(project.approved_at and finished and project.approved_at >= finished)
 
 
-def _issues(project_id: str) -> list[IssueOut]:
-    folder = project_dir(project_id)
-    reports = [qc.load(folder, step) for step in qc.GATES]
+def _issues(project: Project) -> list[IssueOut]:
+    folder = project_dir(project.id)
+    reports = [qc.load(folder, step) for step in qc.GATES[project.kind]]
     return [
         IssueOut.model_validate(i, from_attributes=True)
         for r in reports
@@ -63,7 +63,7 @@ def _item(session: Session, project: Project, run: StepRun, reason: Reason) -> R
         reason=reason,
         step=run.step,
         detail=run.error if reason == "failed" else None,
-        issues=_issues(project.id) if reason == "post" else [],
+        issues=_issues(project) if reason == "post" else [],
         since=run.finished_at,
     )
 

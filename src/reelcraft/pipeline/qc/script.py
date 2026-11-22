@@ -26,8 +26,14 @@ def check(project_dir: Path) -> list[Issue]:
     current = script.load(project_dir.name)
     if not current or not current.segments:
         return [Issue("script-empty", "blocker", "Naskah kosong.")]
+    return narration(current.segments, fixable=True)
+
+
+def narration(segments: list[str], fixable: bool) -> list[Issue]:
+    """The checks on spoken lines, for a reel's script or an explainer's scenes; `fixable` says
+    whether `fix` can repair them (only the script is ours to rewrite)."""
     issues = []
-    for i, text in enumerate(current.segments):
+    for i, text in enumerate(segments):
         words = _count(text)
         if ARTIFACT.search(text):
             issues.append(
@@ -36,7 +42,7 @@ def check(project_dir: Path) -> list[Issue]:
                     "major",
                     f"Segmen {i + 1} berisi label/simbol yang ikut terbaca TTS.",
                     segment=i,
-                    fixable=True,
+                    fixable=fixable,
                 )
             )
         if i == 0 and words < HOOK_MIN:
@@ -46,7 +52,7 @@ def check(project_dir: Path) -> list[Issue]:
                     "major",
                     "Hook terlalu pendek untuk menahan scroll.",
                     0,
-                    fixable=True,
+                    fixable=fixable,
                 )
             )
         elif i == 0 and words > HOOK_MAX:
@@ -56,7 +62,7 @@ def check(project_dir: Path) -> list[Issue]:
                     "major",
                     f"Hook {words} kata; maksimal {HOOK_MAX} agar padat di 3 detik awal.",
                     0,
-                    fixable=True,
+                    fixable=fixable,
                 )
             )
         elif words > SEGMENT_MAX:
@@ -66,16 +72,20 @@ def check(project_dir: Path) -> list[Issue]:
                     "major",
                     f"Segmen {i + 1} terlalu panjang ({words} kata); napas TTS jadi tidak natural.",
                     i,
-                    fixable=True,
+                    fixable=fixable,
                 )
             )
         elif i > 0 and words < 2:
             issues.append(
                 Issue(
-                    "stub-segment", "minor", f"Segmen {i + 1} hanya {words} kata.", i, fixable=True
+                    "stub-segment",
+                    "minor",
+                    f"Segmen {i + 1} hanya {words} kata.",
+                    i,
+                    fixable=fixable,
                 )
             )
-    seconds = sum(_count(t) for t in current.segments) / WORDS_PER_SECOND
+    seconds = sum(_count(t) for t in segments) / WORDS_PER_SECOND
     if seconds > 90:
         issues.append(
             Issue(

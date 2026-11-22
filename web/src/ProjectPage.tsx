@@ -242,7 +242,7 @@ export function ProjectPage() {
             {(current.step === 'preview' || current.step === 'render') && (
               <VideoResult projectId={id} run={current} name={project.name} />
             )}
-            {!isExplainer && QC_STEPS.includes(current.step) && current.status === 'done' && (
+            {QC_STEPS[project.kind]?.includes(current.step) && current.status === 'done' && (
               <QcPanel
                 key={`${current.step}-${current.finished_at}-${reloads}`}
                 projectId={id}

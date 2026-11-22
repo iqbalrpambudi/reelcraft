@@ -16,9 +16,11 @@ from reelcraft.api.app import create_app
 from reelcraft.core.config import get_settings
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.media import qc
+from reelcraft.media.probe import VideoInfo
 from reelcraft.media.transcribe import Word
 from reelcraft.pipeline import runner, worker
 from reelcraft.pipeline.context import Cancelled
+from reelcraft.pipeline.qc import render as render_gate
 from reelcraft.pipeline.steps.explainer import engine as explainer
 from reelcraft.pipeline.steps.explainer import voice as voice_step
 from reelcraft.pipeline.steps.render import OUTPUT
@@ -99,6 +101,7 @@ def voice(monkeypatch) -> dict[str, list[Word]]:
     monkeypatch.setattr(voice_step, "synthesize", synthesize)
     monkeypatch.setattr(voice_step, "transcribe", lambda audio, model, report: calls["heard"])
     monkeypatch.setattr(qc, "check", lambda video, speech, sfx: [])  # the fake mp4 has no sound
+    monkeypatch.setattr(render_gate, "probe", lambda path: VideoInfo(40.0, 1080, 1920, 30.0))
     return calls
 
 
@@ -262,23 +265,25 @@ def _wav_file(path: Path, pcm: np.ndarray) -> Path:
 
 def test_audio_qc_hears_long_pauses_loud_sfx_and_clicks(tmp_path):
     take = np.frombuffer(_speech(("say", 1.0), ("", 0.4), ("say", 1.0))[44:], np.int16)
-    issues = qc.check(_wav_file(tmp_path / "clean.wav", take), [(0, 2.4)], [])
+
+    def heard(path: Path, speech: list, sfx: list) -> list[str]:
+        return [message for _, message in qc.check(path, speech, sfx)]
+
+    issues = heard(_wav_file(tmp_path / "clean.wav", take), [(0, 2.4)], [])
     assert not [i for i in issues if "jeda" in i or "klik" in i or "SFX" in i], issues
 
     clicky = take.astype(np.int32)
     clicky[round(1.2 * RATE)] = 30000  # in the pause
-    assert any("klik di 1.2" in i for i in qc.check(_wav_file(tmp_path / "c.wav", clicky), [], []))
+    assert any("klik di 1.2" in i for i in heard(_wav_file(tmp_path / "c.wav", clicky), [], []))
     consonant = take.astype(np.int32)
     consonant[round(0.5 * RATE) : round(0.5 * RATE) + 40 : 2] = 25000  # a hiss inside a word
-    issues = qc.check(_wav_file(tmp_path / "s.wav", consonant), [], [])
+    issues = heard(_wav_file(tmp_path / "s.wav", consonant), [], [])
     assert not [i for i in issues if "klik" in i], issues
 
     slow = np.frombuffer(_speech(("say", 1.0), ("", 1.2), ("say", 1.0))[44:], np.int16)
     loud = slow.astype(np.int32)
     loud[round(2.4 * RATE) : round(2.6 * RATE)] *= 3  # an SFX over the voice
-    issues = qc.check(
-        _wav_file(tmp_path / "bad.wav", np.clip(loud, -32767, 32767)), [(0, 3.2)], [2.4]
-    )
+    issues = heard(_wav_file(tmp_path / "bad.wav", np.clip(loud, -32767, 32767)), [(0, 3.2)], [2.4])
     assert any(i.startswith("jeda 1.") for i in issues), issues
     assert any("SFX di 2.4" in i for i in issues), issues
 
@@ -357,3 +362,26 @@ def test_antigravity_agent_writes_only_in_its_folder(tmp_path, monkeypatch):
     follow(json.dumps({"event": "result", "result": denied}))
     with pytest.raises(ReelcraftError, match="ditolak: write_file"):
         follow.result()
+
+
+def test_explainer_gates_report_like_a_reel(engine, monkeypatch):
+    from reelcraft.pipeline import qc as gates
+
+    with session_scope() as s:
+        project = Project(name="g", kind="explainer", topic="Apa saja", autopilot=True)
+        s.add(project)
+        s.flush()
+        pid = project.id
+    monkeypatch.setattr(qc, "check", lambda video, speech, sfx: [("click", "klik di 0.1 s")])
+    assert runner.run(pid) == "failed"  # a click fails the render, as before
+    client = TestClient(create_app())
+    reports = client.get(f"/api/v1/projects/{pid}/qc").json()
+    assert set(reports) == {"stills", "render"}
+    assert reports["stills"]["issues"][0]["check"] == "hook-too-short"  # "Halo dunia." is two words
+    assert not reports["stills"]["issues"][0]["fixable"]  # the agent revises, not auto-fix
+    [click] = reports["render"]["issues"]
+    assert (click["check"], click["severity"]) == ("click", "blocker")
+    with session_scope() as s:
+        assert "klik di 0.1 s" in (s.get(StepRun, (pid, "render")).error or "")
+    assert gates.run("script", project_dir(pid), kind="explainer") is None  # no reel gates
+    assert client.post(f"/api/v1/projects/{pid}/script/fix").status_code == 400

@@ -187,6 +187,8 @@ def _execute(
     status, error = "done", None
     with session_scope() as s:
         table = steps_of(s, project_id)
+        project = s.get(Project, project_id)
+        kind = project.kind if project else "reel"
     for i, step in enumerate(steps):
         with session_scope() as s:
             run = s.get(StepRun, (project_id, step))
@@ -201,8 +203,7 @@ def _execute(
         began = time.monotonic()
         try:
             table[step](ctx)
-            if table is STEPS:  # the gates check reel outputs
-                qc.gate(step, ctx.dir)
+            qc.gate(step, ctx.dir, kind)
         except Cancelled:
             status = "cancelled"
         except KeyboardInterrupt:

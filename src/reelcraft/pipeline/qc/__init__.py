@@ -11,7 +11,11 @@ from typing import Literal
 from reelcraft.core.errors import ReelcraftError
 
 Severity = Literal["blocker", "major", "minor"]
-GATES = ("script", "voice", "edit", "render")  # steps checked after they run
+# Steps checked after they run, per kind of project
+GATES: dict[str, tuple[str, ...]] = {
+    "reel": ("script", "voice", "edit", "render"),
+    "explainer": ("stills", "render"),
+}
 
 
 @dataclass
@@ -59,18 +63,19 @@ def load(project_dir: Path, step: str) -> Report | None:
     )
 
 
-def run(step: str, project_dir: Path, fix: bool = False) -> Report | None:
+def run(step: str, project_dir: Path, fix: bool = False, kind: str = "reel") -> Report | None:
     """Check a step's output and store the report; None for a step without a gate. With fix,
-    what can be repaired without a person (only the script, so far) is repaired first."""
-    from reelcraft.pipeline.qc import render, script, timeline, voice
+    what can be repaired without a person (only a reel's script, so far) is repaired first."""
+    from reelcraft.pipeline.qc import render, script, stills, timeline, voice
 
     gates: dict[str, Check] = {
         "script": script.check,
         "voice": voice.check,
         "edit": timeline.check,
-        "render": render.check,
+        "stills": stills.check,
+        "render": render.check,  # either kind: it checks what the project's files hold
     }
-    if step not in GATES:
+    if step not in GATES.get(kind, ()):
         return None
     fixes = script.fix(project_dir) if fix and step == "script" else []
     report = Report(step, gates[step](project_dir), fixes)
@@ -78,8 +83,8 @@ def run(step: str, project_dir: Path, fix: bool = False) -> Report | None:
     return report
 
 
-def gate(step: str, project_dir: Path) -> None:
+def gate(step: str, project_dir: Path, kind: str = "reel") -> None:
     """After a step in the pipeline: fix what can be fixed, check, stop on a blocker."""
-    report = run(step, project_dir, fix=True)
+    report = run(step, project_dir, fix=True, kind=kind)
     if report and report.blockers:
         raise ReelcraftError("QC: " + "; ".join(i.message for i in report.blockers))

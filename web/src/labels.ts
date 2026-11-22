@@ -22,8 +22,11 @@ export const STATUS_LABEL: Record<string, string> = {
   cancelled: 'cancelled',
 }
 
-// Steps with a quality gate (pipeline/qc GATES)
-export const QC_STEPS = ['script', 'voice', 'edit', 'render']
+// Steps with a quality gate, per kind of project (pipeline/qc GATES)
+export const QC_STEPS: Record<string, string[]> = {
+  reel: ['script', 'voice', 'edit', 'render'],
+  explainer: ['stills', 'render'],
+}
 
 // daisyUI badge color per QC severity
 export const SEVERITY_TONE: Record<string, string> = {

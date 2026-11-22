@@ -19,7 +19,7 @@ STORYBOARD, BRIEF, STILLS = "storyboard.json", "brief.md", "stills"
 NOTES = "notes.md"  # the agent's summary of its last storyboard run
 REVISION = "revision.txt"  # feedback waiting for the next storyboard run
 APPROVAL = "approved.txt"  # hash of the storyboard the user approved before voice + render
-QC = "qc.json"  # what the listening check found in the last render
+PROPS = "props.json"  # the render's timing: where narration and SFX are, for QC
 
 WATCH_SECONDS = 2.0
 # The engine ships in this repo; an installed wheel has no copy and needs the setting
