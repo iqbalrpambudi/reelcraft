@@ -130,12 +130,13 @@ def test_explainer_from_topic_to_render(engine, monkeypatch):
     steps = [s["step"] for s in client.get(f"{base}/steps").json()]
     assert steps == ["storyboard", "stills", "voice", "render"]
 
-    # A plain run stops before voice: it spends credits and needs the user's approval
+    # A plain run stops at the stills: voice waits for the user's approval
     client.post(f"{base}/run", json={})
     assert worker.run_next()
     status = {s["step"]: s for s in client.get(f"{base}/steps").json()}
-    assert status["stills"]["status"] == "done"
-    assert status["voice"]["status"] == "failed" and "disetujui" in status["voice"]["error"]
+    assert status["stills"]["status"] == "done" and status["voice"]["status"] == "pending"
+    again = client.post(f"{base}/run", json={})  # nothing to run before the approval
+    assert again.status_code == 400 and "disetujui" in again.json()["detail"]
     assert "tts" not in (engine / "pnpm.log").read_text()  # ElevenLabs is never called
     assert (engine / "key.log").read_text() == "''"  # nor could it be: no key reaches it
     assert "3D globe" in (engine / "prompts.log").read_text()
@@ -151,6 +152,14 @@ def test_explainer_from_topic_to_render(engine, monkeypatch):
     assert all(s["status"] == "done" for s in client.get(f"{base}/steps").json())
     assert (project_dir(pid) / OUTPUT).read_bytes() == b"mp4"
     assert client.get(f"{base}/explainer").json()["approved"]
+
+    # Rerunning the storyboard rewrites it, so the run stops at the stills for a new approval
+    client.post(f"{base}/run", json={"start": "storyboard"})
+    assert worker.run_next()
+    status = {s["step"]: s["status"] for s in client.get(f"{base}/steps").json()}
+    assert status["stills"] == "done" and status["voice"] == "pending"
+    assert client.post(f"{base}/explainer/approve").status_code == 202
+    assert worker.run_next()
 
     # Feedback goes to Claude as a revision; the changed storyboard needs a new approval
     assert client.post(f"{base}/explainer/revise", json={"note": " "}).status_code == 400

@@ -48,6 +48,8 @@ Satu setting **AI model** dipakai untuk semua tugas: naskah, ide, deskripsi scen
 
 ## 4. Membuat video
 
+Ada dua jenis project, dipilih saat membuat project: **Reel** dipotong dari footage, **Explainer** dianimasikan oleh engine `claude-video/`. Langkah di bawah untuk reel; explainer ada di bagian berikutnya.
+
 1. **Buat project** di halaman depan.
 2. **Ambil media**: tempel URL video (YouTube, dll.), path file, atau unggah. Atau pakai **Cari footage**: satu pencarian ke YouTube, Pexels, Pixabay, dan Archive.org, dengan filter durasi dan *lisensi bebas* (public domain, CC BY, CC BY-SA: boleh diedit dan dimonetisasi). Centang beberapa hasil lalu **Impor**.
 3. **Naskah**: isi *topik*, pilih *template* gaya pembuka (auto, kenapa, proses, fakta, bebas), tambahkan instruksi bila perlu, dan pilih musik latar.
@@ -67,6 +69,13 @@ Satu setting **AI model** dipakai untuk semua tugas: naskah, ide, deskripsi scen
 Klik kartu step untuk melihat dan mengubah hasilnya: edit naskah, putar suara per kalimat, ubah urutan klip, putar pratinjau. **Jalankan ulang dari sini** mengulang step itu dan semua sesudahnya. **Pratinjau** menjalankan sampai pratinjau saja, untuk mengecek potongan sebelum render penuh.
 
 Musik latar: taruh file audio di `~/.reelcraft/music/<mood>/`, misalnya `~/.reelcraft/music/santai/lagu.mp3`. Setiap folder menjadi satu pilihan mood. Tampilan subtitle, background (smart: crop otomatis ke subjek, blur, cover, atau warna); crop smart per klip bisa dikoreksi di segmen Susun klip (Focus dan Crop), watermark, dan model whisper diatur di Settings.
+
+### Explainer
+
+1. **Buat project** dengan jenis *Explainer (animated)*.
+2. **Storyboard**: isi topik, pilih gaya (globe, geo-map, papercut, dll.), tambahkan instruksi bila perlu, lalu **Save & write storyboard**. AI model (harus `claude-code:*` atau `antigravity:*`) meriset fakta, menulis naskah dan storyboard, lalu membuat stills.
+3. **Stills & approval**: periksa narasi per scene dan key frame. Minta perubahan lewat **Revise**, atau klik **Approve & render**.
+4. Setelah disetujui, suara (Gemini, satu take) dibuat lalu video dirender dan dicek QC dengar: jeda panjang, SFX lebih keras dari narator, klik, dan loudness. **Run** melanjutkan dari step yang belum selesai, tetapi tidak pernah melewati stills yang belum disetujui. Storyboard yang ditulis ulang perlu disetujui lagi.
 
 ### QC (kontrol kualitas)
 

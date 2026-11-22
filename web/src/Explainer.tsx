@@ -28,14 +28,20 @@ export function ExplainerBrief({
     api.GET('/api/v1/explainer-styles').then(({ data }) => setStyles(data ?? {}))
   }, [])
 
+  // The brief only feeds the storyboard: saving it means writing a new one
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     const { data, error } = await api.PATCH('/api/v1/projects/{project_id}', {
       params: { path },
       body: brief,
     })
-    if (data) onProject(data)
-    setStatus(error ? errorMessage(error) : 'Saved. Run the project to have the AI write it.')
+    if (error) return setStatus(errorMessage(error))
+    onProject(data)
+    const queued = await api.POST('/api/v1/projects/{project_id}/run', {
+      params: { path },
+      body: { start: 'storyboard', end: 'stills' },
+    })
+    setStatus(queued.error ? errorMessage(queued.error) : 'Saved. The AI is writing the storyboard.')
   }
 
   const revise = async (e: React.FormEvent) => {
@@ -100,7 +106,7 @@ export function ExplainerBrief({
           />
         </fieldset>
         <button type="submit" className="btn" disabled={disabled}>
-          Save brief
+          Save & write storyboard
         </button>
       </form>
 

@@ -9,6 +9,7 @@ from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import qc
 from reelcraft.pipeline.context import Cancelled, Listener, StepContext
 from reelcraft.pipeline.steps import analyze, edit, ingest, render, script, tag, voice
+from reelcraft.pipeline.steps.explainer import engine as explainer_engine
 from reelcraft.pipeline.steps.explainer import render as explainer_render
 from reelcraft.pipeline.steps.explainer import stills, storyboard
 from reelcraft.pipeline.steps.explainer import voice as explainer_voice
@@ -30,7 +31,8 @@ STEPS: StepTable = {
     "preview": render.preview,
     "render": render.run,
 }
-# Explainer projects: the claude-video engine; voice runs only on an approved storyboard
+# Explainer projects: the claude-video engine; voice runs only on an approved storyboard, so
+# runs stop at the stills until then (`_checkpoint`)
 EXPLAINER_STEPS: StepTable = {
     "storyboard": storyboard.run,
     "stills": stills.run,
@@ -85,7 +87,25 @@ def plan(session: Session, project_id: str, start: str | None, end: str | None) 
     first, last = names.index(start), names.index(end or names[-1])
     if first > last:
         raise ReelcraftError(f"Step {start} ada setelah {end}")
+    stop = _checkpoint(session, project_id, start)
+    if stop:
+        if first > names.index(stop):
+            raise ReelcraftError("Storyboard belum disetujui. Cek stills lalu klik Approve.")
+        last = min(last, names.index(stop))
     return names[first : last + 1]
+
+
+def _checkpoint(session: Session, project_id: str, start: str) -> str | None:
+    """The last step a run may reach before the user approves: the stills of an explainer
+    whose storyboard isn't approved, or that this run rewrites. Autopilot has no checkpoint."""
+    project = session.get(Project, project_id)
+    if not project or project.kind != "explainer" or project.autopilot:
+        return None
+    folder = project_dir(project_id)
+    board, approval = folder / explainer_engine.STORYBOARD, folder / explainer_engine.APPROVAL
+    if start == "storyboard" or not explainer_engine.approved(approval, board):
+        return "stills"
+    return None
 
 
 BUSY = ("reserved", "queued", "running")

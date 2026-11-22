@@ -126,19 +126,14 @@ export function ProjectPage() {
           <button type="button" className="btn btn-outline btn-error" onClick={cancel}>
             Cancel
           </button>
-        ) : isExplainer ? (
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => run('storyboard', 'stills')}
-          >
-            Generate storyboard
-          </button>
         ) : (
+          // Run goes as far as it may: an explainer stops at the stills until they're approved
           <div className="flex gap-2">
-            <button type="button" className="btn" onClick={() => run(previewFrom, 'preview')}>
-              Preview
-            </button>
+            {!isExplainer && (
+              <button type="button" className="btn" onClick={() => run(previewFrom, 'preview')}>
+                Preview
+              </button>
+            )}
             <button type="button" className="btn btn-primary" onClick={() => run()}>
               Run
             </button>
