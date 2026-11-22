@@ -95,5 +95,5 @@ Disusun dari [PRODUCT.md](PRODUCT.md): satu channel, kualitas konsisten, Autopil
 - [x] Episode Autopilot mengisi slot hanya setelah disetujui; tolak dengan catatan untuk diperbaiki
 
 ### v1.4 Standar kualitas sebagai QC
-- [ ] Standar kualitas di PRODUCT.md sebagai pemeriksaan QC untuk kedua format
+- [x] Standar kualitas di PRODUCT.md sebagai pemeriksaan QC untuk kedua format (ADR 0015)
 - [x] QC explainer tampil di laporan yang sama dengan reel: gate `stills` (narasi storyboard) dan `render` (file + dengar)

@@ -1,6 +1,7 @@
 import os
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -98,6 +99,10 @@ def offline_script_and_voice(monkeypatch) -> None:
         script, "configured_model", lambda: TestModel(custom_output_args=FAKE_SCRIPT)
     )
     monkeypatch.setattr(voice, "synthesize", lambda text: _wav(b"\0\0" * 24_000))
+    # Silence fails the listening check; its own tests call it directly
+    from reelcraft.pipeline.qc import render as render_gate
+
+    monkeypatch.setattr(render_gate, "listen", SimpleNamespace(check=lambda video, speech, sfx: []))
 
     def heard(audio, model, report) -> list[Word]:
         words = ["halo", "semua", "ini", "scene", "kedua"]

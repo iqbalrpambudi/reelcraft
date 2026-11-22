@@ -100,7 +100,6 @@ def voice(monkeypatch) -> dict[str, list[Word]]:
 
     monkeypatch.setattr(voice_step, "synthesize", synthesize)
     monkeypatch.setattr(voice_step, "transcribe", lambda audio, model, report: calls["heard"])
-    monkeypatch.setattr(qc, "check", lambda video, speech, sfx: [])  # the fake mp4 has no sound
     monkeypatch.setattr(render_gate, "probe", lambda path: VideoInfo(40.0, 1080, 1920, 30.0))
     return calls
 
@@ -372,7 +371,8 @@ def test_explainer_gates_report_like_a_reel(engine, monkeypatch):
         s.add(project)
         s.flush()
         pid = project.id
-    monkeypatch.setattr(qc, "check", lambda video, speech, sfx: [("click", "klik di 0.1 s")])
+    click = lambda video, speech, sfx: [("click", "klik di 0.1 s")]  # noqa: E731
+    monkeypatch.setattr(render_gate.listen, "check", click)
     assert runner.run(pid) == "failed"  # a click fails the render, as before
     client = TestClient(create_app())
     reports = client.get(f"/api/v1/projects/{pid}/qc").json()

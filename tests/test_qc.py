@@ -115,7 +115,9 @@ def test_reports_after_a_run_and_fix_from_api_and_cli(sample_video):
     base = f"/api/v1/projects/{pid}"
     reports = client.get(f"{base}/qc").json()
     assert set(reports) == set(qc.GATES["reel"]) and all(reports.values())
-    assert reports["render"]["issues"] == []
+    # The 1 s sample is far from a reel's length, and the test channel has no branding
+    found = {i["check"]: i["severity"] for i in reports["render"]["issues"]}
+    assert found == {"length": "major", "no-watermark": "minor", "no-subscribe": "minor"}
 
     client.put(f"{base}/script", json={"text": f"# T\n\nNarasi: halo kamu semua\n\n{LONG}\n"})
     fresh = client.get(f"{base}/qc").json()["script"]
@@ -127,3 +129,27 @@ def test_reports_after_a_run_and_fix_from_api_and_cli(sample_video):
     out = CliRunner().invoke(app, ["qc", pid[:8], "--fix"])
     assert out.exit_code == 0, out.output
     assert "Tidak ada yang perlu diperbaiki" in out.output and "voice  belum" not in out.output
+
+
+def test_quality_bar_hook_and_sources(tmp_path, monkeypatch):
+    from reelcraft.media.probe import VideoInfo
+    from reelcraft.pipeline.qc import render as render_gate
+    from reelcraft.pipeline.qc import stills as stills_gate
+
+    monkeypatch.setattr(render_gate, "probe", lambda path: VideoInfo(50.0, 1080, 1920, 30.0))
+    (tmp_path / "voice.json").write_text(
+        json.dumps({"duration": 50, "segments": [{"start": 1.2, "end": 3.0, "words": []}]})
+    )
+    assert "late-hook" in {i.check for i in render_gate.check(tmp_path)}  # a second of nothing
+
+    sfx = [{"from": 0}, {"from": 30}]  # two in one scene
+    props = {"fps": 30, "narrationIntervals": [[0, 60]], "scenes": [{"sfx": sfx}]}
+    (tmp_path / "props.json").write_text(json.dumps(props))
+    board = {"scenes": [{"narration": "Kenapa kota ini selalu macet setiap sore?"}]}
+    (tmp_path / "storyboard.json").write_text(json.dumps(board))
+    assert {i.check for i in render_gate.check(tmp_path)} == {"sfx-count"}
+
+    (tmp_path / "brief.md").write_text("# Macet\n\nFakta tanpa sumber.\n")
+    assert "no-sources" in {i.check for i in stills_gate.check(tmp_path)}
+    (tmp_path / "brief.md").write_text("Sumber: https://www.openstreetmap.org/way/1\n")
+    assert "no-sources" not in {i.check for i in stills_gate.check(tmp_path)}

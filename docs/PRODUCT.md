@@ -117,5 +117,4 @@ Halaman per step (stepper) tetap ada untuk detail dan perbaikan, tapi bukan alur
 | Settings dikelompokkan per format (Explainer, Autopilot) | dikelompokkan per fungsi (AI, Suara, Branding, Channel) |
 | Autopilot langsung tayang, explainer Autopilot dianggap disetujui | episode Autopilot masuk antrean tinjau sebelum mengisi slot |
 | Tinjau tersebar (stepper, Jobs, Approve) | satu halaman Tinjau |
-| QC penuh hanya untuk reel; explainer hanya QC audio | standar kualitas kedua format sebagai pemeriksaan QC |
 | Teks UI masih menyebut kredit ElevenLabs | suara explainer sudah Gemini (ADR 0011) |

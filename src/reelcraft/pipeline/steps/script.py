@@ -15,7 +15,7 @@ from reelcraft.storage.models import Media, Project, Scene
 
 log = structlog.get_logger(__name__)
 
-SECONDS = 40  # narration length aimed for
+SECONDS = 50  # narration length aimed for: inside the reel standard (qc.render.REEL_SECONDS)
 SEC_PER_LINE = 4.5  # one picked shot per spoken line
 LINES = round(SECONDS / SEC_PER_LINE)
 LONG_ENOUGH = 2.5  # a shot that can carry one line without a second cut

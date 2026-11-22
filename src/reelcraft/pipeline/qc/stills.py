@@ -6,7 +6,7 @@ from pathlib import Path
 
 from reelcraft.pipeline.qc import Issue
 from reelcraft.pipeline.qc.script import narration
-from reelcraft.pipeline.steps.explainer.engine import STORYBOARD
+from reelcraft.pipeline.steps.explainer.engine import BRIEF, STORYBOARD
 
 
 def check(project_dir: Path) -> list[Issue]:
@@ -15,4 +15,9 @@ def check(project_dir: Path) -> list[Issue]:
     lines = [s.get("narration", "").strip() for s in scenes]
     if not any(lines):
         return [Issue("storyboard-empty", "blocker", "Storyboard tanpa narasi.")]
-    return narration(lines, fixable=False)
+    issues = narration(lines, fixable=False)
+    brief = project_dir / BRIEF
+    # Facts, numbers and names come from sources the agent opened and links in the brief
+    if not (brief.is_file() and "http" in brief.read_text()):
+        issues.append(Issue("no-sources", "major", "Brief tanpa tautan sumber untuk faktanya."))
+    return issues
