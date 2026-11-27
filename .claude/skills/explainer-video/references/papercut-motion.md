@@ -32,7 +32,7 @@
    `t`/`useSteppedSceneFrame()` outside the canvas.
 3. **Register** it in `COMPONENTS` in `src/elements/registry.tsx`.
 4. **Document** it in `element-catalog.md` (props, when to use, example JSON).
-5. **Verify**: add a scene using it to `projects/example-2d` (or `example-3d`), then `pnpm validate`, `pnpm props`,
+5. **Verify**: add a scene using it to a scratch project (delete it after), then `pnpm validate`, `pnpm props`,
    `pnpm stills <slug> --scene <id>`, and look at the stills. `pnpm typecheck` must pass.
 
 ## Adding an icon

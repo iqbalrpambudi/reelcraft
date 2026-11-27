@@ -64,8 +64,7 @@ in `references/element-catalog.md` read only the elements of your style):
 - **Facts**: the storyboard adds none. Headlines, tags, labels and numbers on screen come from `## Sources` too.
 
 ### Mini-city style (3D city explainer)
-When the style is `mini-city` (or the user asks for the 3D city / "kayak video LRT" look; theme example:
-`projects/example-city/`).
+When the style is `mini-city` (or the user asks for the 3D city / "kayak video LRT" look).
 Theme (fixed):
 - Every scene: `mode: "3d"`, first element `city-3d` (same `layout`), `transitionOut: "cut"`. No paper elements.
 - Hook + ending: `headline` `align: "center"`, with the topic as `tag` (same `size` as every other scene).
@@ -81,11 +80,10 @@ synced with `enterAt: "text:<word>"`, `marks` for areas, `routes` for flows. Sho
   railways and stations). Use landmark/station names as `labels`. When re-running `pnpm map` on an existing project, pass
   the same points and radius (they set the map centre, so all storyboard coordinates depend on them); record the exact
   command in the brief. Say in the brief which facts
-  come from OSM and which are your analysis. Example: `projects/bukit-raya-macet/`.
+  come from OSM and which are your analysis.
 
 ### Geo-map style (satellite map explainer)
-When the style is `geo-map` (countries, flags, "negara mana…", rankings on a map; theme example:
-`projects/eropa-bendera-salib/`). Theme: the satellite map, flags, one-word captions, the rules below. Free: which
+When the style is `geo-map` (countries, flags, "negara mana…", rankings on a map). Theme: the satellite map, flags, one-word captions, the rules below. Free: which
 countries and in what order, the camera's path, pins and how each scene frames its subject.
 - Data step (3): `pnpm geo <slug> --bbox … --wide … --countries …` with every country the story touches (bbox = the region
   the camera visits; `--wide` a much larger box so whole-continent 9:16 views have no empty edges). Record the command in the brief.
@@ -96,8 +94,7 @@ countries and in what order, the camera's path, pins and how each scene frames i
 - Fact-check every claim (dates, "oldest", percentages) and note the sources in the brief.
 
 ### Paper-cut style (2D layered paper explainer)
-When the theme is `paper-cut` (how things work, lists, comparisons, numbers, everyday science; theme example:
-`projects/demo/`, except its `diorama-3d` scene). Theme: torn paper cards and icons on a paper background, stop-motion on twos, the 2D paper elements
+When the theme is `paper-cut` (how things work, lists, comparisons, numbers, everyday science). Theme: torn paper cards and icons on a paper background, stop-motion on twos, the 2D paper elements
 (`title-card`, `text-block`, `icon-pop`, `icon-row`, `character`, `list-reveal`, `bar-chart`, `number-counter`,
 `compare`, `quote`, `sticker`, `cta-end`). Free: which elements and in what order.
 - `"style"`: one of `kraft-warm` (warm, handmade; default), `pastel-kids` (playful, light topics), `bold-editorial`
@@ -109,7 +106,7 @@ When the theme is `paper-cut` (how things work, lists, comparisons, numbers, eve
 
 ### Globe-map style (3D globe explainer)
 For world-spanning stories (countries far apart, "negara mana saja…", moves, routes), use `globe-map` instead of
-`world-map`, style `geo-map` (theme example: `projects/example-globe/`). Theme: the globe is the stage of every scene,
+`world-map`, style `geo-map`. Theme: the globe is the stage of every scene,
 white headline on top, one-word captions, the rules below. Free: the country colors, labels, routes and stops, and the
 camera's journey (angles, `bearing`, how close each scene goes).
 - Data step (3): `pnpm geo <slug> --countries … --places … --route …` (no `--bbox`). **Every coordinate comes from there**:
@@ -131,8 +128,7 @@ camera's journey (angles, `bearing`, how close each scene goes).
 - Tiles come from NASA GIBS at render time (network needed).
 
 ### Dark-mystery style (2D vector riddle / mystery)
-When the style is `dark-mystery` (riddles, unsolved cases, creepy facts; flat vector explainer look, but dark; theme
-example: `projects/example-dark-mystery/`).
+When the style is `dark-mystery` (riddles, unsolved cases, creepy facts; flat vector explainer look, but dark).
 
 Theme (fixed, every video):
 - Night, flat 2D vector, the preset's palette only (the schema rejects other colors), one light source per place,

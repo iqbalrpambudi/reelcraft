@@ -6,7 +6,6 @@ Props schemas: `src/elements/schemas.ts`. Components: `src/elements/*.tsx`. `col
 `star heart check cross bulb coin clock person team house leaf tree cloud sun drop phone chat rocket bolt chart-up
 chart-down warning globe book gift target lock bell cart money search shield trophy calendar planet boat arrow match balloon`
 
-Visual references: `public/projects/example-2d/stills/` and `public/projects/example-3d/stills/` (run `pnpm stills example-2d` to refresh).
 
 ---
 

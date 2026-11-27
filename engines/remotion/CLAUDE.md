@@ -23,7 +23,7 @@ bash scripts/setup.sh             # check node/pnpm/ffmpeg, pnpm install
 pnpm typecheck                    # tsc --noEmit (TypeScript 7)
 ```
 There is no unit test suite. Verify changes visually: `pnpm props <slug> && pnpm stills <slug>` and read the PNGs.
-`projects/example-2d`, `projects/example-3d`, `projects/example-city` (mini-city) `projects/example-dark-mystery` (dark-mystery) `projects/example-mystery-kit` (dark-mystery built sets + drawn props) `projects/eropa-bendera-salib` (geo-map, world-map) and `projects/example-globe` (geo-map, globe-map; tiles need network) exercise every element and 3D world; use them as regression checks.
+No example projects ship: check a change on a scratch project copied from `projects/_template/`, then delete it.
 
 ## Data flow
 ```

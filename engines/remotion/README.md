@@ -24,12 +24,6 @@ Gambar/logo: taruh di `public/assets/images/` lalu sebutkan di brief.
 3D: `globe` (globe 3D, rute) · `mini-city` (kota mini 3D dari OpenStreetMap). Tema `2d-flat` digambar engine Anicraft.
 Lihat `.claude/skills/explainer-video/references/style-presets.md`.
 
-## Contoh
-- `projects/eropa-bendera-salib`: peta satelit (geo-map + world-map)
-- `projects/example-globe`: globe 3D, negara yang memindahkan ibu kota (geo-map + globe-map)
-- `projects/example-dark-mystery`: teka-teki 2D gelap (dark-mystery)
-- `projects/example-city`: kota mini 3D (mini-city)
-
-Lihat preview: `pnpm props <slug> && pnpm stills <slug>`. Render draft: `pnpm render <slug> --draft`.
+Project baru: salin `projects/_template/`. Lihat preview: `pnpm props <slug> && pnpm stills <slug>`. Render draft: `pnpm render <slug> --draft`.
 
 Catatan lisensi: Remotion gratis untuk individu dan perusahaan ≤ 3 orang; di atas itu butuh company license (remotion.pro).

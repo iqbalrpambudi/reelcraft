@@ -92,6 +92,3 @@ volume 0.3–0.6 sits 10–20 dB under the Gemini voice (the render QC flags an 
 `small bright bell ding`. The paper sounds (`quick paper swipe whoosh`, `soft cardboard pop`, `paper tearing quickly`)
 belong to the old papercut presets; don't use them.
 
-## Full example
-One per style: `projects/eropa-bendera-salib/` (geo-map, world-map), `projects/example-globe/` (geo-map, globe-map),
-`projects/example-dark-mystery/` (dark-mystery), `projects/example-city/` (mini-city).
