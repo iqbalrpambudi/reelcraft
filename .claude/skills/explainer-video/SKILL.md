@@ -142,8 +142,9 @@ When the style is `dark-mystery` (riddles, unsolved cases, creepy facts; flat ve
 Theme (fixed, every video):
 - Night, flat 2D vector, the preset's palette only (the schema rejects other colors), one light source per place,
   silhouettes for the unknown, a moving camera, small clue popups, eerie not gory.
-- Every scene is a `mystery-set` (`slot: "full"`, `background: {"type": "none"}`) showing a place, with the scene's clue
-  on its hero surface or in a `clue` popup.
+- Every scene is a `mystery-set` (`slot: "full"`, `background: {"type": "none"}`) showing a place, or a `custom`
+  scene. **The picture tells the beat**: what happens is drawn (a prop, a person doing it, a mark on it), not written on
+  a card. Most scenes carry no text but the captions.
 
 Free (yours, new for every video): **the places and what is in them.** Build each place with `set` and draw its objects
 as `props` (element-catalog.md "mystery-set"): where does *this* story happen? A metro platform, a motel corridor, a
@@ -157,14 +158,24 @@ followed, `crash-zoom` on the reveal, `tilt-up` up a tower). The five
 ready `place`s are a fallback, not the default: at most one scene per video may use one. Vary the framing: wide places,
 close-ups of one object (a phone filling the frame, a door handle), a view from above, a view through a window.
 - People (`figures`) are who the case is about: silhouettes for the unknown and the faceless (`eyes` only for the unknown
-  one), `look: "lit"` with a face for someone the viewer should recognise and feel for.
+  one), `look: "lit"` with a face for someone the viewer should recognise and feel for. They act out the narration:
+  `point` at the thing, `walk` across with `toX`, `back` at a desk or a screen, two facing each other (`flip`). Keep
+  their feet inside x 12–88 % (never cut by the frame edge); a crowd is 3–5 figures at sizes 0.6–0.9 for depth.
+- Screens and surfaces: a `hero` surface (`show`) or a drawn TV/monitor only where the story is about one, at most 2
+  scenes per video and never two in a row. A story about a video is not a reason for a screen in every scene: show where
+  it was made, who watched it, what was in it (drawn as the place itself).
+- **Draw, don't reuse.** Your own props are the look of this video: 4–7 per set, each one specific to the story (the
+  cassette tape with its label, the studio's mixing desk, the concert hall seats), with motion where it would move.
+  For the 1–2 key moments (the hook, the reveal) write a `custom` scene from scratch (element-catalog.md "custom"):
+  a close-up, a transformation, something no set can do. Its kit has `Figure` (the same people), `tone`/`mix`/`INK`
+  (the palette) and `drift`.
 - Keep the clue and the people between y 15 and 68 %: the captions sit at 71–81 %.
-- Minimal text: big text only for the hook (`title-card`, size `m`) and the answer or ending (`clue` `stamp`). Everything
-  else is a small `clue` popup (typed `note`, `polaroid`, `redacted`, `magnifier`), a `pins` tag or the hero surface's
-  `show.text` (≤ 4 words), entering when the narration names it. Draw what is named: a `marks` circle on the poster when
+- Minimal text: big text only for the hook (`title-card`, size `m`) and the answer or ending (`clue` `stamp`). Small
+  `clue` popups (typed `note`, `polaroid`, `redacted`, `magnifier`) only for a clue that is a quote, date or name the
+  picture can't show: **at most 3 per video**, entering when the narration names it. Draw what is named: a `marks` circle on the poster when
   the poster is mentioned, a pin and string for each place, rune `glyphs` for an unreadable book.
-- Story shape (theme): **hook** (title-card with `kicker` "Teka-teki #N" / "Kasus #N" over a set) → **clues**, one
-  per scene, each a `clue` popup labelled "Petunjuk 1/2/3" or a clue on the hero surface → for riddles a **"tebak dulu"
+- Story shape (theme): **hook** (title-card with `kicker` "Teka-teki #N" / "Kasus #N" over a set or a custom scene) →
+  **clues**, one per scene, each shown in the picture (labelled "Petunjuk N" only when it is a popup) → for riddles a **"tebak dulu"
   pause** (`number-counter` from 5 to 0, `hold` ~1 s) → **reveal** (`clue` `stamp` or `redacted` lifting on the answer
   word) → **CTA** asking for comments (`cta-end` above the caption band, e.g. `{"x":5,"y":53,"w":90,"h":11}`).
 - Colours carry meaning: `highlight`/`accent3` amber = clue, `accent` red = danger/wrong, `accent2` teal = answer/right.

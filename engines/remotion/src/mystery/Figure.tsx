@@ -1,7 +1,7 @@
-// People in a dark-mystery set, drawn like flat stock-vector characters: a big head (about 6.5 heads tall), hair as one
+// People in a dark-mystery set, drawn like flat stock-vector characters: a big head (about 5 heads tall), hair as one
 // shape with a fringe, a face with ears, brows, nose and blush, a T-shirt with flared short sleeves (or a trench coat, a
 // hoodie), thin skin arms with mitten hands, straight trousers and flat shoes. No outlines. The same shapes painted in
-// one dark color make the silhouette. Feet at y 0, top of the head at y -520; seen from the front, the side (walking,
+// one dark color make the silhouette. Feet at y 0, top of the head at y -TALL; seen from the front, the side (walking,
 // in profile) or the back (at a desk).
 import React from "react";
 import { interpolate } from "remotion";
@@ -96,8 +96,15 @@ const SHIRT_SIDE = "M-24,-428 C-34,-400 -32,-340 -28,-298 L30,-298 C36,-340 36,-
 const COAT_SIDE =
   "M-26,-430 C-36,-400 -36,-340 -36,-300 L-48,-140 L40,-140 L32,-300 C38,-340 38,-400 24,-430 Q0,-438 -26,-430 Z";
 
-// The head is drawn a size up from the chin: these characters have big heads
-const HEAD = "translate(0 -446) scale(1.2) translate(0 446)";
+// Proportions of a flat explainer character, about 5 heads tall: the body is drawn 12 % wider (WIDE), the upper body
+// sits LIFT lower on shorter legs (UP), and the head is drawn a size up from the chin (HEAD, evenly 1.35 after WIDE).
+const WIDE = 1.12;
+const LIFT = 40;
+const UP = `translate(0 ${LIFT})`;
+const HEAD_SCALE = 1.35;
+const HEAD = `translate(0 -446) scale(${HEAD_SCALE / WIDE} ${HEAD_SCALE}) translate(0 446)`;
+/** Top of the head above the feet, in body units (a figure `h` px tall is scaled by h / TALL). */
+const TALL = 446 + 74 * HEAD_SCALE - LIFT;
 const FACE =
   "M-24,-488 C-25,-466 -18,-448 -4,-444 Q0,-443 4,-444 C18,-448 25,-466 24,-488 C23,-510 12,-520 0,-520 C-12,-520 -23,-510 -24,-488 Z";
 const FACE_SIDE =
@@ -244,14 +251,14 @@ const rig = (pose: FigurePose, phase: number): { arms: Pt[][]; legs: Pt[][] } =>
     const arm = (q: number): Pt[] => {
       const a = 0.42 * Math.sin(q);
       const sh: Pt = [0, -414];
-      const el = along(sh, a, 86);
-      return [sh, el, along(el, a + 0.3 + 0.15 * Math.sin(q), 80)];
+      const el = along(sh, a, 80);
+      return [sh, el, along(el, a + 0.3 + 0.15 * Math.sin(q), 70)];
     };
     const leg = (q: number): Pt[] => {
       const th = 0.38 * Math.sin(q);
-      const hip: Pt = [0, -272];
-      const knee = along(hip, th, 124);
-      return [hip, knee, along(knee, th - (0.06 + 0.42 * Math.max(0, -Math.cos(q))), 118)];
+      const hip: Pt = [0, -272 + LIFT];
+      const knee = along(hip, th, 104);
+      return [hip, knee, along(knee, th - (0.06 + 0.42 * Math.max(0, -Math.cos(q))), 100)];
     };
     return { arms: [arm(p + Math.PI), arm(p)], legs: [leg(p), leg(p + Math.PI)] };
   }
@@ -264,27 +271,27 @@ const rig = (pose: FigurePose, phase: number): { arms: Pt[][]; legs: Pt[][] } =>
         ]
       : [
           [48, -414],
-          [66, -336],
-          [62, -258],
+          [66, -340],
+          [62, -272],
         ];
   return {
     arms: [
       [
         [-48, -414],
-        [-66, -336],
-        [-62, -258],
+        [-66, -340],
+        [-62, -272],
       ],
       right,
     ],
     legs: [
       [
-        [-22, -280],
-        [-28, -130],
+        [-22, -280 + LIFT],
+        [-28, -115],
         [-34, -24],
       ],
       [
-        [22, -280],
-        [28, -130],
+        [22, -280 + LIFT],
+        [28, -115],
         [34, -24],
       ],
     ],
@@ -340,11 +347,16 @@ const Body: React.FC<BodyProps> = (props) => {
   const shade = (c: string, k: number) => (lit ? mix(c, "#000000", k) : c);
   const top = paint("top");
   return (
-    <g>
-      {side && <Arm pts={arms[0]} long={long} paint={paint} />}
+    <g transform={`scale(${WIDE} 1)`}>
+      {side && (
+        <g transform={UP}>
+          <Arm pts={arms[0]} long={long} paint={paint} />
+        </g>
+      )}
       {legs.map((pts, i) => (
         <Leg key={i} pts={pts} toe={side ? 1 : i ? 1 : -1} paint={paint} />
       ))}
+      <g transform={UP}>
       {!side && <path d="M-46,-304 L46,-304 L44,-266 L-44,-266 Z" fill={paint("bottom")} />}
       {/* long hair and a hijab's drape fall behind the shoulders */}
       {hair && (
@@ -410,6 +422,7 @@ const Body: React.FC<BodyProps> = (props) => {
         {kind === "detective" && FEDORA(side, top, lit ? shade(top, 0.35) : null)}
         {lit && <Face side={side} expression={lit.expression} skin={lit.skin} />}
       </g>
+      </g>
     </g>
   );
 };
@@ -468,7 +481,7 @@ export const Figure: React.FC<FigureProps> = ({
   const phase = t / 4.2;
   const bob = walking ? -Math.abs(Math.cos(phase)) * 6 : 0;
   const breath = pose === "walk" ? 1 : 1 + Math.sin(t / 18) * 0.006;
-  const k = h / 520;
+  const k = h / TALL;
   const opacity = interpolate(t, [0, 10], [0, 1], { extrapolateRight: "clamp" });
   const rimSide = side * facing; // in the figure's own (possibly flipped) coordinates
   const solid =
@@ -518,8 +531,8 @@ export const Figure: React.FC<FigureProps> = ({
           <g>
             {(pose === "walk" || pose === "side" ? [12] : [-9, 9]).map((ex) => (
               <g key={ex}>
-                <circle cx={ex * 1.2} cy={-490} r={12} fill={rim} opacity={0.35} />
-                <circle cx={ex * 1.2} cy={-490} r={4.2} fill="#fff6dc" />
+                <circle cx={ex * HEAD_SCALE} cy={LIFT - 446 - 44 * HEAD_SCALE} r={12} fill={rim} opacity={0.35} />
+                <circle cx={ex * HEAD_SCALE} cy={LIFT - 446 - 44 * HEAD_SCALE} r={4.2} fill="#fff6dc" />
               </g>
             ))}
           </g>

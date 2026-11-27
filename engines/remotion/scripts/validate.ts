@@ -89,6 +89,27 @@ for (const scene of sb.scenes) {
   }
 }
 
+// dark-mystery: the picture tells the beat, not cards and screens in every scene
+if (sb.style === "dark-mystery") {
+  const clues = sb.scenes.flatMap((sc) => sc.elements.filter((e) => e.type === "clue").map(() => sc.id));
+  if (clues.length > 3) errors.push(`${clues.length} clue popups (${clues.join(", ")}): at most 3 per video; draw the other clues in the set.`);
+  const screens = sb.scenes.map((sc) =>
+    sc.elements.some((e) => {
+      const p = e.props as { place?: string; set?: { hero?: { surface?: string } } };
+      return e.type === "mystery-set" && (p.place === "room" || p.set?.hero?.surface === "screen");
+    }),
+  );
+  if (screens.filter(Boolean).length > 2) errors.push(`${screens.filter(Boolean).length} scenes on a screen: at most 2 per video.`);
+  screens.forEach((on, i) => on && screens[i - 1] && errors.push(`[${sb.scenes[i].id}] a screen again right after [${sb.scenes[i - 1].id}]: change the place.`));
+  for (const sc of sb.scenes)
+    for (const e of sc.elements) {
+      const figs = e.type === "mystery-set" ? ((e.props as { figures?: { x: number; pose?: string }[] }).figures ?? []) : [];
+      figs.forEach((fig, i) => {
+        if (fig.pose !== "walk" && (fig.x < 12 || fig.x > 88)) errors.push(`[${sc.id}] figures[${i}] x ${fig.x}: cut by the frame edge; keep 12–88.`);
+      });
+    }
+}
+
 if (headlineSizes.size > 1) errors.push(`headline sizes differ between scenes (${[...headlineSizes].join(", ")}): use one size for the whole video.`);
 const routeWords = /\b(jalur|rute|route|rel|kereta|railway|train|penerbangan|flight|pelayaran|perjalanan)\b/i;
 if (sb.scenes.some((s) => s.elements.some((e) => e.type === "globe-map")) && !routeShown && sb.scenes.some((s) => routeWords.test(s.narration)))

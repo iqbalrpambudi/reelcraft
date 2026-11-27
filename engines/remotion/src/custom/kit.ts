@@ -12,6 +12,10 @@ export { tilt, useStyle } from "../lib/context";
 // the same edge + shadow as a CSS filter for your own SVG shapes
 export { Paper, PaperIcon } from "../paper/Paper";
 export { paperFilter } from "../paper/PaperDefs";
+// dark-mystery: the same people as mystery-set figures (feet at x, y; h px tall), and the night palette
+export { Figure } from "../mystery/Figure";
+export { tone } from "../mystery/kit";
+export { INK, mix } from "../mystery/places";
 export { FPS, HEIGHT, WIDTH } from "../lib/resolve";
 
 export type CustomSceneProps = {
