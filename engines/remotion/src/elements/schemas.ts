@@ -54,6 +54,19 @@ const MysteryBuild = z.object({
   hero: z.object({ x: Pct, y: Pct, w: z.number().min(5).max(100), h: z.number().min(3).max(100), surface: z.enum(["paper", "screen"]).default("paper"), rotate: z.number().min(-20).max(20).default(0) }).optional(),
   weather: z.enum(WEATHERS).default("dust"),
 });
+/** paper-set: one cut-paper layer of ready shapes, drawn edge to edge from `y` down (bleed included). */
+const PaperLayer = z.object({
+  /** hills, mountains, skyline (buildings with windows), trees (a row, standing on a strip of grass), clouds (only the
+   *  clouds, nothing below), waves (sea), ground (flat). */
+  kind: z.enum(["hills", "mountains", "skyline", "trees", "clouds", "waves", "ground"]),
+  /** Top edge of the shapes, % of the frame height. */
+  y: z.number().min(-10).max(100),
+  tone: Tone,
+  /** Parallax and shadow: 0.1 far (sky) … 1 the stage … 1.5 foreground. Later layers at the same depth go on top. */
+  depth: z.number().min(0.1).max(1.5),
+  /** Another outline of the same kind. */
+  seed: z.number().int().min(0).default(0),
+});
 /** world-map camera: frame some countries (country ids from geo.json), or a center [lon, lat] + degrees of longitude across the frame. */
 const GeoView = z.union([
   z.object({ fit: z.array(z.string()).min(1), pad: z.number().min(0).max(2).default(0.15) }),
@@ -375,6 +388,23 @@ export const ELEMENT_SCHEMAS = {
     /** Text color (palette key or CSS); a light color gets a dark glow, e.g. "#ffffff" over a globe in space. */
     color: Color.optional(),
   }),
+  "paper-set": z.object({
+    /** The sky or back wall behind everything (a gradient toward paper). */
+    sky: Tone.default("bg"),
+    sun: z.object({ x: Pct, y: Pct, kind: z.enum(["sun", "moon"]).default("sun"), tone: Tone.default("accent3") }).optional(),
+    /** Back to front: the land, city or sea, each layer a sheet of paper with its own shadow. */
+    layers: z.array(PaperLayer).min(1).max(8),
+    /** Objects drawn for this scene (a train, a station, a bridge): SVG shapes in token colors, as in mystery-set. */
+    props: z.array(MysteryProp).max(10).default([]),
+    /** Catalog icons placed in the set (x, y = top-left, % of the frame; size = % of the frame width). */
+    icons: z
+      .array(z.object({ icon: Icon, x: Pct, y: Pct, size: z.number().min(5).max(80), depth: z.number().min(0.1).max(1.5).default(1), color: Color.optional(), enterAt: TimeRef.optional() }))
+      .max(6)
+      .default([]),
+    camera: z.enum(CAMERA_MOVES).default("drift"),
+    /** Where the camera goes, % of the frame [x, y]. Default: the middle. */
+    focus: z.tuple([z.number(), z.number()]).optional(),
+  }),
   /** A scene the agent writes for this video: projects/<slug>/scenes/<scene>.tsx (default export, see src/custom/kit.ts). */
   custom: z.object({
     scene: z.string().regex(/^[\w-]+$/, "file name without .tsx, e.g. \"river-flood\""),
@@ -387,5 +417,5 @@ export type ElementType = keyof typeof ELEMENT_SCHEMAS;
 export const ELEMENT_TYPES = Object.keys(ELEMENT_SCHEMAS) as ElementType[];
 export const THREE_D_ELEMENTS: ElementType[] = ["diorama-3d", "object-3d", "city-3d"];
 /** Elements that fill the frame and must not get the stop-motion boil jitter. */
-export const STEADY_ELEMENTS: ElementType[] = [...THREE_D_ELEMENTS, "world-map", "globe-map", "mystery-set", "custom"];
+export const STEADY_ELEMENTS: ElementType[] = [...THREE_D_ELEMENTS, "world-map", "globe-map", "mystery-set", "paper-set", "custom"];
 export type ElementProps<T extends ElementType> = z.infer<(typeof ELEMENT_SCHEMAS)[T]>;

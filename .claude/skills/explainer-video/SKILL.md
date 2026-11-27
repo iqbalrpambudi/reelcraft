@@ -94,13 +94,22 @@ countries and in what order, the camera's path, pins and how each scene frames i
 - Fact-check every claim (dates, "oldest", percentages) and note the sources in the brief.
 
 ### Paper-cut style (2D layered paper explainer)
-When the theme is `paper-cut` (how things work, lists, comparisons, numbers, everyday science). Theme: torn paper cards and icons on a paper background, stop-motion on twos, the 2D paper elements
-(`title-card`, `text-block`, `icon-pop`, `icon-row`, `character`, `list-reveal`, `bar-chart`, `number-counter`,
-`compare`, `quote`, `sticker`, `cta-end`). Free: which elements and in what order.
+When the theme is `paper-cut` (how things work, lists, comparisons, numbers, everyday science). Theme: a layered
+cut-paper diorama, like a stop-motion paper set: sheets stacked in depth with shadows between them, the camera moving
+through them. Stop-motion on twos.
+- **Most scenes are a `paper-set`** (element-catalog.md): the place of the story (city, village, sea, station) built
+  from layers, with the subject drawn as a prop or placed as an icon. Text cards are not the picture; they sit on it.
+- On top of the set, at most one card: `title-card`/`headline` in `top`, or a `number-counter`, `icon-row`,
+  `list-reveal`, `bar-chart`, `compare` or `character` in `upper`/`center` when the scene is about that number or list.
+  A scene of cards only (no set) at most once or twice per video (a list, the CTA).
+- Change the set between scenes (a new place, another camera move); keep its palette.
+- Sets look richest in `kraft-warm` and `pastel-kids`. In `bold-editorial` and `vox-detective` `accent2` is near black:
+  build their sets from `paper2`, `muted` and `accent3` mixes, black only for one foreground sheet.
+- A key moment no element can draw: a `custom` scene built from `<Paper>` / `paperFilter` (element-catalog.md "custom").
 - `"style"`: one of `kraft-warm` (warm, handmade; default), `pastel-kids` (playful, light topics), `bold-editorial`
   (news, finance, tech) or `vox-detective` (investigation; `evidence-board` on `background: cork`). Never `night-diorama`.
 - 2D only: no `diorama-3d`, `object-3d`, `city-3d`, `globe-map` or `world-map` scenes.
-- Backgrounds `paper`, `layers`, `sunburst` or `clouds`; vary them between scenes, not inside one.
+- Scenes without a set: backgrounds `paper`, `layers`, `sunburst` or `clouds`.
 - One idea per scene, one hero element; a `headline`/`title-card` on top only when the hero doesn't say it already.
 - Overrides per `references/style-presets.md` ("Mapping a free-form style description").
 

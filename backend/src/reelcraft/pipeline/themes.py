@@ -34,8 +34,8 @@ THEMES: dict[str, Theme] = {
         "Paper cut",
         "2d",
         "remotion",
-        "a papercut preset: kraft-warm, pastel-kids, bold-editorial or vox-detective "
-        "(SKILL.md 'Paper-cut style')",
+        "a papercut preset (kraft-warm, pastel-kids, bold-editorial or vox-detective); most "
+        "scenes a layered paper-set diorama (SKILL.md 'Paper-cut style')",
     ),
     "2d-flat": Theme(
         "2D flat",

@@ -8,6 +8,10 @@ import type React from "react";
 export { noise2D, noise3D } from "@remotion/noise";
 export { AbsoluteFill, Easing, Img, interpolate, interpolateColors, random, spring, staticFile, useVideoConfig } from "remotion";
 export { tilt, useStyle } from "../lib/context";
+// paper-cut look: <Paper> is a cut-out sheet (rough edge, grain, shadow), <PaperIcon> a catalog icon, paperFilter()
+// the same edge + shadow as a CSS filter for your own SVG shapes
+export { Paper, PaperIcon } from "../paper/Paper";
+export { paperFilter } from "../paper/PaperDefs";
 export { FPS, HEIGHT, WIDTH } from "../lib/resolve";
 
 export type CustomSceneProps = {

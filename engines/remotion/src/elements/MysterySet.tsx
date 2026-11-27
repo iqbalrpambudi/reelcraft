@@ -22,7 +22,7 @@ const MID: [number, number] = [WIDTH / 2, HEIGHT / 2];
 const REACH = 190; // how far the camera centre may leave the middle: the sets are drawn with a 240 px bleed
 
 /** Camera zoom and centre at progress `e` (0→1, eased) of the scene; `f` (frame) drives the handheld shake. */
-const camera = (move: CameraMove, focus: [number, number], e: number, f: number) => {
+export const camera = (move: CameraMove, focus: [number, number], e: number, f: number) => {
   const toward = (k: number): [number, number] => [MID[0] + (focus[0] - MID[0]) * k, MID[1] + (focus[1] - MID[1]) * k];
   const at = (z: number, c: [number, number]) => ({
     z,
@@ -59,7 +59,7 @@ const camera = (move: CameraMove, focus: [number, number], e: number, f: number)
 };
 
 /** A layer at `depth` moves `depth` times as much as the stage (1): far layers less, the foreground more. */
-const layerTransform = (cam: { z: number; c: [number, number] }, depth: number) => {
+export const layerTransform = (cam: { z: number; c: [number, number] }, depth: number) => {
   const z = 1 + (cam.z - 1) * depth;
   const cx = MID[0] + (cam.c[0] - MID[0]) * depth;
   const cy = MID[1] + (cam.c[1] - MID[1]) * depth;

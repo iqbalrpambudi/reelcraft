@@ -244,6 +244,22 @@ country level; no city close-ups). The camera uses a narrow 8° field of view, s
   headline. `strikeAt` draws a red X over the label ("old capital").
 `{ "map": "projects/x/countries.geojson", "from": { "center": [20, 5], "zoom": 2.6 }, "to": { "fit": ["BRA"] }, "countries": [{ "id": "BRA", "color": "#f4a62a", "enterAt": "text:Brasil" }], "labels": [{ "text": "Rio", "at": "place:Rio de Janeiro", "strikeAt": "text:pindah" }] }`
 
+### paper-set: a layered cut-paper diorama (paper-cut)
+The stage of a paper-cut scene, `slot: "full"`, first element. Sheets of paper stacked back to front, each casting a
+shadow on the one behind; the camera moves them at their depth (parallax) and every sheet sways a little.
+- `sky`: token behind everything; `sun`: `{ x, y, kind: sun|moon, tone }` (%).
+- `layers` (1–8, back to front): `{ kind, y, tone, depth, seed }`. Kinds: `hills`, `mountains`, `skyline` (buildings
+  with lit windows), `trees` (a row on a grass strip), `clouds` (they drift), `waves` (they roll), `ground` (flat).
+  `y` = top edge in % of the frame. Depth 0.2–0.4 far, 0.5–0.9 middle, 1 the stage, 1.1–1.4 foreground. Make far
+  sheets lighter (`accent2:paper:0.4`) and near ones darker (`accent2:ink:0.2`): that is what reads as depth.
+- `props`: objects drawn for this scene, same rules as mystery-set props (SVG shapes, token colors, `x y w` in %,
+  `depth`, `motion` incl. `slide` with `toX` for a passing train or car). Put the story's subject here.
+- `icons`: `{ icon, x, y, size, depth, color?, enterAt? }` catalog icons standing in the set.
+- `camera`: `push-in`, `pull-out`, `pan-left`, `pan-right`, `tilt-up`, `tilt-down`, `drift` (default), `still`;
+  `focus` [x, y] % where it goes.
+Keep the lower third (y > 70%) calm: captions sit there.
+`{ "sky": "accent2:paper:0.55", "sun": { "x": 72, "y": 14 }, "layers": [ { "kind": "clouds", "y": 22, "tone": "paper", "depth": 0.2 }, { "kind": "skyline", "y": 30, "tone": "accent2:paper:0.35", "depth": 0.35 }, { "kind": "skyline", "y": 40, "tone": "accent2", "depth": 0.6, "seed": 1 }, { "kind": "ground", "y": 62, "tone": "paper2", "depth": 1 }, { "kind": "trees", "y": 70, "tone": "accent2:ink:0.2", "depth": 1.3 } ], "props": [ { "svg": "<rect x=\"0\" y=\"0\" width=\"400\" height=\"40\" rx=\"10\" fill=\"accent\"/>", "viewBox": "0 0 400 60", "x": -30, "y": 55, "w": 110, "depth": 0.9, "motion": "slide", "toX": 40 } ], "camera": "push-in", "focus": [50, 58] }`
+
 ### custom: a scene you write for this video (any theme)
 For the one or two key scenes the catalog can't draw (water rising, a machine working, a crowd forming). Everything
 else stays catalog elements. Props: `scene` (file name without `.tsx`), `data` (texts and numbers the scene draws, so
@@ -266,7 +282,8 @@ const Flood: CustomScene = ({ t, box, data, seed }) => {
 export default Flood;
 ```
 Rules: motion only from `t` (30 per second) via `interpolate`, `spring`, `drift`, `noise2D`, `random(seed)`; never
-`Math.random`, `Date`, timers, CSS animations or `useFrame`. Colors from `useStyle()`, not hex, so the theme holds. Keep
+`Math.random`, `Date`, timers, CSS animations or `useFrame`. Colors from `useStyle()`, not hex, so the theme holds. In paper-cut, build from `<Paper>` / `<PaperIcon>` or put
+`filter: paperFilter(s.colors.shadow, s.shadowDepth)` on your shapes, so they look cut, not flat vector. Keep
 text out of the caption band (y 1360–1560 on the full frame). `pnpm validate` typechecks the scenes; read the stills.
 `{ "type": "custom", "slot": "full", "props": { "scene": "flood", "data": { "label": "Banjir" } } }`
 

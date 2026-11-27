@@ -11,6 +11,7 @@ import { EvidenceBoard } from "./EvidenceBoard";
 import { GlobeMap } from "./GlobeMap";
 import { IconPop, IconRow, Sticker } from "./IconElements";
 import { MysterySet } from "./MysterySet";
+import { PaperSet } from "./PaperSet";
 import { ELEMENT_SCHEMAS, STEADY_ELEMENTS, type ElementType } from "./schemas";
 import { CtaEnd, Quote, TextBlock, TitleCard } from "./TextElements";
 import { Diorama3D, Object3D } from "./ThreeElements";
@@ -40,6 +41,7 @@ const COMPONENTS: Record<ElementType, React.FC<ElementComponentProps<any>>> = {
   "globe-map": GlobeMap,
   "mystery-set": MysterySet,
   clue: Clue,
+  "paper-set": PaperSet,
   custom: Custom,
 };
 
