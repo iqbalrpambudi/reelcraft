@@ -63,7 +63,7 @@ export function ProjectPage() {
     })
   }, [id, reloads])
 
-  const isStoryboard = project?.kind === 'explainer' || project?.kind === 'anicraft'
+  const isStoryboard = project?.kind === 'explainer'
   const explainer = useExplainer(id, reloads, isStoryboard)
   const path = { project_id: id }
   const busy = steps.some((s) => BUSY.includes(s.status))
@@ -97,7 +97,7 @@ export function ProjectPage() {
       </p>
     )
   if (!project) return <span className="loading loading-spinner" aria-label="Loading" />
-  const isExplainer = project.kind === 'explainer' || project.kind === 'anicraft'
+  const isExplainer = project.kind === 'explainer'
 
   return (
     <>

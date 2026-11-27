@@ -9,9 +9,7 @@ from sqlalchemy.orm import Session
 from reelcraft.ai.scripting import TEMPLATES
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import runner
-from reelcraft.pipeline.steps.anicraft.engine import DEFAULT_STYLE as ANICRAFT_DEFAULT_STYLE
-from reelcraft.pipeline.steps.anicraft.engine import STYLES as ANICRAFT_STYLES
-from reelcraft.pipeline.steps.explainer.engine import STYLES
+from reelcraft.pipeline.themes import DEFAULT_THEME, THEMES, Dimension, Engine
 from reelcraft.storage import music
 from reelcraft.storage.files import project_dir
 from reelcraft.storage.models import Project
@@ -19,7 +17,7 @@ from reelcraft.storage.models import Project
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
-Kind = Literal["reel", "explainer", "anicraft"]
+Kind = Literal["reel", "explainer"]
 
 
 class ProjectCreate(BaseModel):
@@ -60,8 +58,8 @@ def _get(session: Session, project_id: str) -> Project:
 
 def create(session: Session, data: ProjectCreate) -> ProjectOut:
     project = Project(name=data.name, kind=data.kind)
-    if data.kind == "anicraft":
-        project.template = ANICRAFT_DEFAULT_STYLE
+    if data.kind == "explainer":
+        project.template = DEFAULT_THEME
     session.add(project)
     session.flush()  # fills id and timestamps
     return ProjectOut.model_validate(project)
@@ -82,13 +80,8 @@ def update(session: Session, project_id: str, data: ProjectUpdate) -> ProjectOut
     for required in ("name", "template"):
         if fields.get(required, "") is None:
             del fields[required]
-    storyboard = project.kind in ("explainer", "anicraft")
-    if project.kind == "anicraft":
-        choices = ANICRAFT_STYLES
-    elif project.kind == "explainer":
-        choices = STYLES
-    else:
-        choices = TEMPLATES
+    storyboard = project.kind == "explainer"
+    choices = THEMES if storyboard else TEMPLATES
     if "template" in fields and fields["template"] not in choices:
         raise ReelcraftError(f"Template tidak dikenal. Pilihan: {', '.join(choices)}")
     for key in ("topic", "instructions", "music"):
@@ -133,14 +126,19 @@ def templates() -> dict[str, str]:
     return TEMPLATES
 
 
-def styles() -> dict[str, str]:
-    """Visual styles of explainer projects: key to what the engine is told."""
-    return STYLES
+class ThemeOut(BaseModel):
+    key: str
+    label: str
+    dimension: Dimension
+    engine: Engine
 
 
-def anicraft_styles() -> dict[str, str]:
-    """Visual styles of Anicraft projects: key to what the agent is told."""
-    return ANICRAFT_STYLES
+def themes() -> list[ThemeOut]:
+    """Explainer themes in menu order; the theme decides the engine."""
+    return [
+        ThemeOut(key=k, label=t.label, dimension=t.dimension, engine=t.engine)
+        for k, t in THEMES.items()
+    ]
 
 
 def music_moods() -> list[str]:

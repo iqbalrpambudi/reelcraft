@@ -1,4 +1,4 @@
-"""The Anicraft engine (engines/anicraft) driver: folder, style presets, and CLI execution."""
+"""The Anicraft engine (engines/anicraft) driver: its folder and CLI execution."""
 
 import os
 import sys
@@ -27,23 +27,16 @@ from reelcraft.storage import settings
 from reelcraft.storage.db import session_scope
 
 BUNDLED = Path(__file__).resolve().parents[6] / "engines" / "anicraft"
-DEFAULT_STYLE = "2d-flat"
-STYLES: dict[str, str] = {
-    "2d-flat": "2D Flat fullscreen 9:16 editorial vector world with layered micro-animations "
-    "(SKILL.md 'Style: 2d-flat')",
-}
 
 __all__ = [
     "APPROVAL",
     "BRIEF",
     "BUNDLED",
-    "DEFAULT_STYLE",
     "NOTES",
     "PROPS",
     "REVISION",
     "STILLS",
     "STORYBOARD",
-    "STYLES",
     "approved",
     "cli_env",
     "digest",

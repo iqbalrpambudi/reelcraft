@@ -25,6 +25,7 @@ export type NicheIn = Schemas['NicheIn']
 export type ReviewItem = Schemas['ReviewItem']
 export type QcReport = Schemas['ReportOut']
 export type Explainer = Schemas['ExplainerOut']
+export type Theme = Schemas['ThemeOut']
 export type AIProvider = Schemas['ProviderInfo']
 
 /** URL of a file inside a project's data dir (thumbnails, media, renders). */
@@ -42,6 +43,15 @@ export function errorMessage(error: unknown): string {
 const QUEUE_POLL_MS = 3000
 
 /** Steps running or waiting across all projects, refreshed every few seconds. */
+/** Explainer themes, in menu order; each names the engine that draws it. */
+export function useThemes(): Theme[] {
+  const [themes, setThemes] = useState<Theme[]>([])
+  useEffect(() => {
+    api.GET('/api/v1/explainer-themes').then(({ data }) => setThemes(data ?? []))
+  }, [])
+  return themes
+}
+
 export function useQueue(): ActiveStep[] {
   const [queue, setQueue] = useState<ActiveStep[]>([])
   useEffect(() => {

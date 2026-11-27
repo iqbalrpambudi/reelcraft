@@ -17,6 +17,7 @@ from reelcraft.pipeline.steps.explainer import engine as explainer_engine
 from reelcraft.pipeline.steps.explainer import render as explainer_render
 from reelcraft.pipeline.steps.explainer import stills, storyboard
 from reelcraft.pipeline.steps.explainer import voice as explainer_voice
+from reelcraft.pipeline.themes import theme_of
 from reelcraft.storage.db import session_scope, utcnow
 from reelcraft.storage.files import project_dir
 from reelcraft.storage.models import Job, Project, StepRun
@@ -43,22 +44,21 @@ EXPLAINER_STEPS: StepTable = {
     "voice": explainer_voice.run,
     "render": explainer_render.run,
 }
-# Anicraft projects: SVG + Anicraft MCP engine; same approval checkpoint and voice flow
+# Explainer themes drawn by Anicraft (SVG + MCP); same steps, checkpoint and voice flow
 ANICRAFT_STEPS: StepTable = {
     "storyboard": anicraft_storyboard.run,
     "stills": anicraft_stills.run,
     "voice": anicraft_voice.run,
     "render": anicraft_render.run,
 }
-STORYBOARD_KINDS = ("explainer", "anicraft")
 
 
 def steps_of(session: Session, project_id: str) -> StepTable:
-    """The project's pipeline, by its kind."""
+    """The project's pipeline: by its kind, and for explainers by the engine of its theme."""
     project = session.get(Project, project_id)
-    if project and project.kind == "anicraft":
-        return ANICRAFT_STEPS
-    return EXPLAINER_STEPS if project and project.kind == "explainer" else STEPS
+    if not project or project.kind != "explainer":
+        return STEPS
+    return ANICRAFT_STEPS if theme_of(project.template).engine == "anicraft" else EXPLAINER_STEPS
 
 
 def ensure_runs(session: Session, project_id: str) -> list[StepRun]:
@@ -114,7 +114,7 @@ def _checkpoint(session: Session, project_id: str, start: str) -> str | None:
     anicraft project whose storyboard isn't approved, or that this run rewrites. Autopilot has
     no checkpoint."""
     project = session.get(Project, project_id)
-    if not project or project.kind not in STORYBOARD_KINDS or project.autopilot:
+    if not project or project.kind != "explainer" or project.autopilot:
         return None
     folder = project_dir(project_id)
     board, approval = folder / explainer_engine.STORYBOARD, folder / explainer_engine.APPROVAL

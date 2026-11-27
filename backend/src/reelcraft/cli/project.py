@@ -37,7 +37,7 @@ def _validated[T](model: type[T], **data: object) -> T:
 @app.command("new")
 def new(
     name: Annotated[str, typer.Argument(help="Nama project.")],
-    kind: Annotated[Kind, typer.Option(help="reel, explainer, atau anicraft.")] = "reel",
+    kind: Annotated[Kind, typer.Option(help="reel atau explainer.")] = "reel",
 ) -> None:
     """Buat project baru."""
     with user_errors(), session_scope() as s:

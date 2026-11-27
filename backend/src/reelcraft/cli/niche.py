@@ -6,6 +6,7 @@ from rich.table import Table
 
 from reelcraft.cli.common import user_errors
 from reelcraft.core.errors import ReelcraftError
+from reelcraft.pipeline.themes import DEFAULT_THEME, THEMES
 from reelcraft.services import niches
 from reelcraft.services.niches import NicheIn
 from reelcraft.services.projects import Kind
@@ -22,7 +23,7 @@ def list_() -> None:
         rows = niches.list_all(s)
     table = Table("id", "format", "gaya", "tema")
     for n in rows:
-        style = n.style if n.kind in ("explainer", "anicraft") else "-"
+        style = n.style if n.kind == "explainer" else "-"
         table.add_row(n.id[:8], n.kind, style, n.theme)
     console.print(table)
 
@@ -30,10 +31,10 @@ def list_() -> None:
 @app.command("add")
 def add(
     theme: Annotated[str, typer.Argument(help="Tema; AI memilih ide di dalamnya.")],
-    kind: Annotated[Kind, typer.Option(help="reel, explainer, atau anicraft.")] = "reel",
+    kind: Annotated[Kind, typer.Option(help="reel atau explainer.")] = "reel",
     style: Annotated[
-        str, typer.Option(help="Gaya visual (mis. globe, atau 2d-flat untuk anicraft).")
-    ] = "auto",
+        str, typer.Option(help="Tema explainer: " + ", ".join(THEMES) + ".")
+    ] = DEFAULT_THEME,
 ) -> None:
     """Tambah niche di akhir giliran."""
     with user_errors(), session_scope() as s:

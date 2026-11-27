@@ -79,7 +79,7 @@ def pending(session: Session) -> list[ReviewItem]:
         status = {r.step: r for r in runs}
         if failed:
             items.append(_item(session, project, failed, "failed"))
-        elif project.kind in ("explainer", "anicraft") and not project.autopilot:
+        elif project.kind == "explainer" and not project.autopilot:
             stills, voice = status["stills"], status["voice"]
             if stills.status == "done" and voice.status == "pending":
                 items.append(_item(session, project, stills, "stills"))
@@ -124,7 +124,7 @@ def reject(project_id: str, note: str) -> None:
         kind = project.kind
         if kind == "reel":  # the note stays in the brief, so later reruns keep it too
             project.instructions = "\n".join(filter(None, [project.instructions, note]))
-    if kind in ("explainer", "anicraft"):
+    if kind == "explainer":
         explainer.revise(project_id, note)
     else:
         runner.claim(project_id, "script", None, queue=True)

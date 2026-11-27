@@ -12,13 +12,12 @@ from reelcraft.pipeline.context import StepContext
 from reelcraft.pipeline.steps.anicraft import engine
 from reelcraft.pipeline.steps.anicraft.engine import (
     APPROVAL,
-    DEFAULT_STYLE,
     NOTES,
     REVISION,
     STORYBOARD,
-    STYLES,
 )
 from reelcraft.pipeline.steps.explainer.engine import run as run_process
+from reelcraft.pipeline.themes import theme_of
 from reelcraft.storage import settings
 from reelcraft.storage.db import session_scope
 from reelcraft.storage.models import Project
@@ -62,12 +61,11 @@ def run(ctx: StepContext) -> None:
     else:
         shutil.rmtree(folder, ignore_errors=True)
         shutil.rmtree(root / "public" / "projects" / name, ignore_errors=True)
-        style_desc = STYLES.get(style, STYLES[DEFAULT_STYLE])
         prompt = (
             f"Make a 9:16 Anicraft 2D animated video with slug `{name}`: read "
             f".claude/skills/{SKILL}/SKILL.md and follow it up to the approval checkpoint "
             f"(brief.md, storyboard.json, build.py, validate, stills), then stop.\n\n"
-            f"Topic / brief:\n{topic}\n\nStyle: {style} — {style_desc}\n"
+            f"Topic / brief:\n{topic}\n\nStyle: {style} — {theme_of(style).prompt}\n"
             + (f"\nExtra instructions:\n{extra}\n" if extra else "")
             + f"\n{_RULES.format(slug=name)}"
         )

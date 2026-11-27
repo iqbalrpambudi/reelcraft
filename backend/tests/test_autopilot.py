@@ -104,7 +104,7 @@ def test_niches_take_turns_each_in_its_format(ai_and_search, monkeypatch):
         [seeded] = niches.list_all(s)  # the migration's first niche, a reel one
         assert seeded.kind == "reel" and "kerajinan" in seeded.theme
         globe = niches.create(s, NicheIn(theme="Geografi aneh", kind="explainer", style="globe"))
-        with pytest.raises(ReelcraftError, match="Gaya"):
+        with pytest.raises(ReelcraftError, match="Tema"):
             niches.create(s, NicheIn(theme="x", kind="explainer", style="anime"))
         assert autopilot.status(s).next_niche == seeded.theme
 
@@ -206,7 +206,7 @@ def test_niches_api_and_cli():
 
     client = TestClient(create_app())
     made = client.post("/api/v1/niches", json={"theme": "Peta", "kind": "explainer"}).json()
-    assert made["style"] == "auto"
+    assert made["style"] == "geo-map"
     assert client.post("/api/v1/niches", json={"theme": " "}).status_code == 422
     changed = {"theme": "Peta dunia", "kind": "explainer", "style": "globe"}
     assert client.put(f"/api/v1/niches/{made['id']}", json=changed).json()["style"] == "globe"

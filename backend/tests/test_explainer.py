@@ -337,7 +337,13 @@ def test_reel_projects_keep_their_pipeline():
     client = TestClient(create_app())
     steps = [s["step"] for s in client.get(f"/api/v1/projects/{_reel(client)}/steps").json()]
     assert steps[0] == "ingest" and "storyboard" not in steps
-    assert json.loads(client.get("/api/v1/explainer-styles").text)["globe"]
+    themes = {t["key"]: t for t in client.get("/api/v1/explainer-themes").json()}
+    assert themes["globe"] == {
+        "key": "globe",
+        "label": "Globe map",
+        "dimension": "3d",
+        "engine": "remotion",
+    }
 
 
 def test_cancel_kills_a_silent_command(tmp_path, monkeypatch):

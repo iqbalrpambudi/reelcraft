@@ -19,9 +19,9 @@ Musik: taruh file di `public/assets/music/` lalu sebutkan di brief.
 Gambar/logo: taruh di `public/assets/images/` lalu sebutkan di brief.
 
 ## Gaya yang dipakai
-`geo-map` (peta satelit, negara diisi bendera) · `globe` (globe 3D, rute) · `dark-mystery` (vector 2D gelap untuk
-teka-teki/misteri) · `mini-city` (kota mini 3D dari OpenStreetMap). Preset papercut lama (`kraft-warm`, `pastel-kids`,
-`bold-editorial`, `night-diorama`, `vox-detective`) masih ada di kode tapi tidak ditawarkan.
+2D: `geo-map` (peta satelit, negara diisi bendera) · `dark-mystery` (vector 2D gelap untuk teka-teki/misteri) ·
+`paper-cut` (kertas sobek, preset `kraft-warm`, `pastel-kids`, `bold-editorial`, `vox-detective`).
+3D: `globe` (globe 3D, rute) · `mini-city` (kota mini 3D dari OpenStreetMap). Tema `2d-flat` digambar engine Anicraft.
 Lihat `.claude/skills/explainer-video/references/style-presets.md`.
 
 ## Contoh

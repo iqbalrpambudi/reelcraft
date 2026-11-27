@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { api, errorMessage, fileUrl, type Explainer, type Project } from './api/client'
+import { useState } from 'react'
+import { api, errorMessage, fileUrl, useThemes, type Explainer, type Project } from './api/client'
+import { ThemePicker } from './ThemePicker'
 import { Empty } from './ui'
 
 /** Topic and style for the AI agent, its notes on the last run, and feedback for a revision. */
@@ -14,7 +15,7 @@ export function ExplainerBrief({
   explainer?: Explainer
   disabled: boolean
 }) {
-  const [styles, setStyles] = useState<Record<string, string>>({})
+  const themes = useThemes()
   const [brief, setBrief] = useState({
     topic: project.topic ?? '',
     template: project.template,
@@ -23,12 +24,6 @@ export function ExplainerBrief({
   const [note, setNote] = useState('')
   const [status, setStatus] = useState('')
   const path = { project_id: project.id }
-
-  useEffect(() => {
-    const endpoint =
-      project.kind === 'anicraft' ? '/api/v1/anicraft-styles' : '/api/v1/explainer-styles'
-    api.GET(endpoint).then(({ data }) => setStyles(data ?? {}))
-  }, [project.kind])
 
   // The brief only feeds the storyboard: saving it means writing a new one
   const save = async (e: React.FormEvent) => {
@@ -43,7 +38,9 @@ export function ExplainerBrief({
       params: { path },
       body: { start: 'storyboard', end: 'stills' },
     })
-    setStatus(queued.error ? errorMessage(queued.error) : 'Saved. The AI is writing the storyboard.')
+    setStatus(
+      queued.error ? errorMessage(queued.error) : 'Saved. The AI is writing the storyboard.',
+    )
   }
 
   const revise = async (e: React.FormEvent) => {
@@ -70,33 +67,20 @@ export function ExplainerBrief({
             id="explainer-topic"
             className="textarea w-full"
             rows={3}
-            placeholder={
-              project.kind === 'anicraft'
-                ? 'e.g. Apa perbedaan KRL, MRT, dan LRT? 60 detik'
-                : 'e.g. Why do so many European flags have a cross? 40 seconds'
-            }
+            placeholder="e.g. Why do so many European flags have a cross? 40 seconds"
             value={brief.topic}
             onChange={(e) => setBrief({ ...brief, topic: e.target.value })}
             required
           />
         </fieldset>
         <fieldset className="fieldset">
-          <label htmlFor="explainer-style" className="fieldset-legend">
-            Style
-          </label>
-          <select
-            id="explainer-style"
-            className="select w-full"
+          <span className="fieldset-legend">Theme</span>
+          <ThemePicker
+            id="explainer-theme"
+            themes={themes}
             value={brief.template}
-            onChange={(e) => setBrief({ ...brief, template: e.target.value })}
-          >
-            {Object.keys(styles).map((key) => (
-              <option key={key} value={key}>
-                {key}
-              </option>
-            ))}
-          </select>
-          <span className="label whitespace-normal">{styles[brief.template]}</span>
+            onChange={(template) => setBrief({ ...brief, template })}
+          />
         </fieldset>
         <fieldset className="fieldset">
           <label htmlFor="explainer-instructions" className="fieldset-legend">

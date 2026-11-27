@@ -15,7 +15,6 @@ Severity = Literal["blocker", "major", "minor"]
 GATES: dict[str, tuple[str, ...]] = {
     "reel": ("script", "voice", "edit", "render"),
     "explainer": ("stills", "render"),
-    "anicraft": ("stills", "render"),
 }
 
 

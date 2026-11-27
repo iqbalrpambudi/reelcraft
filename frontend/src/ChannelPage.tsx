@@ -5,12 +5,14 @@ import {
   errorMessage,
   usePosts,
   useQueue,
+  useThemes,
   type Autopilot,
   type Niche,
   type NicheIn,
 } from './api/client'
-import { STATUS_TONE, when } from './labels'
+import { STATUS_TONE, themeLabel, when } from './labels'
 import { PostList } from './Posts'
+import { ThemePicker } from './ThemePicker'
 import { Card, Empty } from './ui'
 
 /** The one channel: what it is about (niches), how Autopilot fills it, and what went out. */
@@ -39,13 +41,12 @@ export function ChannelPage() {
   )
 }
 
-const BLANK: NicheIn = { theme: '', kind: 'reel', style: 'auto' }
+const BLANK: NicheIn = { theme: '', kind: 'reel', style: 'geo-map' }
 
 /** Themes Autopilot takes turns between, top to bottom, each with its video format. */
 function NichesPanel({ onChange }: { onChange: () => void }) {
   const [niches, setNiches] = useState<Niche[]>()
-  const [explainerStyles, setExplainerStyles] = useState<Record<string, string>>({})
-  const [anicraftStyles, setAnicraftStyles] = useState<Record<string, string>>({})
+  const themes = useThemes()
   const [editing, setEditing] = useState<string>() // niche id, or 'new'
   const [draft, setDraft] = useState<NicheIn>(BLANK)
   const [message, setMessage] = useState('')
@@ -53,8 +54,6 @@ function NichesPanel({ onChange }: { onChange: () => void }) {
   const load = () => api.GET('/api/v1/niches').then(({ data }) => setNiches(data))
   useEffect(() => {
     load()
-    api.GET('/api/v1/explainer-styles').then(({ data }) => setExplainerStyles(data ?? {}))
-    api.GET('/api/v1/anicraft-styles').then(({ data }) => setAnicraftStyles(data ?? {}))
   }, [])
 
   const done = (error: unknown) => {
@@ -90,15 +89,6 @@ function NichesPanel({ onChange }: { onChange: () => void }) {
     setDraft({ theme: from.theme, kind: from.kind, style: from.style })
   }
 
-  const styles = draft.kind === 'anicraft' ? anicraftStyles : explainerStyles
-  const onKindChange = (kind: NicheIn['kind']) => {
-    setDraft({
-      ...draft,
-      kind,
-      style: kind === 'anicraft' ? '2d-flat' : 'auto',
-    })
-  }
-
   const form = (
     <form onSubmit={save} className="space-y-2" aria-label="Niche">
       <label htmlFor="niche-theme" className="sr-only">
@@ -121,30 +111,19 @@ function NichesPanel({ onChange }: { onChange: () => void }) {
           id="niche-kind"
           className="select join-item"
           value={draft.kind}
-          onChange={(e) => onKindChange(e.target.value as NicheIn['kind'])}
+          onChange={(e) => setDraft({ ...draft, kind: e.target.value as NicheIn['kind'] })}
         >
           <option value="reel">Reel (footage)</option>
           <option value="explainer">Explainer (animated)</option>
-          <option value="anicraft">Anicraft (2D SVG)</option>
         </select>
-        {(draft.kind === 'explainer' || draft.kind === 'anicraft') && (
-          <>
-            <label htmlFor="niche-style" className="sr-only">
-              Style
-            </label>
-            <select
-              id="niche-style"
-              className="select join-item"
-              value={draft.style}
-              onChange={(e) => setDraft({ ...draft, style: e.target.value })}
-            >
-              {Object.keys(styles).map((key) => (
-                <option key={key} value={key}>
-                  {key}
-                </option>
-              ))}
-            </select>
-          </>
+        {draft.kind === 'explainer' && (
+          <ThemePicker
+            id="niche-style"
+            themes={themes}
+            value={draft.style ?? ''}
+            onChange={(style) => setDraft({ ...draft, style })}
+            compact
+          />
         )}
         <button type="submit" className="btn btn-primary join-item">
           Save
@@ -190,7 +169,7 @@ function NichesPanel({ onChange }: { onChange: () => void }) {
                 <div className="list-col-grow min-w-0">
                   <div>{n.theme}</div>
                   <div className="text-xs text-base-content/60">
-                    {n.kind === 'reel' ? 'reel' : `${n.kind} · ${n.style}`}
+                    {n.kind === 'reel' ? 'reel' : `explainer · ${themeLabel(themes, n.style)}`}
                   </div>
                 </div>
                 <button

@@ -40,14 +40,9 @@ def list_templates() -> dict[str, str]:
     return project_service.templates()
 
 
-@router.get("/explainer-styles")
-def list_explainer_styles() -> dict[str, str]:
-    return project_service.styles()
-
-
-@router.get("/anicraft-styles")
-def list_anicraft_styles() -> dict[str, str]:
-    return project_service.anicraft_styles()
+@router.get("/explainer-themes")
+def list_explainer_themes() -> list[project_service.ThemeOut]:
+    return project_service.themes()
 
 
 @router.get("/music")

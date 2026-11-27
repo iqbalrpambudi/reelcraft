@@ -1,6 +1,6 @@
 # 0017. Project anicraft: animasi vektor 2D dari engine Anicraft
 
-Tanggal: 2026-11-26. Status: diterima.
+Tanggal: 2026-11-26. Status: diterima; `kind = "anicraft"` diganti tema `2d-flat` di ADR 0019.
 
 ## Konteks
 

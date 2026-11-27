@@ -1,6 +1,6 @@
 ---
 name: explainer-video
-description: Produce a 9:16 animated explainer short with the Remotion engine in this repo (`engines/remotion/`) (Remotion + three.js + a Gemini voice-over from reelcraft) in one of four styles: geo-map, globe, dark-mystery or mini-city. Use when the user gives an idea or narration script and wants a video, asks to make/edit/re-render a short in projects/<slug>/, or invokes /explainer-video. Covers script, storyboard JSON, preview stills, the approval checkpoint and the final render.
+description: Produce a 9:16 animated explainer short with the Remotion engine in this repo (`engines/remotion/`) (Remotion + three.js + a Gemini voice-over from reelcraft) in one of five themes: geo-map, dark-mystery and paper-cut (2D), globe and mini-city (3D). Use when the user gives an idea or narration script and wants a video, asks to make/edit/re-render a short in projects/<slug>/, or invokes /explainer-video. Covers script, storyboard JSON, preview stills, the approval checkpoint and the final render.
 ---
 
 # Explainer video workflow
@@ -8,7 +8,8 @@ description: Produce a 9:16 animated explainer short with the Remotion engine in
 Run every `pnpm` command and every `projects/…` / `public/…` / `src/…` path below from `engines/remotion/` (the engine); this skill lives at the repo root in `.claude/skills/explainer-video/`.
 
 You turn **an idea or script + a style** into `out/<slug>.mp4` (1080x1920, 30 fps, captions, voice-over, SFX, optional music).
-Styles: `geo-map`, `globe`, `dark-mystery`, `mini-city` (one section each below). Don't use the old papercut presets.
+Themes: 2D `geo-map`, `dark-mystery`, `paper-cut`; 3D `globe`, `mini-city` (one section each below). The `2d-flat`
+theme is drawn by the Anicraft engine, not here. `night-diorama` is not offered.
 The only creative file you write per video is `projects/<slug>/storyboard.json`; everything visual comes from the
 component library in `src/`. Read `CLAUDE.md` for the architecture if you need to change code.
 
@@ -25,7 +26,8 @@ Reference files (read the ones you need, when you need them):
 3. Settle: **language** (`id` or `en`), **idea vs. full script**, **style**, **target length** (default 30 s), music file.
    Ask only for what is missing *and* cannot be defaulted. Defaults: `id`, 30 s, no music. Style when not given:
    countries/rankings → `geo-map`; far-apart places or routes → `globe`; riddles, mysteries, creepy cases →
-   `dark-mystery`; one real street/neighbourhood → `mini-city`.
+   `dark-mystery`; one real street/neighbourhood → `mini-city`; anything else (how things work, lists, comparisons,
+   numbers) → `paper-cut`.
 
 ## 1. Script
 - **Full script given** → keep the wording. You may only split it into scenes; fix nothing except obvious typos (say so).
@@ -84,6 +86,18 @@ countries and in what order, the camera's path, pins and how each scene frames i
 - Set `"captions": { "maxWords": 1 }`: the preset's `word` captions show one white word at a time.
 - One country or group per scene; countries pop in on the word that names them; numbers/years go in the headline `tag`.
 - Fact-check every claim (dates, "oldest", percentages) and note the sources in the brief.
+
+### Paper-cut style (2D layered paper explainer)
+When the theme is `paper-cut` (how things work, lists, comparisons, numbers, everyday science; theme example:
+`projects/demo/`, except its `diorama-3d` scene). Theme: torn paper cards and icons on a paper background, stop-motion on twos, the 2D paper elements
+(`title-card`, `text-block`, `icon-pop`, `icon-row`, `character`, `list-reveal`, `bar-chart`, `number-counter`,
+`compare`, `quote`, `sticker`, `cta-end`). Free: which elements and in what order.
+- `"style"`: one of `kraft-warm` (warm, handmade; default), `pastel-kids` (playful, light topics), `bold-editorial`
+  (news, finance, tech) or `vox-detective` (investigation; `evidence-board` on `background: cork`). Never `night-diorama`.
+- 2D only: no `diorama-3d`, `object-3d`, `city-3d`, `globe-map` or `world-map` scenes.
+- Backgrounds `paper`, `layers`, `sunburst` or `clouds`; vary them between scenes, not inside one.
+- One idea per scene, one hero element; a `headline`/`title-card` on top only when the hero doesn't say it already.
+- Overrides per `references/style-presets.md` ("Mapping a free-form style description").
 
 ### Globe-map style (3D globe explainer)
 For world-spanning stories (countries far apart, "negara mana saja…", moves, routes), use `globe-map` instead of

@@ -195,12 +195,12 @@ def produce() -> str:
         project = Project(
             name=idea.title[:200], topic=idea.topic, autopilot=True, kind=kind, niche_id=niche_id
         )
-        if kind in ("explainer", "anicraft"):
+        if kind == "explainer":
             project.template = style
         s.add(project)
         s.flush()
         pid = project.id
-    if kind in ("explainer", "anicraft"):  # the engine draws everything; no footage to find
+    if kind == "explainer":  # the engine draws everything; no footage to find
         runner.claim(pid, None, None, queue=True)
         log.info("autopilot.produced", project=pid, title=idea.title, kind=kind)
         return pid

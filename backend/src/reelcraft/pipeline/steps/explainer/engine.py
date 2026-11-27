@@ -25,17 +25,6 @@ WATCH_SECONDS = 2.0
 # The engine ships in this repo; an installed wheel has no copy and needs the setting
 BUNDLED = Path(__file__).resolve().parents[6] / "engines" / "remotion"
 
-# Style key → what the agent is told; SKILL.md has a section per style. The engine's papercut
-# presets aren't offered for now
-STYLES: dict[str, str] = {
-    "auto": "pick whichever of geo-map, globe, dark-mystery and mini-city fits the topic "
-    "(SKILL.md '0. Intake')",
-    "dark-mystery": "preset dark-mystery (dark 2D riddle; SKILL.md 'Dark-mystery style')",
-    "mini-city": "preset mini-city (3D city from OpenStreetMap; SKILL.md 'Mini-city style')",
-    "geo-map": "preset geo-map, element world-map (flat satellite map with flags; "
-    "SKILL.md 'Geo-map style')",
-    "globe": "preset geo-map, element globe-map (3D globe; SKILL.md 'Globe-map style')",
-}
 
 Follow = Callable[[str], tuple[int, str] | None]  # output line → progress to report, if any
 

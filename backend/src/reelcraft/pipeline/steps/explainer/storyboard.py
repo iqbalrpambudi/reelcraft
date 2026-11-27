@@ -9,7 +9,8 @@ from reelcraft.ai import agent
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.pipeline.context import StepContext
 from reelcraft.pipeline.steps.explainer import engine
-from reelcraft.pipeline.steps.explainer.engine import APPROVAL, NOTES, REVISION, STORYBOARD, STYLES
+from reelcraft.pipeline.steps.explainer.engine import APPROVAL, NOTES, REVISION, STORYBOARD
+from reelcraft.pipeline.themes import theme_of
 from reelcraft.storage import settings
 from reelcraft.storage.db import session_scope
 from reelcraft.storage.models import Project
@@ -63,7 +64,7 @@ def run(ctx: StepContext) -> None:
             f"Make a 9:16 explainer video with slug `{name}`: read "
             f".claude/skills/explainer-video/SKILL.md and follow it up to the approval "
             f"checkpoint (brief, script, storyboard, validate, props, stills), then stop.\n\n"
-            f"Topic / brief:\n{topic}\n\nStyle: {STYLES.get(style, STYLES['auto'])}\n"
+            f"Topic / brief:\n{topic}\n\nStyle: {theme_of(style).prompt}\n"
             + (f"\nExtra instructions:\n{extra}\n" if extra else "")
             + f"\n{_RULES.format(slug=name)}"
         )

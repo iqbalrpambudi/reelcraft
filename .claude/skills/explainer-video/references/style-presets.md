@@ -2,9 +2,9 @@
 
 Defined in `src/styles/presets.ts`. Pick one with `"style"`, then adjust with `"styleOverrides"`.
 
-Only these three presets are in use (globe = `geo-map` with the `globe-map` element). The papercut presets
-`kraft-warm`, `pastel-kids`, `bold-editorial`, `night-diorama` and `vox-detective` still exist in the code but are not
-offered; don't pick them.
+Presets per theme: `geo-map` (themes geo-map and globe, the latter with the `globe-map` element), `dark-mystery`,
+`mini-city`, and for the `paper-cut` theme one of `kraft-warm`, `pastel-kids`, `bold-editorial` or `vox-detective`.
+`night-diorama` still exists in the code but is not offered; don't pick it.
 
 | preset | look | fonts | good for |
 |---|---|---|---|

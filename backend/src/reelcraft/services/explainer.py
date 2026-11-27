@@ -29,8 +29,8 @@ def _check(session: Session, project_id: str) -> None:
     project = session.get(Project, project_id)
     if not project:
         raise NotFound(f"Project {project_id} tidak ditemukan")
-    if project.kind not in ("explainer", "anicraft"):
-        raise ReelcraftError("Project ini bukan explainer atau anicraft")
+    if project.kind != "explainer":
+        raise ReelcraftError("Project ini bukan explainer")
 
 
 def get(session: Session, project_id: str) -> ExplainerOut:

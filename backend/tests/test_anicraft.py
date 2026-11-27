@@ -249,16 +249,16 @@ def anicraft_env(tmp_path, monkeypatch, anicraft_voice) -> Path:
 
 def test_anicraft_from_topic_to_render_and_revise(anicraft_env):
     client = TestClient(create_app())
-    styles = client.get("/api/v1/anicraft-styles").json()
-    assert "2d-flat" in styles
+    themes = {t["key"]: t for t in client.get("/api/v1/explainer-themes").json()}
+    assert themes["2d-flat"]["engine"] == "anicraft" and themes["2d-flat"]["dimension"] == "2d"
 
-    created = client.post("/api/v1/projects", json={"name": "Kota", "kind": "anicraft"})
+    created = client.post("/api/v1/projects", json={"name": "Kota", "kind": "explainer"})
     assert created.status_code == 201
-    assert created.json()["template"] == "2d-flat"
     pid = created.json()["id"]
     base = f"/api/v1/projects/{pid}"
 
-    assert client.patch(base, json={"template": "globe"}).status_code == 400
+    assert client.patch(base, json={"template": "bukan-tema"}).status_code == 400
+    assert client.patch(base, json={"template": "2d-flat"}).status_code == 200
     assert client.patch(base, json={"topic": "Suasana kota sore hari"}).status_code == 200
     assert [s["step"] for s in client.get(f"{base}/steps").json()] == [
         "storyboard",
@@ -306,7 +306,7 @@ def test_anicraft_from_topic_to_render_and_revise(anicraft_env):
     # QC gates cover stills + render
     reports = client.get(f"{base}/qc").json()
     assert set(reports) == {"stills", "render"}
-    assert gates.run("script", project_dir(pid), kind="anicraft") is None
+    assert gates.run("script", project_dir(pid), kind="explainer") is None
 
     # Revise clears approval and regenerates storyboard + stills
     client.post(f"{base}/explainer/revise", json={"note": "Tambah animasi burung"})
@@ -320,7 +320,7 @@ def test_anicraft_agent_scoped_to_project(anicraft_env, monkeypatch):
     (anicraft_env / ".gitignore").write_text("*.log\nprojects/\npublic/\nout/\n")
     subprocess.run(["git", "init", "-q"], cwd=anicraft_env, check=True)
     with session_scope() as s:
-        project = Project(name="a", kind="anicraft", template="2d-flat", topic="Kota")
+        project = Project(name="a", kind="explainer", template="2d-flat", topic="Kota")
         s.add(project)
         s.flush()
         pid = project.id
@@ -335,13 +335,13 @@ def test_anicraft_agent_scoped_to_project(anicraft_env, monkeypatch):
 
 def test_anicraft_autopilot_niche_and_cli(anicraft_env):
     with session_scope() as s:
-        with pytest.raises(Exception, match="Gaya tidak dikenal"):
-            niches.create(s, NicheIn(theme="X", kind="anicraft", style="globe"))
-        n = niches.create(s, NicheIn(theme="Transportasi kota", kind="anicraft", style="2d-flat"))
-        assert n.kind == "anicraft" and n.style == "2d-flat"
+        with pytest.raises(Exception, match="Tema tidak dikenal"):
+            niches.create(s, NicheIn(theme="X", kind="explainer", style="anicraft"))
+        n = niches.create(s, NicheIn(theme="Transportasi kota", kind="explainer", style="2d-flat"))
+        assert n.kind == "explainer" and n.style == "2d-flat"
         project = Project(
             name="Auto Anicraft",
-            kind="anicraft",
+            kind="explainer",
             template="2d-flat",
             topic="Apa beda KRL dan MRT?",
             autopilot=True,
@@ -354,10 +354,9 @@ def test_anicraft_autopilot_niche_and_cli(anicraft_env):
     assert (project_dir(pid) / OUTPUT).is_file()
 
     run = CliRunner().invoke
-    res_p = run(app, ["project", "new", "Demo Anicraft", "--kind", "anicraft"])
+    res_p = run(app, ["project", "new", "Demo Anicraft", "--kind", "explainer"])
     assert res_p.exit_code == 0
-    assert "2d-flat" in res_p.output
-    res_n = run(app, ["niche", "add", "Sains harian", "--kind", "anicraft", "--style", "2d-flat"])
+    res_n = run(app, ["niche", "add", "Sains harian", "--kind", "explainer", "--style", "2d-flat"])
     assert res_n.exit_code == 0
 
 
@@ -368,8 +367,8 @@ def test_anicraft_bundled_engine_and_missing_error(tmp_path, monkeypatch):
 
     monkeypatch.setattr(anicraft, "BUNDLED", tmp_path / "missing")
     client = TestClient(create_app())
-    pid = client.post("/api/v1/projects", json={"name": "m", "kind": "anicraft"}).json()["id"]
-    client.patch(f"/api/v1/projects/{pid}", json={"topic": "Apa saja"})
+    pid = client.post("/api/v1/projects", json={"name": "m", "kind": "explainer"}).json()["id"]
+    client.patch(f"/api/v1/projects/{pid}", json={"topic": "Apa saja", "template": "2d-flat"})
     client.post(f"/api/v1/projects/{pid}/run", json={})
     assert worker.run_next()
     first = client.get(f"/api/v1/projects/{pid}/steps").json()[0]

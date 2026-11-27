@@ -9,8 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from reelcraft.core.errors import NotFound, ReelcraftError
-from reelcraft.pipeline.steps.anicraft.engine import STYLES as ANICRAFT_STYLES
-from reelcraft.pipeline.steps.explainer.engine import STYLES
+from reelcraft.pipeline.themes import DEFAULT_THEME, THEMES
 from reelcraft.services.projects import Kind
 from reelcraft.storage.models import Niche, Project
 
@@ -20,7 +19,7 @@ Theme = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, ma
 class NicheIn(BaseModel):
     theme: Theme
     kind: Kind = "reel"
-    style: str = "auto"  # explainer style; reels ignore it
+    style: str = DEFAULT_THEME  # explainer theme; reels ignore it
 
 
 class NicheOut(BaseModel):
@@ -34,11 +33,8 @@ class NicheOut(BaseModel):
 
 
 def _check(data: NicheIn) -> None:
-    if data.kind == "anicraft":
-        if data.style not in ANICRAFT_STYLES:
-            raise ReelcraftError(f"Gaya tidak dikenal. Pilihan: {', '.join(ANICRAFT_STYLES)}")
-    elif data.style not in STYLES:
-        raise ReelcraftError(f"Gaya tidak dikenal. Pilihan: {', '.join(STYLES)}")
+    if data.kind == "explainer" and data.style not in THEMES:
+        raise ReelcraftError(f"Tema tidak dikenal. Pilihan: {', '.join(THEMES)}")
 
 
 def _get(session: Session, niche_id: str) -> Niche:

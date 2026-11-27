@@ -1,3 +1,5 @@
+import type { Theme } from './api/client'
+
 // Shown in the UI for the pipeline's step and status names
 export const STEP_LABEL: Record<string, string> = {
   ingest: 'Ingest media',
@@ -26,7 +28,6 @@ export const STATUS_LABEL: Record<string, string> = {
 export const QC_STEPS: Record<string, string[]> = {
   reel: ['script', 'voice', 'edit', 'render'],
   explainer: ['stills', 'render'],
-  anicraft: ['stills', 'render'],
 }
 
 // daisyUI badge color per QC severity
@@ -55,4 +56,18 @@ export const formatTime = (sec: number) =>
 
 // Short local date and time, for jobs, slots and posts
 export const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
+  new Date(iso).toLocaleString(undefined, {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  })
+
+export const ENGINE_LABEL: Record<Theme['engine'], string> = {
+  remotion: 'Remotion',
+  anicraft: 'Anicraft',
+}
+
+/** "2D · Paper cut · Remotion" for an explainer theme key. */
+export const themeLabel = (themes: Theme[], key: string) => {
+  const t = themes.find((x) => x.key === key)
+  return t ? `${t.dimension.toUpperCase()} · ${t.label} · ${ENGINE_LABEL[t.engine]}` : key
+}
