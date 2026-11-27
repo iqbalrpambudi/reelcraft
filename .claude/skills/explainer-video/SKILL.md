@@ -29,11 +29,28 @@ Reference files (read the ones you need, when you need them):
    `dark-mystery`; one real street/neighbourhood → `mini-city`; anything else (how things work, lists, comparisons,
    numbers) → `paper-cut`.
 
-## 1. Script
-- **Full script given** → keep the wording. You may only split it into scenes; fix nothing except obvious typos (say so).
-- **Idea given** → write the narration following `references/script-writing.md` (hook in the first 2 s, one idea per scene, CTA at the end).
+## 1. Research
+Before writing a word of narration, find the facts the story needs on the web (WebSearch/WebFetch, in this run).
+- Every number, date, name, distance, duration and "first/longest/oldest" claim: open a source and note it in the
+  brief under `## Sources` as `fact — URL — "sentence quoted from the page"`.
+- Never write a fact or a source from memory. A claim you cannot source does not go in the video.
+- Places and routes for the map themes are part of the research: note the countries, cities, points and route ids the
+  Data step will fetch.
 
-## 2. Storyboard
+## 2. Script
+Hook → body → a closing line that answers the hook (`references/script-writing.md`: hook in the first 2 s, one idea per
+scene, CTA at the end).
+- **Full script given** → keep the wording. You may only split it into scenes; fix nothing except obvious typos (say so).
+- **Idea given** → write the narration from the research only: every claim in it must be in `## Sources`.
+
+## 3. Data
+Fetch the map data the theme needs, once, with everything from the research (details in the theme section below):
+- `geo-map` / `globe`: `pnpm geo <slug> --countries … [--bbox … --wide …] [--places …] [--route …]`
+- `mini-city`: `pnpm map <slug> --point name=lat,lon [--radius …]`
+- `dark-mystery`, `paper-cut`: no data step.
+Record the command in the brief. Run it again only if it failed.
+
+## 4. Storyboard
 Each style below has a **theme** (fixed: what makes every video recognisably this channel) and a **free** part (yours:
 the scenes this story needs, composed fresh). Two videos in one style share the theme and nothing else: invent the
 places, objects, framings and camera for this story. Never open another project's storyboard; the style's example only
@@ -44,16 +61,7 @@ in `references/element-catalog.md` read only the elements of your style):
 - SFX: **at most one per scene**, only where it adds something (a camera flight, the key number), at volume 0.3–0.6.
   Library cues only: `soft air whoosh`, `soft tick`, `small bright bell ding`.
 - Headline: **one `size` for every scene** (`m`); a hook is made big by its words, not by a bigger font.
-- **Facts**: every number, year, distance, duration and "first/longest" claim is checked by opening a source with
-  WebSearch/WebFetch in this run. The brief lists each fact with its URL and the sentence quoted from it. Never write a
-  fact or a source from memory; drop a claim you cannot source.
-
-Then run:
-```bash
-pnpm validate <slug>                    # schema, element props, time refs, durations
-pnpm props <slug> --estimate && pnpm stills <slug>   # estimated timing (no voice yet) → key frames + contact sheet
-```
-Fix every validation error and warning that matters before going on.
+- **Facts**: the storyboard adds none. Headlines, tags, labels and numbers on screen come from `## Sources` too.
 
 ### Mini-city style (3D city explainer)
 When the style is `mini-city` (or the user asks for the 3D city / "kayak video LRT" look; theme example:
@@ -79,7 +87,7 @@ synced with `enterAt: "text:<word>"`, `marks` for areas, `routes` for flows. Sho
 When the style is `geo-map` (countries, flags, "negara mana…", rankings on a map; theme example:
 `projects/eropa-bendera-salib/`). Theme: the satellite map, flags, one-word captions, the rules below. Free: which
 countries and in what order, the camera's path, pins and how each scene frames its subject.
-- First run `pnpm geo <slug> --bbox … --wide … --countries …` with every country the story touches (bbox = the region
+- Data step (3): `pnpm geo <slug> --bbox … --wide … --countries …` with every country the story touches (bbox = the region
   the camera visits; `--wide` a much larger box so whole-continent 9:16 views have no empty edges). Record the command in the brief.
 - Every scene: `background: {"type": "none"}`, first element `world-map` (slot `full`), then a `headline` in slot `top`;
   `transitionOut: "cut"`. Each scene's `from` equals the previous scene's `to`, so the camera never jumps.
@@ -104,7 +112,7 @@ For world-spanning stories (countries far apart, "negara mana saja…", moves, r
 `world-map`, style `geo-map` (theme example: `projects/example-globe/`). Theme: the globe is the stage of every scene,
 white headline on top, one-word captions, the rules below. Free: the country colors, labels, routes and stops, and the
 camera's journey (angles, `bearing`, how close each scene goes).
-- First run `pnpm geo <slug> --countries … --places … --route …` (no `--bbox`). **Every coordinate comes from there**:
+- Data step (3): `pnpm geo <slug> --countries … --places … --route …` (no `--bbox`). **Every coordinate comes from there**:
   cities via `--places "Moskow=Moscow, Russia;Vladivostok, Russia"` (OpenStreetMap + Wikidata), routes via
   `--route <id>=wikidata:Q…` (the real track from the OSM relation Wikidata links; find the Q-id with WebSearch) or
   `--route <id>=relation:<osm id>`; only when OSM has no relation, `--route <id>=via:Stop;Stop;…` with a stop list taken
@@ -157,10 +165,14 @@ close-ups of one object (a phone filling the frame, a door handle), a view from 
 - Colours carry meaning: `highlight`/`accent3` amber = clue, `accent` red = danger/wrong, `accent2` teal = answer/right.
 - Never give the answer away before the reveal scene (not in titles, labels or the hook). Keep it eerie, not gory.
 
-## 3. Self-critique: one pass (before showing the user)
-`pnpm validate` already enforces the rules a machine can check (one headline size, at most one library SFX per scene,
-camera framing on the globe, sourced places/routes). Then read `public/projects/<slug>/stills/contact-sheet.png` **once**
-and check, scene by scene:
+## 5. Verify: one pass (before showing the user)
+```bash
+pnpm validate <slug>                    # schema, element props, time refs, durations
+pnpm props <slug> --estimate && pnpm stills <slug>   # estimated timing (no voice yet) → key frames + contact sheet
+```
+Fix every validation error and warning that matters. `pnpm validate` already enforces the rules a machine can check
+(one headline size, at most one library SFX per scene, camera framing on the globe, sourced places/routes). Then read
+`public/projects/<slug>/stills/contact-sheet.png` **once** and check, scene by scene:
 - Text readable and inside the frame; nothing hidden under the caption band (y ≈ 1370–1560) or the bottom 360 px.
 - Each scene reads in one second: a clear focal element, not cluttered, not empty.
 - The subject fills the frame: the country/route/city the narration names takes most of the space between headline
@@ -171,26 +183,30 @@ and check, scene by scene:
 - Style consistent; colors from the palette; no red error boxes (= invalid element props).
 - Every scene looks like its own place or shot (dark-mystery: built `set`s with drawn `props`); no two alike.
 - 3D scenes rendered (not blank) and the hero isn't covering titles.
+
+Then re-check the claims: read the narration and the on-screen text against `## Sources`, line by line. A number,
+date or name that differs from its quoted sentence, or has no source, is a defect: fix the narration or drop the claim.
+
 Fix what is wrong in one round, re-run `pnpm validate`, and stop: the user sees fresh stills at the checkpoint and asks
 for more with a revision. Don't loop on stills, don't open full-size stills or `--scene`/`--dense`/`--frames` unless the
 contact sheet shows a red error box or a blank 3D scene.
 
-## 4. CHECKPOINT: get approval (required)
+## 6. CHECKPOINT: get approval (required)
 Stop and show the user:
 - the narration, scene by scene (with estimated seconds from `pnpm validate`)
 - a one-line visual description per scene
 - the contact sheet path: `public/projects/<slug>/stills/contact-sheet.png`
 - the facts with their sources (from the brief)
 
-Apply requested changes and repeat steps 2–4 as needed.
+Apply requested changes and repeat steps 2–6 as needed (research again when a change adds a claim).
 
-## 5. Voice, real timing
+## 7. Voice, real timing
 Only reelcraft makes the voice (Approve in the dashboard): one Gemini take for the whole narration, cut per scene in the
 natural pauses (`timing.json` with `"gapless": true`), then a listening check after the render (pauses ≤ 0.6 s, SFX
 under the voice, no clicks, −14 LUFS). The engine has no voice command; without `timing.json` timing is estimated.
 If a word is mispronounced, rewrite that scene's narration phonetically (see script-writing.md) and run Voice again.
 
-## 6. Render
+## 8. Render
 ```bash
 pnpm render <slug>          # → out/<slug>.mp4, loudness-normalised to -14 LUFS, verified with ffprobe
 ```

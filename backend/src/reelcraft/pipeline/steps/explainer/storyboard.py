@@ -63,7 +63,7 @@ def run(ctx: StepContext) -> None:
         prompt = (
             f"Make a 9:16 explainer video with slug `{name}`: read "
             f".claude/skills/explainer-video/SKILL.md and follow it up to the approval "
-            f"checkpoint (brief, script, storyboard, validate, props, stills), then stop.\n\n"
+            f"checkpoint (intake, research, script, data, storyboard, verify), then stop.\n\n"
             f"Topic / brief:\n{topic}\n\nStyle: {theme_of(style).prompt}\n"
             + (f"\nExtra instructions:\n{extra}\n" if extra else "")
             + f"\n{_RULES.format(slug=name)}"
