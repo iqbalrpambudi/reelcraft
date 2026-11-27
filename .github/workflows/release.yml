@@ -31,10 +31,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
       - uses: astral-sh/setup-uv@v10.4.0  # upstream publishes no floating major tag
-      - run: cd web && npm ci
+      - run: cd frontend && npm ci
       - run: make build
-      - run: gh release upload "${{ needs.release-please.outputs.tag_name }}" dist/*
+      - run: gh release upload "${{ needs.release-please.outputs.tag_name }}" backend/dist/*
         env:
           GH_TOKEN: ${{ github.token }}

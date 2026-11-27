@@ -10,7 +10,7 @@ build/
 
 # Web
 node_modules/
-src/reelcraft/api/static/
+backend/src/reelcraft/api/static/
 
 # Local
 .env

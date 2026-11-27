@@ -4,11 +4,14 @@
 
 - Fase awal: kerja lokal, squash merge lokal ke `main`, jangan push dan jangan rilis kecuali diminta.
 - Jangan commit langsung ke `main`; buat branch dulu sesuai tabel di atas.
-- Kode domain di `src/reelcraft/core` tidak boleh import `reelcraft.cli` / `reelcraft.api`.
+- Kode domain di `backend/src/reelcraft/core` tidak boleh import `reelcraft.cli` / `reelcraft.api`.
 - `make lint && make test` harus lulus sebelum push.
-- `claude-video/` adalah engine video explainer (Node/Remotion), dipakai project `explainer`
-  lewat subprocess (ADR 0008, 0009). Aturannya ada di `claude-video/CLAUDE.md`. Suara hanya Gemini
-  dari reelcraft; gaya explainer cuma `geo-map`, `globe`, `dark-mystery`, `mini-city` (ADR 0016).
+- Struktur: Python di `backend/`, dashboard di `frontend/`, engine render di `engines/` (ADR 0018).
+  Perintah `uv` dijalankan dari `backend/`; `make` dari root.
+- `engines/remotion/` adalah engine video explainer (Node/Remotion), dipakai project `explainer`
+  lewat subprocess (ADR 0008, 0009). Aturannya ada di `engines/remotion/CLAUDE.md`. Suara hanya
+  Gemini dari reelcraft; gaya explainer cuma `geo-map`, `globe`, `dark-mystery`, `mini-city` (ADR 0016).
+- `engines/anicraft/` adalah engine animasi vektor 2D lewat `anicraft-cli mcp` (ADR 0017).
 
 ## Agent proyek (`.claude/agents/`)
 
@@ -23,5 +26,5 @@ wajib bersumber (lihat skill `explainer-video`), agent hanya membantu menyusun d
 | Komposisi adegan, hierarki visual, ritme visual | Visual Storyteller |
 | Ritme potongan, hook 2 detik, pacing pendek | Short-Video Editing Coach |
 | Judul, deskripsi, tag, retensi (YouTube/Shorts) | Video Optimization Specialist |
-| Prompt di `src/reelcraft/ai` | Prompt Engineer |
+| Prompt di `backend/src/reelcraft/ai` | Prompt Engineer |
 | Review diff sebelum merge | Code Reviewer |

@@ -1,0 +1,2 @@
+# Same rules as the backend; ruff finds this file for engine code
+extend = "../../backend/pyproject.toml"

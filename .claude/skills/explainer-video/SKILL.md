@@ -1,11 +1,11 @@
 ---
 name: explainer-video
-description: Produce a 9:16 animated explainer short with the claude-video engine in this repo (Remotion + three.js + a Gemini voice-over from reelcraft) in one of four styles: geo-map, globe, dark-mystery or mini-city. Use when the user gives an idea or narration script and wants a video, asks to make/edit/re-render a short in projects/<slug>/, or invokes /explainer-video. Covers script, storyboard JSON, preview stills, the approval checkpoint and the final render.
+description: Produce a 9:16 animated explainer short with the Remotion engine in this repo (`engines/remotion/`) (Remotion + three.js + a Gemini voice-over from reelcraft) in one of four styles: geo-map, globe, dark-mystery or mini-city. Use when the user gives an idea or narration script and wants a video, asks to make/edit/re-render a short in projects/<slug>/, or invokes /explainer-video. Covers script, storyboard JSON, preview stills, the approval checkpoint and the final render.
 ---
 
 # Explainer video workflow
 
-Run every `pnpm` command and every `projects/…` / `public/…` / `src/…` path below from `claude-video/` (the engine); this skill lives at the repo root in `.claude/skills/explainer-video/`.
+Run every `pnpm` command and every `projects/…` / `public/…` / `src/…` path below from `engines/remotion/` (the engine); this skill lives at the repo root in `.claude/skills/explainer-video/`.
 
 You turn **an idea or script + a style** into `out/<slug>.mp4` (1080x1920, 30 fps, captions, voice-over, SFX, optional music).
 Styles: `geo-map`, `globe`, `dark-mystery`, `mini-city` (one section each below). Don't use the old papercut presets.

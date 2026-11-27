@@ -5,7 +5,7 @@ description: Build full-bleed 9:16 2D vector explainer animations in Anicraft (S
 
 # Anicraft Video Workflow (`reelcraft`)
 
-You are building an animated 9:16 (1080×1920, 30 fps) vector video inside `projects/{slug}/` using `anicraft-engine`.
+You are building an animated 9:16 (1080×1920, 30 fps) vector video inside `projects/{slug}/` using the Anicraft engine (`engines/anicraft/`).
 
 ## Deliverables (inside `projects/{slug}/` ONLY)
 

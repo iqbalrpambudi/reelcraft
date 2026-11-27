@@ -15,7 +15,7 @@ Satu orang: pemilik channel, yang juga operator dan developernya.
 - Tidak ada pengguna lain, multi-user, atau rilis publik. Installer, release-please, dan PANDUAN
   untuk orang awam tidak dikembangkan lagi (yang ada dibiarkan).
 - Boleh bergantung pada setup lokal pemilik: checkout repo, CLI `claude` / `agy` yang sudah login,
-  engine `claude-video/`.
+  engine `engines/remotion/`.
 
 ## Tujuan dan ukuran sukses
 

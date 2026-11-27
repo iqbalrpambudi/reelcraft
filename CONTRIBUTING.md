@@ -57,7 +57,7 @@ Format [Conventional Commits](https://www.conventionalcommits.org/), dicek hook 
 
 ## Versioning
 
-[SemVer](https://semver.org/). Satu sumber versi: `src/reelcraft/__init__.py`, **jangan diubah manual**.
+[SemVer](https://semver.org/). Satu sumber versi: `backend/src/reelcraft/__init__.py`, **jangan diubah manual**.
 
 | Commit sejak rilis terakhir | Sebelum 1.0.0 | Sejak 1.0.0 |
 |---|---|---|

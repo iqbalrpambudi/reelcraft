@@ -2,7 +2,7 @@
 
 A personal studio that runs one faceless Shorts/Reels channel: the machine produces, the owner curates. Goals and scope: **[docs/PRODUCT.md](docs/PRODUCT.md)**.
 
-Dua metode produksi: **reel** (footage berlisensi → naskah AI → suara → klip dicocokkan dengan narasi → render 1080×1920) dan **explainer** (storyboard dan riset oleh AI → stills → suara → animasi dari engine `claude-video/`). Hasilnya diposting ke YouTube / Facebook Page, manual atau oleh Autopilot. QC mengecek tiap tahap.
+Dua metode produksi: **reel** (footage berlisensi → naskah AI → suara → klip dicocokkan dengan narasi → render 1080×1920) dan **explainer** (storyboard dan riset oleh AI → stills → suara → animasi dari engine `engines/remotion/` atau `engines/anicraft/`). Hasilnya diposting ke YouTube / Facebook Page, manual atau oleh Autopilot. QC mengecek tiap tahap.
 
 ## Pasang
 
@@ -22,7 +22,7 @@ Prasyarat: [uv](https://docs.astral.sh/uv/), Node.js 24+, ffmpeg.
 ```bash
 make setup          # deps Python + web, pasang git hooks
 make web-build      # build dashboard ke dalam package
-uv run reelcraft serve
+cd backend && uv run reelcraft serve
 
 make dev-api        # terminal 1: API dengan auto-reload
 make dev-web        # terminal 2: Vite di http://localhost:5173 (proxy /api ke dev-api)
@@ -35,7 +35,8 @@ make api-types              # setelah mengubah endpoint / schema API
 ## Struktur
 
 ```
-src/reelcraft/
+backend/       Python (uv): pyproject.toml, tests/, alembic.ini
+└─ src/reelcraft/
 ├─ cli/        Typer; satu file per kelompok perintah
 ├─ api/        FastAPI, router tipis + serve web build
 ├─ services/   use case yang dipakai bersama CLI & API
@@ -45,8 +46,10 @@ src/reelcraft/
 ├─ media/      ffmpeg, scene detection, yt-dlp, whisper, subtitle, pencarian footage
 ├─ storage/    model SQLAlchemy, session, migrasi Alembic
 └─ core/       config, error, enkripsi secret, logging; tidak import apa pun dari layer lain
-web/           dashboard React + Vite; src/api/schema.d.ts di-generate
-claude-video/  engine animasi explainer (Node, Remotion), dipanggil lewat subprocess
+frontend/      dashboard React + Vite; src/api/schema.d.ts di-generate
+engines/
+├─ remotion/   engine explainer (Node, Remotion + three.js), dipanggil lewat subprocess
+└─ anicraft/   engine animasi vektor 2D (Python + anicraft-cli mcp)
 docs/          PRODUCT.md (tujuan), ROADMAP.md, PANDUAN.md, adr/ (keputusan arsitektur)
 ```
 

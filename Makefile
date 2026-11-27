@@ -1,52 +1,55 @@
 .PHONY: setup dev-api dev-web test lint format web-build build api-types migration
 
+# Python lives in backend/, the dashboard in frontend/, render engines in engines/
+B := cd backend &&
+
 setup:  ## Install deps and git hooks
-	uv sync
-	cd web && npm ci
-	cd claude-video && pnpm install --frozen-lockfile
-	uv run pre-commit install
+	$(B) uv sync
+	cd frontend && npm ci
+	cd engines/remotion && pnpm install --frozen-lockfile
+	$(B) uv run pre-commit install
 
 dev-api:  ## API with auto-reload on :8765
-	uv run uvicorn reelcraft.api.app:create_app --factory --reload --port 8765
+	$(B) uv run uvicorn reelcraft.api.app:create_app --factory --reload --port 8765
 
 dev-web:  ## Vite dev server, proxies /api to dev-api
-	cd web && npm run dev
+	cd frontend && npm run dev
 
 test:
-	uv run pytest
+	$(B) uv run pytest
 
 lint:
-	uv run ruff check .
-	uv run ruff format --check .
-	uv run basedpyright
-	uv run lint-imports
+	$(B) uv run ruff check . ../engines/anicraft
+	$(B) uv run ruff format --check . ../engines/anicraft
+	$(B) uv run basedpyright
+	$(B) uv run lint-imports
 	@# models and migrations must agree; checked against a throwaway database
-	REELCRAFT_DATA_DIR=$$(mktemp -d) sh -c 'uv run alembic upgrade head && uv run alembic check'
+	$(B) REELCRAFT_DATA_DIR=$$(mktemp -d) sh -c 'uv run alembic upgrade head && uv run alembic check'
 	@# web types must match the API (compares files, so unstaged regenerations pass)
-	@$(MAKE) -s api-types out=$$(pwd)/web/.schema-check.d.ts && \
-	  (diff -q web/.schema-check.d.ts web/src/api/schema.d.ts >/dev/null; rc=$$?; rm -f web/.schema-check.d.ts; \
-	   [ $$rc -eq 0 ] || { echo "web/src/api/schema.d.ts is stale: run make api-types"; exit 1; })
-	cd web && npm run lint && npm run typecheck
-	cd claude-video && pnpm -s typecheck
+	@$(MAKE) -s api-types out=$$(pwd)/frontend/.schema-check.d.ts && \
+	  (diff -q frontend/.schema-check.d.ts frontend/src/api/schema.d.ts >/dev/null; rc=$$?; rm -f frontend/.schema-check.d.ts; \
+	   [ $$rc -eq 0 ] || { echo "frontend/src/api/schema.d.ts is stale: run make api-types"; exit 1; })
+	cd frontend && npm run lint && npm run typecheck
+	cd engines/remotion && pnpm -s typecheck
 
 format:
-	uv run ruff check --fix .
-	uv run ruff format .
+	$(B) uv run ruff check --fix . ../engines/anicraft
+	$(B) uv run ruff format . ../engines/anicraft
 
 web-build:
-	cd web && npm run build
+	cd frontend && npm run build
 
-build: web-build  ## Wheel + sdist in dist/, web dashboard included
-	uv build
+build: web-build  ## Wheel + sdist in backend/dist/, web dashboard included
+	$(B) uv build
 
 out ?= src/api/schema.d.ts
-api-types:  ## Regenerate web/src/api/schema.d.ts from the FastAPI app
+api-types:  ## Regenerate frontend/src/api/schema.d.ts from the FastAPI app
 	@tmp=$$(mktemp) && \
-	uv run python -c "import json; from reelcraft.api.app import create_app; print(json.dumps(create_app().openapi()))" > $$tmp && \
-	cd web && npx --yes openapi-typescript@7.13.0 $$tmp -o $(out) >/dev/null
+	(cd backend && uv run python -c "import json; from reelcraft.api.app import create_app; print(json.dumps(create_app().openapi()))") > $$tmp && \
+	cd frontend && npx --yes openapi-typescript@7.13.0 $$tmp -o $(out) >/dev/null
 	@# shortcut: npx-pinned generator because 7.x peers on TypeScript 5; install it once it supports TS 7
 
 migration:  ## New migration from model changes: make migration m="add scenes"
-	REELCRAFT_DATA_DIR=$$(mktemp -d) sh -c 'uv run alembic upgrade head && uv run alembic revision --autogenerate -m "$(m)"'
-	uv run ruff check --fix -q src/reelcraft/storage/migrations
-	uv run ruff format -q src/reelcraft/storage/migrations
+	$(B) REELCRAFT_DATA_DIR=$$(mktemp -d) sh -c 'uv run alembic upgrade head && uv run alembic revision --autogenerate -m "$(m)"'
+	$(B) uv run ruff check --fix -q src/reelcraft/storage/migrations
+	$(B) uv run ruff format -q src/reelcraft/storage/migrations

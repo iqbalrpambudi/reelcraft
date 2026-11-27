@@ -48,7 +48,7 @@ Satu setting **AI model** dipakai untuk semua tugas: naskah, ide, deskripsi scen
 
 ## 4. Membuat video
 
-Ada dua jenis project, dipilih saat membuat project: **Reel** dipotong dari footage, **Explainer** dianimasikan oleh engine `claude-video/`. Langkah di bawah untuk reel; explainer ada di bagian berikutnya.
+Ada dua jenis project, dipilih saat membuat project: **Reel** dipotong dari footage, **Explainer** dianimasikan oleh engine `engines/remotion/`. Langkah di bawah untuk reel; explainer ada di bagian berikutnya.
 
 1. **Buat project** di halaman depan.
 2. **Ambil media**: tempel URL video (YouTube, dll.), path file, atau unggah. Atau pakai **Cari footage**: satu pencarian ke YouTube, Pexels, Pixabay, dan Archive.org, dengan filter durasi dan *lisensi bebas* (public domain, CC BY, CC BY-SA: boleh diedit dan dimonetisasi). Centang beberapa hasil lalu **Impor**.
