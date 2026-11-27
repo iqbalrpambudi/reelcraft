@@ -1,13 +1,21 @@
-.PHONY: setup dev-api dev-web test lint format web-build build api-types migration
+.PHONY: setup dev start dev-api dev-web test lint format web-build build api-types migration
 
 # Python lives in backend/, the dashboard in frontend/, render engines in engines/
 B := cd backend &&
 
-setup:  ## Install deps and git hooks
+setup:  ## Install deps and git hooks, build the dashboard, check the tools
 	$(B) uv sync
 	cd frontend && npm ci
 	cd engines/remotion && pnpm install --frozen-lockfile
 	$(B) uv run pre-commit install
+	$(MAKE) web-build
+	$(B) uv run reelcraft doctor
+
+dev:  ## API + Vite, both reload on change; open http://localhost:5173
+	@$(MAKE) -j2 dev-api dev-web
+
+start: web-build  ## Built dashboard + API on :8765
+	$(B) uv run reelcraft serve
 
 dev-api:  ## API with auto-reload on :8765
 	$(B) uv run uvicorn reelcraft.api.app:create_app --factory --reload --port 8765
