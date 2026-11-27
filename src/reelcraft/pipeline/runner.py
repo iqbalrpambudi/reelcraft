@@ -9,6 +9,10 @@ from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import qc
 from reelcraft.pipeline.context import Cancelled, Listener, StepContext
 from reelcraft.pipeline.steps import analyze, edit, ingest, render, script, tag, voice
+from reelcraft.pipeline.steps.anicraft import render as anicraft_render
+from reelcraft.pipeline.steps.anicraft import stills as anicraft_stills
+from reelcraft.pipeline.steps.anicraft import storyboard as anicraft_storyboard
+from reelcraft.pipeline.steps.anicraft import voice as anicraft_voice
 from reelcraft.pipeline.steps.explainer import engine as explainer_engine
 from reelcraft.pipeline.steps.explainer import render as explainer_render
 from reelcraft.pipeline.steps.explainer import stills, storyboard
@@ -39,11 +43,21 @@ EXPLAINER_STEPS: StepTable = {
     "voice": explainer_voice.run,
     "render": explainer_render.run,
 }
+# Anicraft projects: SVG + Anicraft MCP engine; same approval checkpoint and voice flow
+ANICRAFT_STEPS: StepTable = {
+    "storyboard": anicraft_storyboard.run,
+    "stills": anicraft_stills.run,
+    "voice": anicraft_voice.run,
+    "render": anicraft_render.run,
+}
+STORYBOARD_KINDS = ("explainer", "anicraft")
 
 
 def steps_of(session: Session, project_id: str) -> StepTable:
     """The project's pipeline, by its kind."""
     project = session.get(Project, project_id)
+    if project and project.kind == "anicraft":
+        return ANICRAFT_STEPS
     return EXPLAINER_STEPS if project and project.kind == "explainer" else STEPS
 
 
@@ -96,10 +110,11 @@ def plan(session: Session, project_id: str, start: str | None, end: str | None) 
 
 
 def _checkpoint(session: Session, project_id: str, start: str) -> str | None:
-    """The last step a run may reach before the user approves: the stills of an explainer
-    whose storyboard isn't approved, or that this run rewrites. Autopilot has no checkpoint."""
+    """The last step a run may reach before the user approves: the stills of an explainer or
+    anicraft project whose storyboard isn't approved, or that this run rewrites. Autopilot has
+    no checkpoint."""
     project = session.get(Project, project_id)
-    if not project or project.kind != "explainer" or project.autopilot:
+    if not project or project.kind not in STORYBOARD_KINDS or project.autopilot:
         return None
     folder = project_dir(project_id)
     board, approval = folder / explainer_engine.STORYBOARD, folder / explainer_engine.APPROVAL

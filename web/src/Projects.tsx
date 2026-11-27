@@ -5,7 +5,7 @@ import { api, errorMessage, type Project } from './api/client'
 export function Projects() {
   const [projects, setProjects] = useState<Project[]>()
   const [name, setName] = useState('')
-  const [kind, setKind] = useState<'reel' | 'explainer'>('reel')
+  const [kind, setKind] = useState<'reel' | 'explainer' | 'anicraft'>('reel')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -65,10 +65,11 @@ export function Projects() {
           id="project-kind"
           className="select join-item w-48"
           value={kind}
-          onChange={(e) => setKind(e.target.value as 'reel' | 'explainer')}
+          onChange={(e) => setKind(e.target.value as 'reel' | 'explainer' | 'anicraft')}
         >
           <option value="reel">Reel (footage)</option>
           <option value="explainer">Explainer (animated)</option>
+          <option value="anicraft">Anicraft (2D SVG)</option>
         </select>
         <button type="submit" className="btn btn-primary join-item" disabled={busy}>
           Create

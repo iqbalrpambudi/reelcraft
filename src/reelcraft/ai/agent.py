@@ -29,7 +29,8 @@ def command(spec: str, prompt: str, root: Path, folder: Path, commands: list[str
         scope = f"/{folder}/**"  # a leading // makes the rule an absolute path
         tools = ["Read", "Glob", "Grep", "WebSearch", "WebFetch", f"Edit({scope})"]
         tools += [f"Write({scope})", *(f"Bash({c}:*)" for c in commands)]
-        command = [binary, "-p", prompt, "--model", name]
+        # No subagents: each one re-reads the workflow and cost 40-90 s of a storyboard run
+        command = [binary, "-p", prompt, "--model", name, "--disallowedTools", "Agent"]
         # Default permission mode: in print mode anything not allowed is refused, not asked
         return [*command, "--output-format", "stream-json", "--verbose", "--allowedTools", *tools]
     # Antigravity writes anywhere in its workspace (cwd) and has no allow-list for paths, so

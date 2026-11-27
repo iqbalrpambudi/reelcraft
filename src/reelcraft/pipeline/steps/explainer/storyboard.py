@@ -15,12 +15,21 @@ from reelcraft.storage.db import session_scope
 from reelcraft.storage.models import Project
 
 _RULES = """You run unattended from the reelcraft dashboard: never ask questions; pick sensible
-defaults and write them into brief.md. Never run `pnpm tts`, `pnpm sfx` or `pnpm render`: the user
-approves the storyboard in the dashboard first. End with a short summary for the user, in
-Indonesian: the narration per scene, facts worth double-checking, and any problem.
+defaults and write them into brief.md. Never run `pnpm render`: the user approves the storyboard
+in the dashboard first. Work directly, without subagents.
+Keep it quick: run `pnpm geo` / `pnpm map` once with every country, place, route or point the
+story needs (again only if it failed); render stills once, read the contact sheet once, fix
+real defects in one round and end with `pnpm validate`. The dashboard renders fresh stills
+after you and the user asks for more with a revision.
+Save tokens: work in caveman mode. Between tool calls write nothing, or a few short words ("Read
+catalog. Write storyboard."); no plans, no recaps, no explaining what you will do. Write
+storyboard.json once with Write and fix it with Edit, never rewrite the whole file. Code, JSON
+and the final summary stay normal. End with a short summary for the user, in Indonesian: the
+narration per scene, facts worth double-checking, and any problem.
 Scope: create or change files only in projects/{slug}/. Never touch src/, scripts/, other
 projects, or anything outside this folder; if the video seems to need new code, say so in the
 summary instead."""
+SKILL = "explainer-video"
 # Files the engine's own commands may add: flags downloaded by `pnpm geo`
 _ENGINE_WRITES = ("public/assets/flags/",)
 
@@ -40,10 +49,10 @@ def run(ctx: StepContext) -> None:
     if revision.is_file() and (folder / STORYBOARD).is_file():
         prompt = (
             f"Revise the explainer video `{name}` (projects/{name}/) following "
-            f".claude/skills/papercut-video/SKILL.md. The user's feedback:\n\n"
+            f".claude/skills/explainer-video/SKILL.md. The user's feedback:\n\n"
             f"{revision.read_text()}\n\nChange only what the feedback asks for, then run "
-            f"`pnpm validate {name}`, `pnpm props {name} --estimate` and "
-            f"`pnpm stills {name}` again.\n\n"
+            f"`pnpm validate {name}`; look at stills only if the feedback is about how "
+            f"something looks.\n\n"
             f"{_RULES.format(slug=name)}"
         )
     else:
@@ -52,8 +61,8 @@ def run(ctx: StepContext) -> None:
         shutil.rmtree(root / "public" / "projects" / name, ignore_errors=True)
         prompt = (
             f"Make a 9:16 explainer video with slug `{name}`: read "
-            f".claude/skills/papercut-video/SKILL.md and follow it up to the approval checkpoint "
-            f"(brief, script, storyboard, validate, props, stills), then stop.\n\n"
+            f".claude/skills/explainer-video/SKILL.md and follow it up to the approval "
+            f"checkpoint (brief, script, storyboard, validate, props, stills), then stop.\n\n"
             f"Topic / brief:\n{topic}\n\nStyle: {STYLES.get(style, STYLES['auto'])}\n"
             + (f"\nExtra instructions:\n{extra}\n" if extra else "")
             + f"\n{_RULES.format(slug=name)}"
@@ -61,7 +70,9 @@ def run(ctx: StepContext) -> None:
     (ctx.dir / APPROVAL).unlink(missing_ok=True)
     # The workflow up to the checkpoint, for this slug only; nothing that spends credits
     commands = [f"pnpm {c} {name}" for c in ("validate", "props", "stills", "geo", "map")]
+    commands += [f"rtk {c}" for c in commands]  # the rtk proxy of the user's setup, same commands
     follow = agent.Follow(spec)
+    _sync_skill(root)
     before = _changes(root)
     engine.run(ctx, agent.command(spec, prompt, root, folder, commands), root, follow)
     _guard(root, name, before)
@@ -69,6 +80,18 @@ def run(ctx: StepContext) -> None:
     if not (folder / STORYBOARD).is_file():
         raise ReelcraftError("Agent selesai tanpa menulis storyboard. Lihat catatannya.")
     revision.unlink(missing_ok=True)
+
+
+def _sync_skill(root: Path) -> None:
+    """The skill lives at the repo root, but an agent may only read its workspace (the engine
+    folder, and Antigravity can't leave it): keep a git-ignored copy there."""
+    source = root.parent / ".claude" / "skills" / SKILL
+    target = root / ".claude" / "skills" / SKILL
+    if source.is_dir():
+        shutil.rmtree(target, ignore_errors=True)  # a reference removed at the root goes here too
+        shutil.copytree(source, target)
+    elif not target.is_dir():
+        raise ReelcraftError(f"Skill {SKILL} tidak ditemukan di {source}.")
 
 
 def _changes(root: Path) -> set[str] | None:

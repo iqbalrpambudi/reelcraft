@@ -9,6 +9,7 @@ import shutil
 import wave
 from difflib import SequenceMatcher
 from itertools import pairwise
+from pathlib import Path
 
 from reelcraft.ai.models import retrying
 from reelcraft.ai.tts import synthesize
@@ -32,7 +33,12 @@ _NUMBER_WORDS = re.compile(
 
 
 def run(ctx: StepContext) -> None:
-    root, name = engine.home(), engine.slug(ctx.project_id)
+    synthesize_for(ctx, engine.home(), engine.slug(ctx.project_id))
+
+
+def synthesize_for(ctx: StepContext, root: Path, name: str) -> None:
+    """Synthesize one Gemini take for `root/projects/<name>/storyboard.json`, align words with
+    Whisper, split per scene, and write `root/public/projects/<name>/timing.json`."""
     current = root / "projects" / name / STORYBOARD
     with session_scope() as s:
         project = s.get(Project, ctx.project_id)

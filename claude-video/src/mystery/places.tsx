@@ -16,9 +16,9 @@ export type Place = {
   weather: Weather;
 };
 
-const B = 240; // bleed drawn around the frame so camera moves never show an edge
-const W = 1080;
-const H = 1920;
+export const B = 240; // bleed drawn around the frame so camera moves never show an edge
+export const W = 1080;
+export const H = 1920;
 
 /** Linear mix of two #rrggbb colors. */
 export const mix = (a: string, b: string, t: number) => {
@@ -29,16 +29,16 @@ export const mix = (a: string, b: string, t: number) => {
 
 export const INK = "#06070e"; // silhouettes and the darkest foreground
 
-const Svg: React.FC<{ children: React.ReactNode; blur?: number }> = ({ children, blur }) => (
+export const Svg: React.FC<{ children: React.ReactNode; blur?: number }> = ({ children, blur }) => (
   <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, overflow: "visible", filter: blur ? `blur(${blur}px)` : undefined }}>
     {children}
   </svg>
 );
 
-const Fill: React.FC<{ fill: string; y?: number }> = ({ fill, y = -B }) => <rect x={-B} y={y} width={W + 2 * B} height={H + 2 * B - (y + B)} fill={fill} />;
+export const Fill: React.FC<{ fill: string; y?: number }> = ({ fill, y = -B }) => <rect x={-B} y={y} width={W + 2 * B} height={H + 2 * B - (y + B)} fill={fill} />;
 
 /** A soft round glow (light source). */
-const Glow: React.FC<{ id: string; x: number; y: number; r: number; color: string; opacity: number }> = ({ id, x, y, r, color, opacity }) => (
+export const Glow: React.FC<{ id: string; x: number; y: number; r: number; color: string; opacity: number }> = ({ id, x, y, r, color, opacity }) => (
   <>
     <defs>
       <radialGradient id={id}>
@@ -51,7 +51,7 @@ const Glow: React.FC<{ id: string; x: number; y: number; r: number; color: strin
 );
 
 /** A cone of light from a source line (x0..x1 at y0) to a wider line (x2..x3 at y1). */
-const Cone: React.FC<{ id: string; pts: [number, number, number, number, number, number]; color: string; opacity: number }> = ({ id, pts, color, opacity }) => {
+export const Cone: React.FC<{ id: string; pts: [number, number, number, number, number, number]; color: string; opacity: number }> = ({ id, pts, color, opacity }) => {
   const [x0, x1, y0, x2, x3, y1] = pts;
   return (
     <>
@@ -66,7 +66,7 @@ const Cone: React.FC<{ id: string; pts: [number, number, number, number, number,
   );
 };
 
-const Sky: React.FC<{ id: string; top: string; bottom: string; stars?: number; seed: string }> = ({ id, top, bottom, stars = 0, seed }) => (
+export const Sky: React.FC<{ id: string; top: string; bottom: string; stars?: number; seed: string }> = ({ id, top, bottom, stars = 0, seed }) => (
   <Svg>
     <defs>
       <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
@@ -82,9 +82,9 @@ const Sky: React.FC<{ id: string; top: string; bottom: string; stars?: number; s
 );
 
 /** A street lamp or a bulb flickers now and then. */
-const flicker = (seed: string, f: number) => (random(`${seed}-flk-${Math.floor(f / 3)}`) < 0.05 ? 0.5 : 1);
+export const flicker = (seed: string, f: number) => (random(`${seed}-flk-${Math.floor(f / 3)}`) < 0.05 ? 0.5 : 1);
 
-type Ctx = { s: StylePreset; f: number; seed: string };
+export type Ctx = { s: StylePreset; f: number; seed: string };
 
 const street = ({ s, f, seed }: Ctx): Place => {
   const c = s.colors;

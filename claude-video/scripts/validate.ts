@@ -4,6 +4,9 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { ELEMENT_SCHEMAS, THREE_D_ELEMENTS, type ElementType } from "../src/elements/schemas";
 import { resolveProps, sfxId, splitWords } from "../src/lib/resolve";
+import { checkSvgGuard } from "../src/mystery/svg";
+
+checkSvgGuard(); // the guard on AI-drawn props must hold before any storyboard is trusted with it
 import { PRESETS } from "../src/styles/presets";
 import { loadSfxManifest, loadStoryboard, loadTiming, PUBLIC, slugArg } from "./lib";
 
@@ -88,7 +91,6 @@ if (sb.music && !existsSync(path.join(PUBLIC, sb.music.file))) errors.push(`musi
 
 const { props, warnings: resolveWarnings } = resolveProps({ storyboard: sb, timing: loadTiming(slug), sfx: loadSfxManifest() });
 warnings.push(...resolveWarnings.filter((w) => !w.includes("not generated yet")));
-const missingSfx = resolveWarnings.filter((w) => w.includes("not generated yet")).length;
 
 const secs = props.durationInFrames / props.fps;
 if (secs > 60) warnings.push(`total ≈ ${secs.toFixed(1)}s — over 60s; most short platforms favour 20–45s.`);
@@ -102,7 +104,6 @@ for (const s of props.scenes) {
   );
 }
 console.log(`\ntotal ${secs.toFixed(1)}s${props.estimated ? " (estimated — no voice yet)" : ""}`);
-if (missingSfx) console.log(`${missingSfx} SFX cue(s) not generated yet (pnpm sfx ${slug}).`);
 
 if (warnings.length) console.log(`\n⚠ ${warnings.length} warning(s):\n` + warnings.map((w) => `  • ${w}`).join("\n"));
 if (errors.length) {

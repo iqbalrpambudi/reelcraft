@@ -2,8 +2,9 @@
 // Adding an element: add its schema here, its component in this folder, and register both in registry.tsx.
 import { z } from "zod";
 import { TimeRef } from "../schema/storyboard";
-import { CAMERA_MOVES, CLUE_KINDS, EXPRESSIONS, FIGURE_KINDS, FIGURE_LOOKS, FIGURE_POSES, HAIR_STYLES, MARK_KINDS, PLACE_NAMES, WEATHERS } from "../mystery/names";
+import { CAMERA_MOVES, CLUE_KINDS, EXPRESSIONS, FIGURE_KINDS, FIGURE_LOOKS, FIGURE_POSES, FX_KINDS, HAIR_STYLES, MARK_KINDS, PLACE_NAMES, PROP_MOTIONS, WEATHERS } from "../mystery/names";
 import { ICON_NAMES } from "../paper/icons";
+import { COLOR_EXPR, COLOR_TOKENS, svgProblems } from "../mystery/svg";
 
 const Icon = z.string().refine((v) => ICON_NAMES.includes(v), {
   message: `Unknown icon. Available: ${ICON_NAMES.join(", ")}`,
@@ -11,6 +12,48 @@ const Icon = z.string().refine((v) => ICON_NAMES.includes(v), {
 /** Palette key (accent, accent2, accent3, paper, paper2, ink, muted, bg, highlight) or CSS color. */
 const Color = z.string();
 const Size = z.enum(["s", "m", "l", "xl"]);
+/** dark-mystery colors: a palette token, or `a:b:t` mixing two (see mystery/svg.ts). No free hex: the theme holds. */
+const Tone = z.string().regex(COLOR_EXPR, `a color token (${COLOR_TOKENS.join(", ")}) or a:b:0.4`);
+const Pct = z.number().min(-30).max(130);
+/** dark-mystery: an object the AI draws for this scene, as SVG shapes in its own viewBox; placed at x, y (% of the frame),
+ *  w % of the frame width wide, as tall as the viewBox's shape makes it. */
+const MysteryProp = z.object({
+  svg: z.string().max(12000).superRefine((v, ctx) => svgProblems(v).forEach((message) => ctx.addIssue({ code: "custom", message }))),
+  viewBox: z.string().regex(/^-?[\d.]+ -?[\d.]+ [\d.]+ [\d.]+$/).default("0 0 100 100"),
+  x: Pct,
+  y: Pct,
+  w: z.number().min(1).max(160),
+  /** Parallax layer: 0.1 far away … 0.95 on the floor, behind the people (a built set's floor is at 0.95: below it a
+   *  prop is behind the floor); 1.05–1.5 in front of them (foreground). */
+  depth: z.number().min(0.1).max(1.5).default(0.95),
+  /** A light source that flickers now and then (a bulb, a neon sign, a candle). */
+  flicker: z.boolean().default(false),
+  /** swing: hangs from its top (a bulb, a sign); sway: bends from its base (a tree, grass); bob: floats; pulse: breathes
+   *  (glowing eyes, a heartbeat); blink: a broken neon, on and off; spin: turns around its centre (a fan); slide: crosses
+   *  from x to toX over the scene (a passing car, a train). */
+  motion: z.enum(PROP_MOTIONS).default("none"),
+  toX: Pct.optional(),
+  speed: z.number().min(0.2).max(3).default(1),
+  enterAt: TimeRef.optional(),
+});
+/** dark-mystery: a place built for this scene instead of a ready one. Positions in % of the frame. */
+const MysteryBuild = z.object({
+  /** sky: outdoors (gradient, stars, an optional moon); interior: a wall; void: darkness. */
+  backdrop: z.enum(["sky", "interior", "void"]).default("sky"),
+  tone: Tone.default("bg"),
+  stars: z.number().int().min(0).max(80).default(0),
+  moon: z.tuple([Pct, Pct]).optional(),
+  /** Where the floor or ground starts; people stand on it. */
+  horizon: z.number().min(35).max(95).default(70),
+  ground: Tone.default("bg:night:0.55"),
+  /** The one light that shapes the set: a hanging bulb, a cone from above, or a soft glow (window, screen, fire). */
+  light: z
+    .object({ x: Pct, y: Pct, color: Tone.default("highlight"), kind: z.enum(["bulb", "cone", "glow", "none"]).default("glow"), spread: z.number().min(5).max(100).default(40), flicker: z.boolean().default(false) })
+    .default({ x: 50, y: 15, color: "highlight", kind: "glow", spread: 40, flicker: false }),
+  /** The surface the scene's `show` appears on: a sheet of paper or a glowing screen. */
+  hero: z.object({ x: Pct, y: Pct, w: z.number().min(5).max(100), h: z.number().min(3).max(100), surface: z.enum(["paper", "screen"]).default("paper"), rotate: z.number().min(-20).max(20).default(0) }).optional(),
+  weather: z.enum(WEATHERS).default("dust"),
+});
 /** world-map camera: frame some countries (country ids from geo.json), or a center [lon, lat] + degrees of longitude across the frame. */
 const GeoView = z.union([
   z.object({ fit: z.array(z.string()).min(1), pad: z.number().min(0).max(2).default(0.15) }),
@@ -238,8 +281,19 @@ export const ELEMENT_SCHEMAS = {
       .default([]),
   }),
   /** dark-mystery: a night place drawn in layers, with a moving camera, weather, figures and what its hero surface shows. */
-  "mystery-set": z.object({
-    place: z.enum(PLACE_NAMES),
+  "mystery-set": z
+    .object({
+    /** A ready place, or build one with `set`; either way `props` adds objects drawn for this scene. */
+    place: z.enum(PLACE_NAMES).optional(),
+    set: MysteryBuild.optional(),
+    props: z.array(MysteryProp).max(10).default([]),
+    /** Effects on the place: lightning flashes, light shafts from the light, a wet floor mirroring it, a screen full of
+     *  static (screen hero), a VHS glitch, long shadows under the people. `at` times a one-shot (lightning, glitch). */
+    fx: z.array(z.object({ kind: z.enum(FX_KINDS), at: TimeRef.optional() })).max(4).default([]),
+    /** A color cast over the whole scene (soft light): cold teal, sick amber, alarm red. */
+    grade: z.object({ color: Tone, strength: z.number().min(0).max(0.6).default(0.25) }).optional(),
+    /** Blur the far layers like a shallow lens: the eye goes to what is near. */
+    depthBlur: z.boolean().default(false),
     /** push-in/pull-out toward `focus`, pan across the set, a slow drift, or still. */
     camera: z.enum(CAMERA_MOVES).default("drift"),
     /** Where the camera goes, % of the frame [x, y]. Default: the place's hero surface. */
@@ -294,7 +348,9 @@ export const ELEMENT_SCHEMAS = {
       .array(z.object({ x: z.number(), y: z.number(), label: z.string().optional(), enterAt: TimeRef.optional() }))
       .max(6)
       .default([]),
-  }),
+    })
+    .refine((p) => !p.place !== !p.set, "give `place` (a ready set) or `set` (one built for this scene), not both")
+    .refine((p) => !(p.set && p.show && !p.set.hero), "`show` needs a `set.hero` surface to appear on"),
   /** dark-mystery: a clue popping up over a set. `[[secret]]` parts of a redacted text are covered until revealAt. */
   clue: z.object({
     kind: z.enum(CLUE_KINDS).default("note"),

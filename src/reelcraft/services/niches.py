@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from reelcraft.core.errors import NotFound, ReelcraftError
+from reelcraft.pipeline.steps.anicraft.engine import STYLES as ANICRAFT_STYLES
 from reelcraft.pipeline.steps.explainer.engine import STYLES
 from reelcraft.services.projects import Kind
 from reelcraft.storage.models import Niche, Project
@@ -33,7 +34,10 @@ class NicheOut(BaseModel):
 
 
 def _check(data: NicheIn) -> None:
-    if data.style not in STYLES:
+    if data.kind == "anicraft":
+        if data.style not in ANICRAFT_STYLES:
+            raise ReelcraftError(f"Gaya tidak dikenal. Pilihan: {', '.join(ANICRAFT_STYLES)}")
+    elif data.style not in STYLES:
         raise ReelcraftError(f"Gaya tidak dikenal. Pilihan: {', '.join(STYLES)}")
 
 

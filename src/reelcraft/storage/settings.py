@@ -165,6 +165,20 @@ _GROUPS: dict[str, list[Spec]] = {
             "Empty: CLAUDE_VIDEO_HOME, else the claude-video/ folder of this repo.",
         ),
     ],
+    "Anicraft": [
+        Spec(
+            "anicraft_engine_home",
+            "anicraft-engine folder",
+            help="Path of the anicraft-engine folder for anicraft projects. "
+            "Empty: ANICRAFT_ENGINE_HOME, else the anicraft-engine/ folder of this repo.",
+        ),
+        Spec(
+            "anicraft_command",
+            "Anicraft MCP command",
+            help="Command to launch the Anicraft MCP server (e.g. 'anicraft --mcp'). "
+            "Empty: ANICRAFT_COMMAND env or `anicraft` on PATH.",
+        ),
+    ],
 }
 SPECS: dict[str, Spec] = {
     s.key: replace(s, group=group) for group, specs in _GROUPS.items() for s in specs

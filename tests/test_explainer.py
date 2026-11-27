@@ -22,6 +22,7 @@ from reelcraft.pipeline import runner, worker
 from reelcraft.pipeline.context import Cancelled
 from reelcraft.pipeline.qc import render as render_gate
 from reelcraft.pipeline.steps.explainer import engine as explainer
+from reelcraft.pipeline.steps.explainer import storyboard
 from reelcraft.pipeline.steps.explainer import voice as voice_step
 from reelcraft.pipeline.steps.render import OUTPUT
 from reelcraft.storage.db import session_scope
@@ -53,7 +54,6 @@ FAKE_PNPM = """
 import pathlib, sys
 command, slug = sys.argv[2], sys.argv[3]
 pathlib.Path("pnpm.log").open("a").write(command + "\\n")
-pathlib.Path("key.log").write_text(repr(__import__("os").environ.get("ELEVENLABS_API_KEY")))
 if command == "stills":
     stills = pathlib.Path("public", "projects", slug, "stills")
     stills.mkdir(parents=True, exist_ok=True)
@@ -110,6 +110,9 @@ def engine(tmp_path, monkeypatch, voice) -> Path:
     root.mkdir()
     bin_dir.mkdir()
     (root / "package.json").write_text('{"name": "claude-video"}')
+    skill = tmp_path / ".claude" / "skills" / "explainer-video"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("workflow")
     for name, code in (("claude", FAKE_CLAUDE), ("pnpm", FAKE_PNPM)):
         tool = bin_dir / name
         tool.write_text(f"#!{sys.executable}\n{code}")
@@ -121,12 +124,12 @@ def engine(tmp_path, monkeypatch, voice) -> Path:
     return root
 
 
-def test_explainer_from_topic_to_render(engine, monkeypatch):
-    monkeypatch.setenv("ELEVENLABS_API_KEY", "real")
+def test_explainer_from_topic_to_render(engine):
     client = TestClient(create_app())
     pid = client.post("/api/v1/projects", json={"name": "globe", "kind": "explainer"}).json()["id"]
     base = f"/api/v1/projects/{pid}"
-    assert client.patch(base, json={"template": "kraft-warm"}).status_code == 200
+    assert client.patch(base, json={"template": "dark-mystery"}).status_code == 200
+    assert client.patch(base, json={"template": "kraft-warm"}).status_code == 400  # not offered
     assert client.patch(base, json={"template": "listicle"}).status_code == 400  # a reel preset
     client.patch(base, json={"topic": "Negara yang memindahkan ibu kota", "template": "globe"})
     steps = [s["step"] for s in client.get(f"{base}/steps").json()]
@@ -139,8 +142,9 @@ def test_explainer_from_topic_to_render(engine, monkeypatch):
     assert status["stills"]["status"] == "done" and status["voice"]["status"] == "pending"
     again = client.post(f"{base}/run", json={})  # nothing to run before the approval
     assert again.status_code == 400 and "disetujui" in again.json()["detail"]
-    assert "tts" not in (engine / "pnpm.log").read_text()  # ElevenLabs is never called
-    assert (engine / "key.log").read_text() == "''"  # nor could it be: no key reaches it
+    # Stills of an unchanged storyboard are current: a rerun doesn't render them again
+    assert runner.run(pid, "stills", "stills") == "done"
+    assert (engine / "pnpm.log").read_text().split().count("stills") == 1
     assert "3D globe" in (engine / "prompts.log").read_text()
     assert (engine / "model.log").read_text() == "opus"  # the one AI model of Settings
 
@@ -194,6 +198,9 @@ def test_storyboard_agent_is_scoped_to_its_project(engine, monkeypatch):
     name = explainer.slug(pid)
     assert f"Edit(/{engine}/projects/{name}/**)" in args and "Edit" not in args
     assert "acceptEdits" not in args and f"Bash(pnpm validate {name}:*)" in args
+    assert args[args.index("--disallowedTools") + 1] == "Agent"  # no subagents
+    assert f"Bash(rtk pnpm validate {name}:*)" in args  # rtk-prefixed, the same commands only
+    assert "caveman" in (engine / "prompts.log").read_text()  # terse between tool calls
 
     monkeypatch.setenv("ESCAPE", "1")
     assert runner.run(pid, "storyboard", "storyboard") == "failed"
@@ -265,32 +272,45 @@ def _wav_file(path: Path, pcm: np.ndarray) -> Path:
 def test_audio_qc_hears_long_pauses_loud_sfx_and_clicks(tmp_path):
     take = np.frombuffer(_speech(("say", 1.0), ("", 0.4), ("say", 1.0))[44:], np.int16)
 
-    def heard(path: Path, speech: list, sfx: list) -> list[str]:
-        return [message for _, message in qc.check(path, speech, sfx)]
+    def heard(path: Path, speech: list) -> list[str]:
+        return [message for _, message in qc.check(path, speech)]
 
-    issues = heard(_wav_file(tmp_path / "clean.wav", take), [(0, 2.4)], [])
-    assert not [i for i in issues if "jeda" in i or "klik" in i or "SFX" in i], issues
+    voice = _wav_file(tmp_path / "clean.wav", take)
+    issues = heard(voice, [(0, 2.4)])
+    assert not [i for i in issues if "jeda" in i or "klik" in i], issues
 
     clicky = take.astype(np.int32)
     clicky[round(1.2 * RATE)] = 30000  # in the pause
-    assert any("klik di 1.2" in i for i in heard(_wav_file(tmp_path / "c.wav", clicky), [], []))
+    assert any("klik di 1.2" in i for i in heard(_wav_file(tmp_path / "c.wav", clicky), []))
     consonant = take.astype(np.int32)
     consonant[round(0.5 * RATE) : round(0.5 * RATE) + 40 : 2] = 25000  # a hiss inside a word
-    issues = heard(_wav_file(tmp_path / "s.wav", consonant), [], [])
+    issues = heard(_wav_file(tmp_path / "s.wav", consonant), [])
     assert not [i for i in issues if "klik" in i], issues
 
     slow = np.frombuffer(_speech(("say", 1.0), ("", 1.2), ("say", 1.0))[44:], np.int16)
-    loud = slow.astype(np.int32)
-    loud[round(2.4 * RATE) : round(2.6 * RATE)] *= 3  # an SFX over the voice
-    issues = heard(_wav_file(tmp_path / "bad.wav", np.clip(loud, -32767, 32767)), [(0, 3.2)], [2.4])
-    assert any(i.startswith("jeda 1.") for i in issues), issues
-    assert any("SFX di 2.4" in i for i in issues), issues
+    assert any(
+        i.startswith("jeda 1.") for i in heard(_wav_file(tmp_path / "p.wav", slow), [(0, 3.2)])
+    )
+
+    # An SFX is judged against the voice before the mix: ~9.5 dB hotter than it at full volume,
+    # under it at 0.3
+    sfx = _wav_file(
+        tmp_path / "sfx.wav", np.clip(take[: RATE // 4].astype(np.int32) * 3, -32767, 32767)
+    )
+    [(_, loud)] = qc.loud_sfx([voice], [(2.4, sfx, 1.0)])
+    assert loud.startswith("SFX di 2.4 s +"), loud
+    assert qc.loud_sfx([voice], [(2.4, sfx, 0.3)]) == []
 
 
 def test_the_bundled_engine_is_the_default(monkeypatch):
     monkeypatch.delenv("CLAUDE_VIDEO_HOME", raising=False)
     assert explainer.home() == explainer.BUNDLED
     assert explainer.BUNDLED.parent.joinpath("pyproject.toml").is_file()  # the repo root
+
+
+def test_the_agent_reads_the_skill_inside_its_workspace(engine):
+    storyboard._sync_skill(engine)
+    assert (engine / ".claude/skills/explainer-video/SKILL.md").read_text() == "workflow"
 
 
 def test_explainer_needs_the_engine(tmp_path, monkeypatch):
@@ -371,7 +391,7 @@ def test_explainer_gates_report_like_a_reel(engine, monkeypatch):
         s.add(project)
         s.flush()
         pid = project.id
-    click = lambda video, speech, sfx: [("click", "klik di 0.1 s")]  # noqa: E731
+    click = lambda video, speech: [("click", "klik di 0.1 s")]  # noqa: E731
     monkeypatch.setattr(render_gate.listen, "check", click)
     assert runner.run(pid) == "failed"  # a click fails the render, as before
     client = TestClient(create_app())

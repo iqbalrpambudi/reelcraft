@@ -9,13 +9,10 @@ import type { SfxManifest, TimingFile } from "../src/lib/resolve";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-// Load .env (Node >= 21) without overriding variables already set in the shell.
-if (existsSync(path.join(ROOT, ".env"))) process.loadEnvFile(path.join(ROOT, ".env"));
 export const PUBLIC = path.join(ROOT, "public");
 export const projectDir = (slug: string) => path.join(ROOT, "projects", slug);
 export const publicProjectDir = (slug: string) => path.join(PUBLIC, "projects", slug);
-export const SFX_DIR = path.join(PUBLIC, "assets", "sfx");
-export const SFX_MANIFEST = path.join(SFX_DIR, "manifest.json");
+export const SFX_MANIFEST = path.join(PUBLIC, "assets", "sfx", "manifest.json");
 export const OUT_DIR = path.join(ROOT, "out");
 
 export const sha1 = (v: unknown) => createHash("sha1").update(typeof v === "string" ? v : JSON.stringify(v)).digest("hex");
@@ -68,15 +65,8 @@ export const loadStoryboard = (slug: string) => {
   return parsed.data!;
 };
 
-export const timingPath = (slug: string) => path.join(publicProjectDir(slug), "timing.json");
-export const loadTiming = (slug: string) => readJsonOr<TimingFile | null>(timingPath(slug), null);
+export const loadTiming = (slug: string) => readJsonOr<TimingFile | null>(path.join(publicProjectDir(slug), "timing.json"), null);
 export const loadSfxManifest = () => readJsonOr<SfxManifest>(SFX_MANIFEST, { entries: {} });
-
-export const env = (key: string, required = true) => {
-  const v = process.env[key]?.trim();
-  if (!v && required) fail(`${key} is not set. Copy .env.example to .env and fill it in.`);
-  return v ?? "";
-};
 
 export const run = (cmd: string[], opts: { quiet?: boolean } = {}) =>
   new Promise<{ out: string; err: string }>((resolve) => {

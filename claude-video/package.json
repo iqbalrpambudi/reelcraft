@@ -9,8 +9,6 @@
     "validate": "tsx scripts/validate.ts",
     "props": "tsx scripts/build-props.ts",
     "stills": "tsx scripts/stills.ts",
-    "tts": "tsx scripts/tts.ts",
-    "sfx": "tsx scripts/sfx.ts",
     "render": "tsx scripts/render.ts",
     "map": "tsx scripts/map.ts",
     "geo": "tsx scripts/geo.ts"

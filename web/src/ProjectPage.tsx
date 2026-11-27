@@ -63,7 +63,8 @@ export function ProjectPage() {
     })
   }, [id, reloads])
 
-  const explainer = useExplainer(id, reloads, project?.kind === 'explainer')
+  const isStoryboard = project?.kind === 'explainer' || project?.kind === 'anicraft'
+  const explainer = useExplainer(id, reloads, isStoryboard)
   const path = { project_id: id }
   const busy = steps.some((s) => BUSY.includes(s.status))
   // Preview runs whatever is left up to it; if that's nothing, it runs again on its own
@@ -96,7 +97,7 @@ export function ProjectPage() {
       </p>
     )
   if (!project) return <span className="loading loading-spinner" aria-label="Loading" />
-  const isExplainer = project.kind === 'explainer'
+  const isExplainer = project.kind === 'explainer' || project.kind === 'anicraft'
 
   return (
     <>

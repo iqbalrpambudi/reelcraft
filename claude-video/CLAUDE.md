@@ -3,35 +3,33 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this is
-A pipeline that turns an idea/script + a style into a 9:16 papercut/3D explainer short: Remotion (React) for 2D,
-three.js via `@remotion/three` for 3D, ElevenLabs for voice-over and SFX. **To produce a video, follow the
-`papercut-video` skill** (`.claude/skills/papercut-video/SKILL.md`); it has the step-by-step workflow and the approval
-checkpoint before any ElevenLabs credits are spent.
+A pipeline that turns an idea/script + a style into a 9:16 explainer short: Remotion (React) for 2D, three.js via
+`@remotion/three` for 3D. The voice-over is made by reelcraft (one Gemini take, cut per scene into `timing.json`); SFX
+come from the library in `public/assets/sfx/`. **To produce a video, follow the `explainer-video` skill**
+(`.claude/skills/explainer-video/SKILL.md`); it has the step-by-step workflow and the approval checkpoint.
 
 ## Commands
-Scripts run with `tsx` on Node (not bun: `@remotion/renderer` hangs under bun). `.env` is loaded by `scripts/lib.ts`.
+Scripts run with `tsx` on Node (not bun: `@remotion/renderer` hangs under bun).
 ```bash
 pnpm validate <slug>              # zod-validate projects/<slug>/storyboard.json, print scene table + warnings
 pnpm props <slug> [--estimate]    # storyboard + timing.json + SFX manifest → public/projects/<slug>/props.json
 pnpm stills <slug> [--dense] [--scene <id>] [--frames 10,200] [--scale 0.5]   # PNGs + contact-sheet.png
-pnpm tts <slug> [--dry] [--force] [--scene <id>]   # ElevenLabs voice per scene (cached by hash)
-pnpm sfx <slug> [--dry]  |  pnpm sfx --prompt "…" [--duration 1]                # ElevenLabs SFX library
 pnpm render <slug> [--draft]      # out/<slug>.mp4, loudnorm -14 LUFS, ffprobe report
 pnpm map <slug> --point name=lat,lon [--radius 1100]   # OpenStreetMap streets → public/projects/<slug>/map.json (city-3d `map`)
 pnpm geo <slug> --countries DNK,CHE [--bbox w,s,e,n --wide w,s,e,n --zoom 7]   # country shapes + flags → countries.geojson (globe-map `map`); with --bbox also a satellite basemap → geo.json (world-map `map`)
 pnpm geo <slug> --countries … --places "Name=query;…" --route id=wikidata:Q…|relation:<id>|via:A;B   # + places.json: cities (Nominatim/Wikidata) and route lines (OSM) for globe-map labels/routes
 pnpm studio                       # Remotion Studio (set the "slug" prop to preview a project)
-bash scripts/setup.sh             # check node/pnpm/ffmpeg, pnpm install, create .env (run by the plugin commands)
+bash scripts/setup.sh             # check node/pnpm/ffmpeg, pnpm install
 pnpm typecheck                    # tsc --noEmit (TypeScript 7)
 ```
 There is no unit test suite. Verify changes visually: `pnpm props <slug> && pnpm stills <slug>` and read the PNGs.
-`projects/example-2d`, `projects/example-3d`, `projects/example-city` (mini-city) `projects/example-dark-mystery` (dark-mystery) `projects/eropa-bendera-salib` (geo-map, world-map) and `projects/example-globe` (geo-map, globe-map; tiles need network) exercise every element and 3D world; use them as regression checks.
+`projects/example-2d`, `projects/example-3d`, `projects/example-city` (mini-city) `projects/example-dark-mystery` (dark-mystery) `projects/example-mystery-kit` (dark-mystery built sets + drawn props) `projects/eropa-bendera-salib` (geo-map, world-map) and `projects/example-globe` (geo-map, globe-map; tiles need network) exercise every element and 3D world; use them as regression checks.
 
 ## Data flow
 ```
 projects/<slug>/storyboard.json ─┐
-public/projects/<slug>/timing.json (tts.ts) ─┼─ src/lib/resolve.ts (resolveProps) ─→ public/projects/<slug>/props.json
-public/assets/sfx/manifest.json (sfx.ts) ─┘                                            │
+public/projects/<slug>/timing.json (reelcraft voice) ─┼─ src/lib/resolve.ts (resolveProps) ─→ public/projects/<slug>/props.json
+public/assets/sfx/manifest.json (library) ─┘                                              │
                          src/Root.tsx calculateMetadata fetches props.json by `slug` ←─┘ → duration + props
 ```
 - `src/schema/storyboard.ts` (zod) is the storyboard contract; `src/elements/schemas.ts` holds per-element prop schemas.
@@ -63,14 +61,5 @@ public/assets/sfx/manifest.json (sfx.ts) ─┘                                 
 
 ## Extending
 Adding element types, icons, transitions, or presets is documented in
-`.claude/skills/papercut-video/references/papercut-motion.md`. Always update `element-catalog.md` / `style-presets.md` with
+`.claude/skills/explainer-video/references/papercut-motion.md`. Always update `element-catalog.md` / `style-presets.md` with
 the change so the workflow knows about it.
-
-## Plugin
-`plugin/` is the `video` Claude Code plugin (marketplace `video-explainer` in `.claude-plugin/marketplace.json`): one
-command per style, `plugin/commands/<style>.md` → `/video:<style> <prompt>`. Each command finds the engine (cwd or
-`$CLAUDE_VIDEO_HOME`), runs `scripts/setup.sh`, then follows the `papercut-video` skill. The skill stays in
-`.claude/skills/` next to the code it documents; the plugin only routes to it.
-
-## Secrets
-`ELEVENLABS_API_KEY`, `ELEVENLABS_MODEL_ID`, `ELEVENLABS_VOICE_ID` live only in `.env` (gitignored; template `.env.example`).

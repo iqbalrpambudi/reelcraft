@@ -6,7 +6,7 @@ import { Card, Empty } from './ui'
 
 const SECTIONS: { reason: ReviewItem['reason']; title: string; empty: string }[] = [
   { reason: 'post', title: 'Ready to post', empty: 'No Autopilot video waiting for approval.' },
-  { reason: 'stills', title: 'Stills to approve', empty: 'No explainer waiting at its stills.' },
+  { reason: 'stills', title: 'Stills to approve', empty: 'No storyboard waiting at its stills.' },
   { reason: 'failed', title: 'Failed', empty: 'Nothing failed.' },
 ]
 

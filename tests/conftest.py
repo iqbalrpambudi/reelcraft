@@ -102,7 +102,11 @@ def offline_script_and_voice(monkeypatch) -> None:
     # Silence fails the listening check; its own tests call it directly
     from reelcraft.pipeline.qc import render as render_gate
 
-    monkeypatch.setattr(render_gate, "listen", SimpleNamespace(check=lambda video, speech, sfx: []))
+    monkeypatch.setattr(
+        render_gate,
+        "listen",
+        SimpleNamespace(check=lambda video, speech: [], loud_sfx=lambda voice, sfx: []),
+    )
 
     def heard(audio, model, report) -> list[Word]:
         words = ["halo", "semua", "ini", "scene", "kedua"]

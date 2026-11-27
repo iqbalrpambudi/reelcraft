@@ -11,7 +11,6 @@ export const LEAD_IN = 0.25;
 /** Silence after the voice ends in each scene (s). */
 export const TAIL = 0.45;
 const WORDS_PER_SECOND: Record<string, number> = { id: 2.4, en: 2.7 };
-
 export const TRANSITION_FRAMES: Record<Transition, number> = {
   cut: 0,
   pop: 10,
@@ -201,7 +200,7 @@ export const resolveProps = (opts: {
       const entry = sfx?.entries[id];
       const at = resolveTimeRef(cue.at, ctx);
       if (!entry) {
-        warnings.push(`[${scene.id}] SFX "${cue.cue}" not generated yet — run \`pnpm sfx ${sb.slug}\`.`);
+        warnings.push(`[${scene.id}] SFX "${cue.cue}" is not in the library — skipped.`);
         continue;
       }
       if (at === null) {

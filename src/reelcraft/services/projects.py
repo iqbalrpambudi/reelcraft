@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 from reelcraft.ai.scripting import TEMPLATES
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import runner
+from reelcraft.pipeline.steps.anicraft.engine import DEFAULT_STYLE as ANICRAFT_DEFAULT_STYLE
+from reelcraft.pipeline.steps.anicraft.engine import STYLES as ANICRAFT_STYLES
 from reelcraft.pipeline.steps.explainer.engine import STYLES
 from reelcraft.storage import music
 from reelcraft.storage.files import project_dir
@@ -17,7 +19,7 @@ from reelcraft.storage.models import Project
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
-Kind = Literal["reel", "explainer"]
+Kind = Literal["reel", "explainer", "anicraft"]
 
 
 class ProjectCreate(BaseModel):
@@ -58,6 +60,8 @@ def _get(session: Session, project_id: str) -> Project:
 
 def create(session: Session, data: ProjectCreate) -> ProjectOut:
     project = Project(name=data.name, kind=data.kind)
+    if data.kind == "anicraft":
+        project.template = ANICRAFT_DEFAULT_STYLE
     session.add(project)
     session.flush()  # fills id and timestamps
     return ProjectOut.model_validate(project)
@@ -78,9 +82,14 @@ def update(session: Session, project_id: str, data: ProjectUpdate) -> ProjectOut
     for required in ("name", "template"):
         if fields.get(required, "") is None:
             del fields[required]
-    explainer = project.kind == "explainer"
-    choices = STYLES if explainer else TEMPLATES  # an explainer's template is its visual style
-    if fields.get("template", "auto") not in choices:
+    storyboard = project.kind in ("explainer", "anicraft")
+    if project.kind == "anicraft":
+        choices = ANICRAFT_STYLES
+    elif project.kind == "explainer":
+        choices = STYLES
+    else:
+        choices = TEMPLATES
+    if "template" in fields and fields["template"] not in choices:
         raise ReelcraftError(f"Template tidak dikenal. Pilihan: {', '.join(choices)}")
     for key in ("topic", "instructions", "music"):
         if key in fields:
@@ -92,7 +101,7 @@ def update(session: Session, project_id: str, data: ProjectUpdate) -> ProjectOut
     changed = {k for k, v in fields.items() if getattr(project, k) != v}
     if changed & {"topic", "template", "instructions"}:
         # the old script no longer fits
-        runner.invalidate(session, project_id, "storyboard" if explainer else "script")
+        runner.invalidate(session, project_id, "storyboard" if storyboard else "script")
     elif "music" in changed:
         runner.invalidate(session, project_id, "render")
     for field, value in fields.items():
@@ -127,6 +136,11 @@ def templates() -> dict[str, str]:
 def styles() -> dict[str, str]:
     """Visual styles of explainer projects: key to what the engine is told."""
     return STYLES
+
+
+def anicraft_styles() -> dict[str, str]:
+    """Visual styles of Anicraft projects: key to what the agent is told."""
+    return ANICRAFT_STYLES
 
 
 def music_moods() -> list[str]:

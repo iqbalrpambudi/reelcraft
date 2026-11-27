@@ -51,11 +51,13 @@ path = "src/reelcraft/__init__.py"
 artifacts = ["src/reelcraft/api/static/**"]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["claude-video"]  # the Node video engine is developed here, not shipped
+exclude = ["claude-video", "anicraft-engine"]  # external video engines are developed here, not shipped
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Prompt files with code samples, not our code
+extend-exclude = [".claude/agents", ".agents"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]

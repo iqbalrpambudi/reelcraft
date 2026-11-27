@@ -142,14 +142,14 @@ def test_quality_bar_hook_and_sources(tmp_path, monkeypatch):
     )
     assert "late-hook" in {i.check for i in render_gate.check(tmp_path)}  # a second of nothing
 
-    sfx = [{"from": 0}, {"from": 30}]  # two in one scene
+    sfx = [{"from": f, "file": "x.mp3", "volume": 0.5} for f in (0, 30)]  # two in one scene
     props = {"fps": 30, "narrationIntervals": [[0, 60]], "scenes": [{"sfx": sfx}]}
     (tmp_path / "props.json").write_text(json.dumps(props))
     board = {"scenes": [{"narration": "Kenapa kota ini selalu macet setiap sore?"}]}
     (tmp_path / "storyboard.json").write_text(json.dumps(board))
     assert {i.check for i in render_gate.check(tmp_path)} == {"sfx-count"}
     heard = [("loud-sfx", "SFX di 1.0 s +3.9 dB"), ("long-pause", "jeda"), ("click", "klik")]
-    monkeypatch.setattr(render_gate.listen, "check", lambda video, speech, sfx: heard)
+    monkeypatch.setattr(render_gate.listen, "check", lambda video, speech: heard)
     found = {i.check: i.severity for i in render_gate.check(tmp_path)}
     assert (found["loud-sfx"], found["long-pause"], found["click"]) == ("major", "major", "blocker")
 

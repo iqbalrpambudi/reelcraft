@@ -45,6 +45,11 @@ def list_explainer_styles() -> dict[str, str]:
     return project_service.styles()
 
 
+@router.get("/anicraft-styles")
+def list_anicraft_styles() -> dict[str, str]:
+    return project_service.anicraft_styles()
+
+
 @router.get("/music")
 def list_music() -> list[str]:
     return project_service.music_moods()

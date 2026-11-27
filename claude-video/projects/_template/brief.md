@@ -21,9 +21,6 @@ kraft-warm
 ## Durasi target
 30 detik   <!-- 15–60 detik -->
 
-## Voice
-<!-- Kosongkan untuk ELEVENLABS_VOICE_ID di .env, atau tulis voice id lain. Opsional: "lebih pelan", "energik". -->
-
 ## Musik
 <!-- Kosongkan untuk tanpa musik, atau path file di public/assets/music/, mis. assets/music/calm.mp3 -->
 

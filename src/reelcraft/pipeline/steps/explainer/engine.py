@@ -25,14 +25,11 @@ WATCH_SECONDS = 2.0
 # The engine ships in this repo; an installed wheel has no copy and needs the setting
 BUNDLED = Path(__file__).resolve().parents[5] / "claude-video"
 
-# Style key → what the agent is told; the engine's SKILL.md has a section per special style
+# Style key → what the agent is told; SKILL.md has a section per style. The engine's papercut
+# presets aren't offered for now
 STYLES: dict[str, str] = {
-    "auto": "pick the preset that fits the topic",
-    "kraft-warm": "preset kraft-warm (warm papercut)",
-    "pastel-kids": "preset pastel-kids (cheerful papercut)",
-    "bold-editorial": "preset bold-editorial (news / business)",
-    "night-diorama": "preset night-diorama (dark, cinematic 3D)",
-    "vox-detective": "preset vox-detective (investigation collage)",
+    "auto": "pick whichever of geo-map, globe, dark-mystery and mini-city fits the topic "
+    "(SKILL.md '0. Intake')",
     "dark-mystery": "preset dark-mystery (dark 2D riddle; SKILL.md 'Dark-mystery style')",
     "mini-city": "preset mini-city (3D city from OpenStreetMap; SKILL.md 'Mini-city style')",
     "geo-map": "preset geo-map, element world-map (flat satellite map with flags; "
@@ -73,15 +70,19 @@ def say(percent: int, message: str) -> Follow:
     return lambda line: (percent, message)
 
 
-def run(ctx: StepContext, command: list[str], cwd: Path, follow: Follow) -> None:
+def run(
+    ctx: StepContext,
+    command: list[str],
+    cwd: Path,
+    follow: Follow,
+    env: dict[str, str] | None = None,
+) -> None:
     """Run a command, reading its output line by line. A watcher reports progress every few
     seconds even while the command is silent, and kills it on a cancel from the dashboard."""
     proc = subprocess.Popen(
         command,
         cwd=cwd,
-        # Voice is Gemini (ADR 0011): a blank key makes the engine's paid ElevenLabs commands
-        # (`pnpm tts`, `pnpm sfx`) fail, whoever runs them; its .env never overrides a set one
-        env={**os.environ, "ELEVENLABS_API_KEY": ""},
+        env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

@@ -14,7 +14,6 @@ RATE = 22_050
 MAX_GAP = 0.6  # seconds of silence between sentences that still sounds like one narrator
 LOUD = HEARD  # dBFS per 10 ms: anything above is heard (voice, SFX)
 SFX_OVER = 1.0  # dB an SFX may poke above the voice's loud parts
-SFX_FRAMES = 30  # 0.3 s after an SFX starts: where its attack is
 CLICK = 0.2  # a sample this loud with silence just before and after it is a click (a blip)
 HUSH = -40.0  # dBFS of the 20 ms on each side of a click; inside speech it is never this quiet
 LUFS, LUFS_TOLERANCE = -14.0, 1.0
@@ -23,12 +22,11 @@ LUFS, LUFS_TOLERANCE = -14.0, 1.0
 Finding = tuple[str, str]  # stable check id, message
 
 
-def check(video: Path, speech: list[tuple[float, float]], sfx: list[float]) -> list[Finding]:
-    """Problems heard in the video: long gaps inside `speech` (start, end seconds of each scene's
-    narration), SFX louder than the voice at the `sfx` seconds, clicks, loudness off target."""
+def _levels(media: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Mono samples of an audio or video file, and its level in dBFS per FRAME."""
     pcm = subprocess.run(
         [
-            *(require("ffmpeg"), "-v", "error", "-i", str(video)),
+            *(require("ffmpeg"), "-v", "error", "-i", str(media)),
             *("-f", "s16le", "-ac", "1", "-ar", str(RATE), "-"),
         ],
         capture_output=True,
@@ -37,7 +35,31 @@ def check(video: Path, speech: list[tuple[float, float]], sfx: list[float]) -> l
     a = np.frombuffer(pcm, np.int16).astype(np.float32) / 32768
     step = round(RATE * FRAME)
     frames = a[: len(a) // step * step].reshape(-1, step)
-    db = 20 * np.log10(np.sqrt((frames**2).mean(axis=1)) + 1e-9)
+    return a, 20 * np.log10(np.sqrt((frames**2).mean(axis=1)) + 1e-9)
+
+
+def loud_sfx(voice: list[Path], sfx: list[tuple[float, Path, float]]) -> list[Finding]:
+    """SFX (seconds, file, volume) louder than the narration `voice` clips, judged before the mix:
+    in the mix an SFX lands on a spoken word, so a stressed syllable passed for a loud SFX."""
+    heard = np.concatenate([_levels(clip)[1] for clip in voice]) if voice else np.zeros(0)
+    heard = heard[heard > LOUD]
+    if not heard.size:
+        return []
+    ref = np.percentile(heard, 95)
+    issues = []
+    for t, file, volume in sfx:
+        peak = _levels(file)[1].max(initial=-120) + 20 * np.log10(max(volume, 1e-6))
+        if peak > ref + SFX_OVER:
+            issues.append(
+                ("loud-sfx", f"SFX di {t:.1f} s {peak - ref:+.1f} dB di atas suara narator")
+            )
+    return issues
+
+
+def check(video: Path, speech: list[tuple[float, float]]) -> list[Finding]:
+    """Problems heard in the video: long gaps inside `speech` (start, end seconds of each scene's
+    narration), clicks, loudness off target."""
+    a, db = _levels(video)
     issues: list[Finding] = []
 
     if speech:
@@ -48,18 +70,6 @@ def check(video: Path, speech: list[tuple[float, float]], sfx: list[float]) -> l
                 t = (lo + end) * FRAME
                 gap = f"jeda {(start - end) * FRAME:.2f} s di {t:.1f} s (maks {MAX_GAP})"
                 issues.append(("long-pause", gap))
-        # The voice's loud parts, measured away from the SFX so a loud one can't hide itself
-        windows = [(round(t / FRAME), round(t / FRAME) + SFX_FRAMES) for t in sfx]
-        alone = np.zeros(len(db), bool)
-        alone[lo:hi] = db[lo:hi] > LOUD
-        for i, j in windows:
-            alone[i:j] = False
-        voice = np.percentile(db[alone], 95) if alone.any() else 0
-        for t, (i, j) in zip(sfx, windows, strict=True):
-            peak = db[i:j].max(initial=-120)
-            if peak > voice + SFX_OVER:
-                loud = f"SFX di {t:.1f} s {peak - voice:+.1f} dB di atas suara narator"
-                issues.append(("loud-sfx", loud))
 
     # A click is a blip with silence on both sides: Gemini starts some takes with one. Inside speech
     # sharp edges are normal (and masked), so they aren't judged.

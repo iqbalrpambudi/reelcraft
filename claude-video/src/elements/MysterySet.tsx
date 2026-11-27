@@ -6,6 +6,8 @@ import { Ambient } from "../mystery/ambient";
 import type { CameraMove } from "../mystery/names";
 import { INK, mix, PLACES, type Place } from "../mystery/places";
 import { Figure } from "../mystery/Figure";
+import { fireTimes, glitchOn, Shadows, Shafts, SkyFlash, Static, strike, Wet } from "../mystery/fx";
+import { buildPlace, propLayers, tone } from "../mystery/kit";
 import { PaperIcon } from "../paper/Paper";
 import { fitFont } from "../paper/text";
 import type { TimeRef } from "../schema/storyboard";
@@ -19,8 +21,8 @@ type P = ElementProps<"mystery-set">;
 const MID: [number, number] = [WIDTH / 2, HEIGHT / 2];
 const REACH = 190; // how far the camera centre may leave the middle: the sets are drawn with a 240 px bleed
 
-/** Camera zoom and centre at progress `e` (0→1, eased) of the scene. */
-const camera = (move: CameraMove, focus: [number, number], e: number) => {
+/** Camera zoom and centre at progress `e` (0→1, eased) of the scene; `f` (frame) drives the handheld shake. */
+const camera = (move: CameraMove, focus: [number, number], e: number, f: number) => {
   const toward = (k: number): [number, number] => [MID[0] + (focus[0] - MID[0]) * k, MID[1] + (focus[1] - MID[1]) * k];
   const at = (z: number, c: [number, number]) => ({
     z,
@@ -35,6 +37,19 @@ const camera = (move: CameraMove, focus: [number, number], e: number) => {
     case "pan-right": {
       const dir = move === "pan-left" ? -1 : 1;
       return at(1.2, [MID[0] - dir * 150 + dir * 300 * e, toward(0.4)[1]]);
+    }
+    case "tilt-up":
+    case "tilt-down": {
+      const dir = move === "tilt-up" ? -1 : 1; // the view climbs (a tower, a stairwell) or sinks (to the floor, a well)
+      return at(1.2, [toward(0.3)[0], MID[1] - dir * 170 + dir * 340 * e]);
+    }
+    case "handheld": {
+      const [x, y] = toward(0.35);
+      return at(1.1 + Math.sin(f / 47) * 0.012, [x + Math.sin(f / 11) * 9 + Math.sin(f / 4.3) * 3, y + Math.cos(f / 13) * 8 + Math.sin(f / 5.1) * 3]);
+    }
+    case "crash-zoom": {
+      const k = Easing.out(Easing.exp)(Math.min(1, e * 5)); // a sudden zoom at the start, then it holds
+      return at(1.04 + 0.42 * k, toward(0.95 * k));
     }
     case "drift":
       return at(1.06 + 0.06 * e, toward(0.3 * e));
@@ -154,12 +169,30 @@ export const MysterySet: React.FC<ElementComponentProps<P>> = ({ p, el, seed }) 
   const s = useStyle();
   const { scene } = useScene();
   const f = useSteppedSceneFrame();
-  const place = PLACES[p.place]({ s, f, seed: `${seed}-${p.place}` });
+  const ctx = { s, f, seed: `${seed}-${p.place ?? "set"}` };
+  const base = p.place ? PLACES[p.place](ctx) : buildPlace(p.set!, ctx); // the schema asks for one of them
+  const propAt = useItemTimes(p.props.length, 0, p.props.map((x) => x.enterAt) as TimeRef[], el.enterFrame);
+  const frames = scene.durationInFrames - el.enterFrame;
+  const fxAt = useItemTimes(p.fx.length, 0, p.fx.map((x) => x.at) as TimeRef[], el.enterFrame);
+  const fx = (kind: P["fx"][number]["kind"]) => {
+    const i = p.fx.findIndex((x) => x.kind === kind);
+    return i < 0 ? null : fireTimes(`${seed}-${kind}`, p.fx[i].at === undefined ? undefined : fxAt[i], frames, kind === "lightning" ? [55, 110] : [70, 140]);
+  };
+  const tt = f - el.enterFrame;
+  const flash = strike(fx("lightning") ?? [], tt);
+  const glitch = glitchOn(fx("glitch") ?? [], tt);
+  const extra: Place["layers"] = [];
+  if (flash > 0) extra.push({ depth: base.layers[0].depth + 0.01, node: <SkyFlash k={flash} /> });
+  if (fx("shafts")) extra.push({ depth: 1.02, node: <Shafts light={base.light} ground={base.ground} f={f} seed={seed} /> });
+  if (fx("wet")) extra.push({ depth: 1.01, node: <Wet light={base.light} ground={base.ground} f={f} seed={seed} /> });
+  if (fx("static") && base.hero.surface === "screen") extra.push({ depth: 1.005, node: <Static hero={base.hero} f={f} seed={seed} /> });
+  const layers = [...base.layers, ...extra, ...propLayers(p.props, propAt, tt, frames, ctx, base.light.color)].sort((a, b) => a.depth - b.depth);
+  const place = { ...base, layers };
   const weather = p.weather ?? place.weather;
   const hero: [number, number] = [place.hero.x + place.hero.w / 2, place.hero.y + place.hero.h / 2];
   const focus = p.focus ? pct(p.focus[0], p.focus[1]) : hero;
   const e = interpolate(f, [0, scene.durationInFrames], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.sin) });
-  const cam = camera(p.camera, focus, e);
+  const cam = camera(p.camera, focus, e, f);
   const [showAt] = useItemTimes(1, 0, p.show?.enterAt ? [p.show.enterAt] : undefined, el.enterFrame);
   const figureAt = useItemTimes(p.figures.length, 0, p.figures.map((x) => x.enterAt) as TimeRef[], el.enterFrame);
   const markAt = useItemTimes(p.marks.length, 0.5, p.marks.map((x) => x.enterAt) as TimeRef[], el.enterFrame);
@@ -170,6 +203,8 @@ export const MysterySet: React.FC<ElementComponentProps<P>> = ({ p, el, seed }) 
 
   const stage = (
     <>
+      {/* on the floor under the people, over the ground the stage layer drew */}
+      {fx("shadows") && <Shadows xs={p.figures.map((x) => ({ x: (x.x / 100) * WIDTH, size: x.size }))} light={base.light} ground={base.ground} />}
       {p.show && <HeroShow show={p.show} place={place} t={t - showAt} f={f} seed={seed} />}
       <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
         {p.figures.map((fig, i) => {
@@ -234,10 +269,20 @@ export const MysterySet: React.FC<ElementComponentProps<P>> = ({ p, el, seed }) 
 
   const fill = { position: "absolute" as const, inset: 0, transformOrigin: "0 0" };
   return (
-    <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: mix(s.colors.bg, INK, 0.3) }}>
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        overflow: "hidden",
+        background: mix(s.colors.bg, INK, 0.3),
+        // VHS glitch: the picture jumps sideways with its red and teal channels split
+        transform: glitch ? `translateX(${(random(`${seed}-gl${f}`) - 0.5) * 40}px)` : undefined,
+        filter: glitch ? `drop-shadow(8px 0 ${s.colors.accent}) drop-shadow(-8px 0 ${s.colors.accent2})` : undefined,
+      }}
+    >
       {place.layers.map((layer, i) => (
         <React.Fragment key={i}>
-          <div style={{ ...fill, transform: layerTransform(cam, layer.depth) }}>
+          <div style={{ ...fill, transform: layerTransform(cam, layer.depth), filter: p.depthBlur && layer.depth < 0.7 ? "blur(5px)" : undefined }}>
             {layer.node}
             {layer.stage && stage}
           </div>
@@ -251,6 +296,12 @@ export const MysterySet: React.FC<ElementComponentProps<P>> = ({ p, el, seed }) 
       <div style={{ ...fill, transform: layerTransform(cam, 1.25) }}>
         <Ambient weather={weather} front f={f} seed={seed} light={place.light} />
       </div>
+      {flash > 0 && <div style={{ position: "absolute", inset: 0, background: "#eef2ff", opacity: 0.18 * flash }} />}
+      {glitch &&
+        [0, 1, 2].map((i) => (
+          <div key={i} style={{ position: "absolute", left: 0, right: 0, top: `${random(`${seed}-gb${f}-${i}`) * 90}%`, height: 10 + random(`${seed}-gh${f}-${i}`) * 40, background: i === 1 ? s.colors.accent2 : s.colors.bg, opacity: 0.35 }} />
+        ))}
+      {p.grade && <div style={{ position: "absolute", inset: 0, background: tone(p.grade.color, s, place.light.color), mixBlendMode: "soft-light", opacity: p.grade.strength * 2 }} />}
     </div>
   );
 };

@@ -13,3 +13,5 @@ example/
 # projects made by reelcraft (slug rc-<id>); their state lives in reelcraft's data dir
 projects/rc-*/
 .claude/settings.local.json
+# git-ignored copy of ../.claude/skills/explainer-video that reelcraft makes for the agent
+.claude/skills/

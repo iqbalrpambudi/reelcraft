@@ -3,7 +3,6 @@
   "title": "Aturan 50/30/20",
   "language": "id",
   "style": "kraft-warm",
-  "voiceId": null,
   "music": null,
   "captions": { "enabled": true, "maxWords": 3 },
   "scenes": [
@@ -16,10 +15,7 @@
         { "type": "character", "slot": "lower", "enterAt": "text:habis", "props": { "pose": "shrug", "expression": "worried", "hairStyle": "hijab", "hair": "accent2" } }
       ],
       "transitionOut": "tear",
-      "sfx": [
-        { "cue": "quick paper swipe whoosh", "at": "start", "volume": 0.5 },
-        { "cue": "paper tearing quickly", "at": "transition", "volume": 0.5, "duration": 1 }
-      ]
+      "sfx": [{ "cue": "paper tearing quickly", "at": "transition", "volume": 0.5, "duration": 1 }]
     },
     {
       "id": "s02-rule",

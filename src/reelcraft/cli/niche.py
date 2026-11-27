@@ -22,15 +22,18 @@ def list_() -> None:
         rows = niches.list_all(s)
     table = Table("id", "format", "gaya", "tema")
     for n in rows:
-        table.add_row(n.id[:8], n.kind, n.style if n.kind == "explainer" else "-", n.theme)
+        style = n.style if n.kind in ("explainer", "anicraft") else "-"
+        table.add_row(n.id[:8], n.kind, style, n.theme)
     console.print(table)
 
 
 @app.command("add")
 def add(
     theme: Annotated[str, typer.Argument(help="Tema; AI memilih ide di dalamnya.")],
-    kind: Annotated[Kind, typer.Option(help="reel atau explainer.")] = "reel",
-    style: Annotated[str, typer.Option(help="Gaya explainer, mis. globe.")] = "auto",
+    kind: Annotated[Kind, typer.Option(help="reel, explainer, atau anicraft.")] = "reel",
+    style: Annotated[
+        str, typer.Option(help="Gaya visual (mis. globe, atau 2d-flat untuk anicraft).")
+    ] = "auto",
 ) -> None:
     """Tambah niche di akhir giliran."""
     with user_errors(), session_scope() as s:

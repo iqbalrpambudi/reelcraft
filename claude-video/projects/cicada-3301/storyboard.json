@@ -1,0 +1,474 @@
+{
+  "slug": "cicada-3301",
+  "title": "Cicada 3301: teka-teki tanpa jawaban",
+  "language": "id",
+  "style": "dark-mystery",
+  "scenes": [
+    {
+      "id": "s01-hook",
+      "narration": "Siapa yang menyebar teka-teki tanpa jawaban ke seluruh dunia?",
+      "background": {
+        "type": "none"
+      },
+      "elements": [
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "room",
+            "camera": "push-in",
+            "show": {
+              "icon": "bug",
+              "text": "3301"
+            },
+            "figures": [
+              {
+                "kind": "hood",
+                "pose": "back",
+                "x": 24
+              }
+            ]
+          }
+        },
+        {
+          "type": "title-card",
+          "slot": "top",
+          "props": {
+            "kicker": "KASUS #3301",
+            "title": "Cicada 3301",
+            "size": "m"
+          }
+        }
+      ],
+      "transitionOut": "pop",
+      "sfx": [
+        {
+          "cue": "soft air whoosh",
+          "at": "transition",
+          "volume": 0.4
+        }
+      ]
+    },
+    {
+      "id": "s02-awal",
+      "narration": "4 Januari 2012, sebuah gambar aneh muncul di forum 4chan.",
+      "background": {
+        "type": "none"
+      },
+      "elements": [
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "room",
+            "camera": "push-in",
+            "show": {
+              "text": "Kami mencari individu yang sangat cerdas.",
+              "type": true,
+              "enterAt": "text:gambar"
+            }
+          }
+        },
+        {
+          "type": "clue",
+          "slot": {
+            "x": 6,
+            "y": 9,
+            "w": 88,
+            "h": 18
+          },
+          "props": {
+            "kind": "note",
+            "label": "Forum 4chan",
+            "text": "4 Januari 2012"
+          },
+          "enterAt": "text:forum"
+        }
+      ],
+      "transitionOut": "slide-stack"
+    },
+    {
+      "id": "s03-tersembunyi",
+      "narration": "Di dalam gambar itu tersembunyi pesan lain, dan pemecahnya harus membongkarnya satu per satu.",
+      "background": {
+        "type": "none"
+      },
+      "elements": [
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "room",
+            "camera": "drift",
+            "show": {
+              "icon": "bug",
+              "text": "3301"
+            }
+          }
+        },
+        {
+          "type": "clue",
+          "slot": {
+            "x": 6,
+            "y": 9,
+            "w": 88,
+            "h": 18
+          },
+          "props": {
+            "kind": "magnifier",
+            "label": "Pesan tersembunyi",
+            "text": "ada pesan lain di dalam gambar",
+            "revealAt": "text:pesan"
+          },
+          "enterAt": "text:tersembunyi"
+        }
+      ],
+      "transitionOut": "pop",
+      "sfx": [
+        {
+          "cue": "soft tick",
+          "at": "text:tersembunyi",
+          "volume": 0.45
+        }
+      ]
+    },
+    {
+      "id": "s04-sandi",
+      "narration": "Satu sandi mengarah ke sandi lain, sampai ke sebuah nomor telepon di Texas.",
+      "background": {
+        "type": "none"
+      },
+      "elements": [
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "board",
+            "camera": "drift",
+            "show": {
+              "glyphs": true
+            },
+            "pins": [
+              {
+                "x": 24,
+                "y": 24,
+                "label": "Gambar berisi pesan",
+                "enterAt": "text:sandi"
+              },
+              {
+                "x": 74,
+                "y": 25,
+                "label": "Sandi Caesar",
+                "enterAt": "text:lain"
+              },
+              {
+                "x": 50,
+                "y": 55,
+                "label": "Telepon di Texas",
+                "enterAt": "text:Texas"
+              }
+            ]
+          }
+        }
+      ],
+      "transitionOut": "slide-stack"
+    },
+    {
+      "id": "s05-kota",
+      "narration": "Lalu poster muncul di empat belas kota, dari Warsawa sampai Sydney.",
+      "background": {
+        "type": "none"
+      },
+      "elements": [
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "board",
+            "camera": "drift",
+            "show": {
+              "icon": "globe",
+              "text": "14 kota",
+              "enterAt": "text:empat"
+            },
+            "pins": [
+              {
+                "x": 18,
+                "y": 22,
+                "label": "Warsawa",
+                "enterAt": "text:Warsawa"
+              },
+              {
+                "x": 80,
+                "y": 23,
+                "label": "Paris",
+                "enterAt": "text:kota"
+              },
+              {
+                "x": 17,
+                "y": 50,
+                "label": "Seoul",
+                "enterAt": "text:kota"
+              },
+              {
+                "x": 50,
+                "y": 55,
+                "label": "Seattle",
+                "enterAt": "text:kota"
+              },
+              {
+                "x": 82,
+                "y": 51,
+                "label": "Sydney",
+                "enterAt": "text:Sydney"
+              }
+            ]
+          }
+        }
+      ],
+      "transitionOut": "pop",
+      "sfx": [
+        {
+          "cue": "small bright bell ding",
+          "at": "text:empat",
+          "volume": 0.4
+        }
+      ]
+    },
+    {
+      "id": "s06-tor",
+      "narration": "Di poster ada kode QR yang membawa mereka ke situs tersembunyi lewat Tor.",
+      "background": {
+        "type": "none"
+      },
+      "elements": [
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "street",
+            "camera": "push-in",
+            "show": {
+              "icon": "bug",
+              "text": "3301"
+            },
+            "figures": [
+              {
+                "kind": "detective",
+                "pose": "walk",
+                "x": -12,
+                "toX": 30
+              }
+            ],
+            "marks": [
+              {
+                "kind": "circle",
+                "x": 64.8,
+                "y": 43.5,
+                "r": 15,
+                "enterAt": "text:poster"
+              }
+            ]
+          }
+        },
+        {
+          "type": "clue",
+          "slot": {
+            "x": 6,
+            "y": 9,
+            "w": 88,
+            "h": 18
+          },
+          "props": {
+            "kind": "magnifier",
+            "label": "Kode QR",
+            "text": "situs di jaringan Tor",
+            "revealAt": "text:Tor"
+          },
+          "enterAt": "text:kode"
+        }
+      ],
+      "transitionOut": "pop"
+    },
+    {
+      "id": "s07-kembali",
+      "narration": "Mereka kembali pada 2013, lalu 2014 lewat Twitter.",
+      "background": {
+        "type": "none"
+      },
+      "elements": [
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "archive",
+            "camera": "push-in",
+            "show": {
+              "text": "4 Januari"
+            }
+          }
+        },
+        {
+          "type": "clue",
+          "slot": {
+            "x": 6,
+            "y": 9,
+            "w": 88,
+            "h": 26
+          },
+          "props": {
+            "kind": "note",
+            "label": "3 ronde",
+            "text": "2012  forum 4chan\n2013  ronde kedua\n2014  lewat Twitter"
+          },
+          "enterAt": "text:kembali"
+        }
+      ],
+      "transitionOut": "tear",
+      "sfx": [
+        {
+          "cue": "soft tick",
+          "at": "text:kembali",
+          "volume": 0.4
+        }
+      ]
+    },
+    {
+      "id": "s08-liber",
+      "narration": "Ronde 2014 meninggalkan kitab rune bernama Liber Primus. Hanya sebagian kecil yang berhasil dipecahkan.",
+      "background": {
+        "type": "none"
+      },
+      "elements": [
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "archive",
+            "camera": "push-in",
+            "show": {
+              "glyphs": true
+            }
+          }
+        },
+        {
+          "type": "clue",
+          "slot": {
+            "x": 6,
+            "y": 9,
+            "w": 88,
+            "h": 18
+          },
+          "props": {
+            "kind": "note",
+            "label": "Liber Primus",
+            "text": "sisanya belum terpecahkan"
+          },
+          "enterAt": "text:sebagian"
+        }
+      ],
+      "transitionOut": "paper-fold",
+      "sfx": [
+        {
+          "cue": "soft air whoosh",
+          "at": "transition",
+          "volume": 0.4
+        }
+      ]
+    },
+    {
+      "id": "s09-akhir",
+      "narration": "Pesan bertanda tangan terakhir mereka muncul April 2017. Setelah itu sunyi, dan pembuatnya tidak pernah terungkap.",
+      "background": {
+        "type": "none"
+      },
+      "elements": [
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "forest",
+            "camera": "pull-out",
+            "show": {
+              "text": "April 2017"
+            },
+            "figures": [
+              {
+                "kind": "hood",
+                "pose": "walk",
+                "x": 50,
+                "toX": 63,
+                "size": 0.62
+              }
+            ]
+          }
+        },
+        {
+          "type": "clue",
+          "slot": {
+            "x": 4,
+            "y": 12,
+            "w": 92,
+            "h": 16
+          },
+          "props": {
+            "kind": "stamp",
+            "text": "Tak terpecahkan"
+          },
+          "enterAt": "text:terungkap"
+        }
+      ],
+      "transitionOut": "pop"
+    },
+    {
+      "id": "s10-cta",
+      "narration": "Menurutmu, siapa mereka? Tulis teorimu di komentar.",
+      "background": {
+        "type": "none"
+      },
+      "elements": [
+        {
+          "type": "mystery-set",
+          "slot": "full",
+          "props": {
+            "place": "room",
+            "camera": "drift",
+            "show": {
+              "text": "Siapa 3301?",
+              "type": true
+            },
+            "figures": [
+              {
+                "kind": "hood",
+                "pose": "back",
+                "x": 24
+              }
+            ]
+          }
+        },
+        {
+          "type": "cta-end",
+          "slot": {
+            "x": 5,
+            "y": 53,
+            "w": 90,
+            "h": 11
+          },
+          "props": {
+            "text": "Tulis teorimu!",
+            "sub": "Siapa di balik Cicada 3301?",
+            "icon": "chat"
+          }
+        }
+      ],
+      "transitionOut": "cut",
+      "sfx": [
+        {
+          "cue": "small bright bell ding",
+          "at": "text:komentar",
+          "volume": 0.45
+        }
+      ]
+    }
+  ]
+}

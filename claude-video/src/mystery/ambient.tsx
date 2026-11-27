@@ -49,7 +49,33 @@ const Dust: React.FC<{ f: number; seed: string; light: { x: number; y: number; c
   </Svg>
 );
 
-/** Weather drawn behind the foreground (fog, dust) or in front of everything (rain). */
+const Snow: React.FC<{ f: number; seed: string }> = ({ f, seed }) => (
+  <Svg>
+    {Array.from({ length: 90 }, (_, i) => {
+      const r = (n: string) => random(`${seed}-snow${i}-${n}`);
+      const span = H + 2 * B;
+      const y = ((r("y") * span + f * (2 + r("s") * 3)) % span) - B;
+      const x = r("x") * (W + 2 * B) - B + Math.sin(f / 30 + i) * 26;
+      return <circle key={i} cx={x} cy={y} r={2.5 + r("r") * 5} fill="#eef2ff" opacity={0.35 + r("o") * 0.45} />;
+    })}
+  </Svg>
+);
+
+/** Sparks rising from below: a fire nearby, something burning. */
+const Embers: React.FC<{ f: number; seed: string; light: { color: string } }> = ({ f, seed, light }) => (
+  <Svg>
+    {Array.from({ length: 40 }, (_, i) => {
+      const r = (n: string) => random(`${seed}-emb${i}-${n}`);
+      const span = H * 0.8;
+      const y = H + B - ((r("y") * span + f * (3 + r("s") * 4)) % span);
+      const x = r("x") * W + Math.sin(f / 12 + i * 3) * 30;
+      const fade = Math.min(1, (y - (H + B - span)) / 300);
+      return <circle key={i} cx={x} cy={y} r={2 + r("r") * 3} fill={light.color} opacity={(0.4 + r("o") * 0.5) * fade * (0.6 + 0.4 * Math.sin(f / 3 + i))} />;
+    })}
+  </Svg>
+);
+
+/** Weather drawn behind the foreground (fog, dust, embers) or in front of everything (rain, snow). */
 export const Ambient: React.FC<{ weather: Weather; front: boolean; f: number; seed: string; light: { x: number; y: number; color: string } }> = ({
   weather,
   front,
@@ -57,7 +83,8 @@ export const Ambient: React.FC<{ weather: Weather; front: boolean; f: number; se
   seed,
   light,
 }) => {
-  if (front) return weather === "rain" ? <Rain f={f} seed={seed} /> : null;
+  if (front) return weather === "rain" ? <Rain f={f} seed={seed} /> : weather === "snow" ? <Snow f={f} seed={seed} /> : null;
+  if (weather === "embers") return <Embers f={f} seed={seed} light={light} />;
   if (weather === "fog") return <Fog f={f} seed={seed} />;
   if (weather === "dust") return <Dust f={f} seed={seed} light={light} />;
   return null;

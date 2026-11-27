@@ -25,8 +25,10 @@ export function ExplainerBrief({
   const path = { project_id: project.id }
 
   useEffect(() => {
-    api.GET('/api/v1/explainer-styles').then(({ data }) => setStyles(data ?? {}))
-  }, [])
+    const endpoint =
+      project.kind === 'anicraft' ? '/api/v1/anicraft-styles' : '/api/v1/explainer-styles'
+    api.GET(endpoint).then(({ data }) => setStyles(data ?? {}))
+  }, [project.kind])
 
   // The brief only feeds the storyboard: saving it means writing a new one
   const save = async (e: React.FormEvent) => {
@@ -68,7 +70,11 @@ export function ExplainerBrief({
             id="explainer-topic"
             className="textarea w-full"
             rows={3}
-            placeholder="e.g. Why do so many European flags have a cross? 40 seconds"
+            placeholder={
+              project.kind === 'anicraft'
+                ? 'e.g. Apa perbedaan KRL, MRT, dan LRT? 60 detik'
+                : 'e.g. Why do so many European flags have a cross? 40 seconds'
+            }
             value={brief.topic}
             onChange={(e) => setBrief({ ...brief, topic: e.target.value })}
             required

@@ -49,11 +49,11 @@ export const Background = z.object({
 });
 
 export const SfxCue = z.object({
-  /** Natural-language prompt for ElevenLabs sound generation. Same text = same cached file. */
+  /** A cue's prompt in public/assets/sfx/manifest.json (the library; validate rejects others). */
   cue: z.string().min(2),
   at: TimeRef.default("start"),
   volume: z.number().min(0).max(2).default(0.5),
-  /** Seconds, 0.5–22. Omit to let ElevenLabs decide. */
+  /** Seconds; picks the library entry made with that length (e.g. "paper tearing quickly", 1). */
   duration: z.number().min(0.5).max(22).optional(),
 });
 export type SfxCue = z.infer<typeof SfxCue>;
@@ -102,25 +102,12 @@ export const StyleOverridesSchema = z
   })
   .partial();
 
-export const VoiceSettings = z
-  .object({
-    stability: z.number().min(0).max(1),
-    similarity_boost: z.number().min(0).max(1),
-    style: z.number().min(0).max(1),
-    speed: z.number().min(0.7).max(1.2),
-    use_speaker_boost: z.boolean(),
-  })
-  .partial();
-
 export const Storyboard = z.object({
   slug: z.string().regex(/^[a-z0-9-]+$/),
   title: z.string(),
   language: z.enum(["id", "en"]),
   style: z.string().default("kraft-warm"),
   styleOverrides: StyleOverridesSchema.default({}),
-  /** ElevenLabs voice id; null = ELEVENLABS_VOICE_ID from .env. */
-  voiceId: z.string().nullable().default(null),
-  voiceSettings: VoiceSettings.default({}),
   music: z
     .object({
       /** Path under public/, e.g. "assets/music/calm.mp3". */

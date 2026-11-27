@@ -16,9 +16,13 @@ def run(ctx: StepContext) -> None:
     engine.run(
         ctx, [pnpm, "-s", "props", name, "--estimate"], root, engine.say(20, "Menghitung timing…")
     )
-    engine.run(ctx, [pnpm, "-s", "stills", name], root, engine.say(40, "Merender stills…"))
+    rendered = root / "public" / "projects" / name / STILLS
+    sheet, board = rendered / "contact-sheet.png", root / "projects" / name / STORYBOARD
+    # The agent's last stills are still current when the storyboard hasn't changed since
+    if not (sheet.is_file() and sheet.stat().st_mtime > board.stat().st_mtime):
+        engine.run(ctx, [pnpm, "-s", "stills", name], root, engine.say(40, "Merender stills…"))
     shutil.rmtree(ctx.dir / STILLS, ignore_errors=True)
-    shutil.copytree(root / "public" / "projects" / name / STILLS, ctx.dir / STILLS)
+    shutil.copytree(rendered, ctx.dir / STILLS)
     for file in (STORYBOARD, BRIEF):
         source = root / "projects" / name / file
         if source.is_file():

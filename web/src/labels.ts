@@ -26,6 +26,7 @@ export const STATUS_LABEL: Record<string, string> = {
 export const QC_STEPS: Record<string, string[]> = {
   reel: ['script', 'voice', 'edit', 'render'],
   explainer: ['stills', 'render'],
+  anicraft: ['stills', 'render'],
 }
 
 // daisyUI badge color per QC severity
