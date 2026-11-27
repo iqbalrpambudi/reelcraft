@@ -5,6 +5,7 @@ import type { Slot } from "../schema/storyboard";
 import { Character } from "./Character";
 import { Clue } from "./Clue";
 import { City3D, Headline } from "./City3D";
+import { Custom } from "./Custom";
 import { BarChart, Compare, ListReveal, NumberCounter } from "./DataElements";
 import { EvidenceBoard } from "./EvidenceBoard";
 import { GlobeMap } from "./GlobeMap";
@@ -39,6 +40,7 @@ const COMPONENTS: Record<ElementType, React.FC<ElementComponentProps<any>>> = {
   "globe-map": GlobeMap,
   "mystery-set": MysterySet,
   clue: Clue,
+  custom: Custom,
 };
 
 /**

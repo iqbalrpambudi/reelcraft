@@ -1,6 +1,7 @@
 // Validate projects/<slug>/storyboard.json before spending time or credits.
 // Usage: pnpm validate <slug>
-import { existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ELEMENT_SCHEMAS, THREE_D_ELEMENTS, type ElementType } from "../src/elements/schemas";
 import { resolveProps, sfxId, splitWords } from "../src/lib/resolve";
@@ -8,7 +9,7 @@ import { checkSvgGuard } from "../src/mystery/svg";
 
 checkSvgGuard(); // the guard on AI-drawn props must hold before any storyboard is trusted with it
 import { PRESETS } from "../src/styles/presets";
-import { loadSfxManifest, loadStoryboard, loadTiming, PUBLIC, slugArg } from "./lib";
+import { loadSfxManifest, loadStoryboard, loadTiming, projectDir, PUBLIC, ROOT, slugArg } from "./lib";
 
 const slug = slugArg();
 const sb = loadStoryboard(slug);
@@ -25,6 +26,7 @@ const PAPER_SFX = /paper|cardboard|tear/i;
 const library = loadSfxManifest();
 const headlineSizes = new Set<string>();
 let routeShown = false;
+let customScenes = false;
 
 const ids = new Set<string>();
 for (const scene of sb.scenes) {
@@ -57,6 +59,11 @@ for (const scene of sb.scenes) {
       const map = (r.data as { map: string }).map;
       if (!existsSync(path.join(PUBLIC, map))) errors.push(`${where}: public/${map} not found — run \`pnpm geo <slug> --countries …\``);
     }
+    if (el.type === "custom") {
+      const scene = (r.data as { scene: string }).scene;
+      if (!existsSync(path.join(projectDir(slug), "scenes", `${scene}.tsx`))) errors.push(`${where}: projects/${slug}/scenes/${scene}.tsx not found`);
+      else customScenes = true;
+    }
     if (el.type === "headline") headlineSizes.add((r.data as { size: string }).size);
     if (el.type === "globe-map") {
       const g = r.data as { routes: unknown[]; from: Record<string, unknown>; to?: Record<string, unknown> };
@@ -86,6 +93,17 @@ if (headlineSizes.size > 1) errors.push(`headline sizes differ between scenes ($
 const routeWords = /\b(jalur|rute|route|rel|kereta|railway|train|penerbangan|flight|pelayaran|perjalanan)\b/i;
 if (sb.scenes.some((s) => s.elements.some((e) => e.type === "globe-map")) && !routeShown && sb.scenes.some((s) => routeWords.test(s.narration)))
   warnings.push("the narration talks about a route but no globe-map draws one: add `routes` (pnpm geo --route …).");
+
+// The agent's own scenes must compile, or stills and render fail to bundle; only this project's scenes are checked
+if (customScenes) {
+  // under node_modules so @types still resolve
+  const config = path.join(ROOT, "node_modules/.cache/scenes", `${slug}.tsconfig.json`);
+  mkdirSync(path.dirname(config), { recursive: true });
+  const include = [path.join(projectDir(slug), "scenes"), path.join(ROOT, "src/custom")];
+  writeFileSync(config, JSON.stringify({ extends: path.join(ROOT, "tsconfig.json"), include }));
+  const tsc = spawnSync(path.join(ROOT, "node_modules/.bin/tsc"), ["-p", config], { cwd: ROOT, encoding: "utf8" });
+  if (tsc.status !== 0) errors.push(...`${tsc.stdout}${tsc.stderr}`.trim().split("\n").map((l) => `typecheck: ${l}`));
+}
 
 if (sb.music && !existsSync(path.join(PUBLIC, sb.music.file))) errors.push(`music file public/${sb.music.file} not found`);
 

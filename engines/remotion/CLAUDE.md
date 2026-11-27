@@ -18,7 +18,7 @@ pnpm render <slug> [--draft]      # out/<slug>.mp4, loudnorm -14 LUFS, ffprobe r
 pnpm map <slug> --point name=lat,lon [--radius 1100]   # OpenStreetMap streets → public/projects/<slug>/map.json (city-3d `map`)
 pnpm geo <slug> --countries DNK,CHE [--bbox w,s,e,n --wide w,s,e,n --zoom 7]   # country shapes + flags → countries.geojson (globe-map `map`); with --bbox also a satellite basemap → geo.json (world-map `map`)
 pnpm geo <slug> --countries … --places "Name=query;…" --route id=wikidata:Q…|relation:<id>|via:A;B   # + places.json: cities (Nominatim/Wikidata) and route lines (OSM) for globe-map labels/routes
-pnpm studio                       # Remotion Studio (set the "slug" prop to preview a project)
+pnpm studio                       # Remotion Studio (set the "slug" prop; REELCRAFT_SLUG=<slug> pnpm studio for its custom scenes)
 bash scripts/setup.sh             # check node/pnpm/ffmpeg, pnpm install
 pnpm typecheck                    # tsc --noEmit (TypeScript 7)
 ```

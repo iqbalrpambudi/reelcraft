@@ -18,8 +18,10 @@ def run(ctx: StepContext) -> None:
     )
     rendered = root / "public" / "projects" / name / STILLS
     sheet, board = rendered / "contact-sheet.png", root / "projects" / name / STORYBOARD
-    # The agent's last stills are still current when the storyboard hasn't changed since
-    if not (sheet.is_file() and sheet.stat().st_mtime > board.stat().st_mtime):
+    # The agent's last stills are still current when neither the storyboard nor its own
+    # scenes (the `custom` element) changed since
+    sources = [board, *(root / "projects" / name / "scenes").glob("*.tsx")]
+    if not (sheet.is_file() and sheet.stat().st_mtime > max(f.stat().st_mtime for f in sources)):
         engine.run(ctx, [pnpm, "-s", "stills", name], root, engine.say(40, "Merender stills…"))
     shutil.rmtree(ctx.dir / STILLS, ignore_errors=True)
     shutil.copytree(rendered, ctx.dir / STILLS)

@@ -245,6 +245,32 @@ country level; no city close-ups). The camera uses a narrow 8° field of view, s
   headline. `strikeAt` draws a red X over the label ("old capital").
 `{ "map": "projects/x/countries.geojson", "from": { "center": [20, 5], "zoom": 2.6 }, "to": { "fit": ["BRA"] }, "countries": [{ "id": "BRA", "color": "#f4a62a", "enterAt": "text:Brasil" }], "labels": [{ "text": "Rio", "at": "place:Rio de Janeiro", "strikeAt": "text:pindah" }] }`
 
+### custom: a scene you write for this video (any theme)
+For the one or two key scenes the catalog can't draw (water rising, a machine working, a crowd forming). Everything
+else stays catalog elements. Props: `scene` (file name without `.tsx`), `data` (texts and numbers the scene draws, so
+narration changes stay in storyboard.json). No boil jitter: the scene owns its motion.
+Write `projects/<slug>/scenes/<scene>.tsx`, default export, importing only from `src/custom/kit.ts`:
+```tsx
+import { type CustomScene, drift, interpolate, useStyle } from "../../../src/custom/kit";
+const Flood: CustomScene = ({ t, box, data, seed }) => {
+  const s = useStyle(); // palette of the preset: s.colors.paper, accent, accent2, ink…
+  const water = interpolate(t, [0, 90], [box.h * 0.85, box.h * 0.45], { extrapolateRight: "clamp" });
+  const d = drift(seed, t, 8); // slow wander, keeps still layers alive
+  return (
+    <svg width={box.w} height={box.h}>
+      <rect x={380 + d.x} y={700 + d.y} width={320} height={260} fill={s.colors.accent} />
+      <rect y={water} width={box.w} height={box.h - water} fill={s.colors.accent2} />
+      <text x={box.w / 2} y={300} textAnchor="middle" fontSize={110} fill={s.colors.ink}>{String(data.label)}</text>
+    </svg>
+  );
+};
+export default Flood;
+```
+Rules: motion only from `t` (30 per second) via `interpolate`, `spring`, `drift`, `noise2D`, `random(seed)`; never
+`Math.random`, `Date`, timers, CSS animations or `useFrame`. Colors from `useStyle()`, not hex, so the theme holds. Keep
+text out of the caption band (y 1360–1560 on the full frame). `pnpm validate` typechecks the scenes; read the stills.
+`{ "type": "custom", "slot": "full", "props": { "scene": "flood", "data": { "label": "Banjir" } } }`
+
 ## Combination ideas
 - Hook: `title-card` (top) + `character` (lower), or `number-counter` alone.
 - Explain: `icon-row` / `list-reveal` / `bar-chart` with `itemsAt` synced to narration.

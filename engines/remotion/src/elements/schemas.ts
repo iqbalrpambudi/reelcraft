@@ -375,11 +375,17 @@ export const ELEMENT_SCHEMAS = {
     /** Text color (palette key or CSS); a light color gets a dark glow, e.g. "#ffffff" over a globe in space. */
     color: Color.optional(),
   }),
+  /** A scene the agent writes for this video: projects/<slug>/scenes/<scene>.tsx (default export, see src/custom/kit.ts). */
+  custom: z.object({
+    scene: z.string().regex(/^[\w-]+$/, "file name without .tsx, e.g. \"river-flood\""),
+    /** Passed to the scene as `data`: texts, numbers, colors it draws. */
+    data: z.record(z.string(), z.unknown()).default({}),
+  }),
 } as const;
 
 export type ElementType = keyof typeof ELEMENT_SCHEMAS;
 export const ELEMENT_TYPES = Object.keys(ELEMENT_SCHEMAS) as ElementType[];
 export const THREE_D_ELEMENTS: ElementType[] = ["diorama-3d", "object-3d", "city-3d"];
 /** Elements that fill the frame and must not get the stop-motion boil jitter. */
-export const STEADY_ELEMENTS: ElementType[] = [...THREE_D_ELEMENTS, "world-map", "globe-map", "mystery-set"];
+export const STEADY_ELEMENTS: ElementType[] = [...THREE_D_ELEMENTS, "world-map", "globe-map", "mystery-set", "custom"];
 export type ElementProps<T extends ElementType> = z.infer<(typeof ELEMENT_SCHEMAS)[T]>;

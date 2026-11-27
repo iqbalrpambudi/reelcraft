@@ -28,8 +28,9 @@ storyboard.json once with Write and fix it with Edit, never rewrite the whole fi
 and the final summary stay normal. End with a short summary for the user, in Indonesian: the
 narration per scene, facts worth double-checking, and any problem.
 Scope: create or change files only in projects/{slug}/. Never touch src/, scripts/, other
-projects, or anything outside this folder; if the video seems to need new code, say so in the
-summary instead."""
+projects, or anything outside this folder. A scene the catalog can't draw is yours to write in
+projects/{slug}/scenes/ (the `custom` element); if the engine itself seems to need new code, say
+so in the summary instead."""
 SKILL = "explainer-video"
 # Files the engine's own commands may add: flags downloaded by `pnpm geo`
 _ENGINE_WRITES = ("public/assets/flags/",)

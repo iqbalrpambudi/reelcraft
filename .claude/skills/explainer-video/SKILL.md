@@ -218,6 +218,8 @@ Change `storyboard.json` → `pnpm validate` → (Voice again in reelcraft if na
 Never hand-edit `props.json` or `timing.json`; they are generated.
 
 ## When the library is missing something
-If a scene needs a visual no element can do, add a new element type (pattern in `references/papercut-motion.md`), register it,
+If one scene needs a visual no element can do, write it as a `custom` scene in `projects/<slug>/scenes/`
+(element-catalog.md "custom"): use it for the key moments only, keep the rest catalog. A reelcraft run stops there; outside
+it, when the same visual will recur across videos, add a new element type instead (pattern in `references/papercut-motion.md`), register it,
 document it in `element-catalog.md`, and verify it with stills. Prefer extending an existing element with a new prop when that is enough.
 New icons go in `src/paper/icons.ts` (they work in 2D and 3D automatically).

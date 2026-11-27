@@ -145,6 +145,13 @@ def test_explainer_from_topic_to_render(engine):
     # Stills of an unchanged storyboard are current: a rerun doesn't render them again
     assert runner.run(pid, "stills", "stills") == "done"
     assert (engine / "pnpm.log").read_text().split().count("stills") == 1
+    # ...but the agent's own scene (the `custom` element) changing makes them stale
+    scene = engine / "projects" / f"rc-{pid[:8]}" / "scenes" / "flood.tsx"
+    scene.parent.mkdir()
+    scene.write_text("export default () => null")
+    os.utime(scene, (time.time() + 5, time.time() + 5))
+    assert runner.run(pid, "stills", "stills") == "done"
+    assert (engine / "pnpm.log").read_text().split().count("stills") == 2
     assert "3D globe" in (engine / "prompts.log").read_text()
     assert (engine / "model.log").read_text() == "opus"  # the one AI model of Settings
 
