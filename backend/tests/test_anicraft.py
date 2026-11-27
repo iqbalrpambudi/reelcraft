@@ -50,6 +50,8 @@ def handle_cmd(cmd, params):
         return {"layer": params["layer"], "position": [540.0, 960.0], "frames": 150}
     if cmd == "file.export_png":
         dest = pathlib.Path(params["path"])
+        if dest.exists() and not params.get("confirm"):  # like Anicraft: no silent overwrite
+            raise ValueError(f"file.export_png: Replace existing file? {dest} already exists.")
         dest.parent.mkdir(parents=True, exist_ok=True)
         img = np.full((192, 108, 3), 64, dtype=np.uint8)
         cv2.imwrite(str(dest), img)
@@ -82,11 +84,17 @@ for line in sys.stdin:
         if name == "anicraft_run":
             payload = {"result": handle_cmd(args["command"], args.get("params") or {})}
         elif name == "anicraft_run_script":
-            results = [handle_cmd(s["command"], s.get("params") or {}) for s in args["steps"]]
-            payload = {"results": results}
+            payload = {"results": []}
+            for i, s in enumerate(args["steps"]):
+                try:
+                    payload["results"].append(handle_cmd(s["command"], s.get("params") or {}))
+                except ValueError as e:
+                    payload = {"error": str(e), "failed_step": i}
+                    break
         else:
             payload = {}
-        result = {"content": [{"type": "text", "text": json.dumps(payload)}]}
+        text = [{"type": "text", "text": json.dumps(payload)}]
+        result = {"content": text, "isError": "error" in payload}
     else:
         result = {}
     sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": result}) + "\\n")
@@ -314,6 +322,9 @@ def test_anicraft_from_topic_to_render_and_revise(anicraft_env):
     revised = client.get(f"{base}/explainer").json()
     assert "Kota bergerak" in revised["scenes"][0]["narration"]
     assert not revised["approved"]
+    # the agent's stills and then the step's own replace the first ones
+    status = {s["step"]: s["status"] for s in client.get(f"{base}/steps").json()}
+    assert status["storyboard"] == status["stills"] == "done"
 
 
 def test_anicraft_agent_scoped_to_project(anicraft_env, monkeypatch):

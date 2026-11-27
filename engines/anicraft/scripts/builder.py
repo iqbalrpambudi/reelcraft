@@ -212,7 +212,8 @@ class AnicraftBuilder:
             steps.append(
                 {
                     "command": "file.export_png",
-                    "params": {"frame": frame, "path": str(dest), "scale": scale},
+                    # stills are rendered again after the agent's own run: replace them
+                    "params": {"frame": frame, "path": str(dest), "scale": scale, "confirm": True},
                 }
             )
         if steps:
