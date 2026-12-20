@@ -8,8 +8,6 @@ export const PLATFORM_LABEL: Record<string, string> = { bilibili: 'Bilibili', ti
 
 /** The platform's own player for a video, so it can be watched without downloading it. */
 function embedUrl(r: Found): string | undefined {
-  const tiktok = /tiktok\.com\/.+\/video\/(\d+)/.exec(r.url)
-  if (tiktok) return `https://www.tiktok.com/embed/v2/${tiktok[1]}`
   const bili = /bilibili\.com\/video\/(?:av(\d+)|(BV\w+))/.exec(r.url)
   if (bili)
     return `https://player.bilibili.com/player.html?${bili[1] ? `aid=${bili[1]}` : `bvid=${bili[2]}`}&autoplay=0`
@@ -113,7 +111,18 @@ export function FoundGrid({
       >
         {current && (
           <div className={`grid gap-4 ${tall ? 'sm:grid-cols-[auto_1fr]' : ''}`}>
-            {embed ? (
+            {current.platform === 'tiktok' ? (
+              // TikTok's embed only shows "Watch on TikTok", so the server fetches a small copy
+              <video
+                key={current.id}
+                src={`/api/v1/finder/footage/${current.id}/preview`}
+                poster={current.thumbnail?.replace(/^http:/, 'https:')}
+                controls
+                autoPlay
+                playsInline
+                className="mx-auto aspect-[9/16] h-[min(70vh,36rem)] rounded-box bg-black"
+              />
+            ) : embed ? (
               <iframe
                 key={current.id}
                 src={embed}

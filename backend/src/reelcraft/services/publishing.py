@@ -25,7 +25,9 @@ def get(session: Session, project_id: str) -> publishing.Post | None:
     return publishing.Post.model_validate_json(path.read_text()) if path.is_file() else None
 
 
-def generate(session: Session, project_id: str) -> publishing.Post:
+def generate(
+    session: Session, project_id: str, lang: Literal["en", "id"] = "id"
+) -> publishing.Post:
     """Ask the text model for titles, caption and hashtags; the last result is kept on disk."""
     project = session.get(Project, project_id)
     if not project:
@@ -36,7 +38,7 @@ def generate(session: Session, project_id: str) -> publishing.Post:
     topic = project.topic or current.title or project.name
     narration = "\n".join(current.segments)
     model = llm_model()
-    post = retrying(lambda: asyncio.run(publishing.write(model, topic, narration)))
+    post = retrying(lambda: asyncio.run(publishing.write(model, topic, narration, lang)))
     (project_dir(project_id) / FILE).write_text(post.model_dump_json())
     return post
 

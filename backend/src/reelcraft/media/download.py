@@ -43,6 +43,27 @@ def download(
     return Path(files[0]), dict(info or {})
 
 
+def preview(url: str, dest: Path) -> Path:
+    """A small mp4 copy of an online video, only to watch it in the browser; kept at `dest`."""
+    if dest.is_file():
+        return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    opts = {
+        "outtmpl": f"{dest.with_suffix('')}.%(ext)s",
+        "format": "b[width<=480][ext=mp4]/b[height<=480][ext=mp4]/b[width<=480]/b[height<=480]/b",
+        "noplaylist": True,
+        "quiet": True,
+        "noprogress": True,
+    }
+    with YoutubeDL(opts) as ydl:  # pyright: ignore[reportArgumentType]
+        info = ydl.extract_info(url, download=True)
+    files = [d["filepath"] for d in (info or {}).get("requested_downloads") or []]
+    if not files:
+        raise ReelcraftError(f"Gagal mengunduh {url}")
+    Path(files[0]).replace(dest)
+    return dest
+
+
 def about(url: str) -> tuple[str, str]:
     """Title and description of an online video, without downloading it."""
     opts = {

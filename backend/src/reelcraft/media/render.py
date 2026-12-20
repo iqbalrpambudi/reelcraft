@@ -77,6 +77,8 @@ def clip(
     frame: Frame | None = None,
     motion: str | None = None,
     extra_tail: float = 0.0,
+    max_source_end: float | None = None,
+    zoom: float = 1.0,
 ) -> None:
     """`length` s of `src` from `start`, sped up or slowed to fill `slot` s, as a 9:16 frame:
     blur (the clip over a blurred copy of itself), smart (blur, the clip first cropped to `frame`),
@@ -86,9 +88,16 @@ def clip(
     contain = f"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2"
     out_duration = slot + extra_tail
     trim_duration = length + extra_tail * (length / max(slot, 0.001))
+    if max_source_end is not None:
+        # Never read past the scene cut for an xfade tail; tpad holds the last clean frame instead
+        trim_duration = min(trim_duration, max(0.0, max_source_end - start))
     fit = f"trim=duration={trim_duration:.4f},setpts={slot / length:.5f}*(PTS-STARTPTS)"
     # A source ending early would leave the slot short and the voice drifting: hold the last frame
     tail = f"setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration={out_duration:.3f}"
+    if zoom > 1.001:
+        zw = (int(w * zoom) // 2) * 2
+        zh = (int(h * zoom) // 2) * 2
+        tail = f"scale={zw}:{zh}:flags=lanczos,crop={w}:{h},{tail}"
     if motion:
         tail = f"{tail},{motion}"
     if background in ("blur", "smart"):

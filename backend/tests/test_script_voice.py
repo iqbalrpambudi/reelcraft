@@ -316,3 +316,91 @@ def test_loudness_failure_names_the_seconds_that_drift():
     )
     assert _drift(log) == "; menyimpang di 6.0-7.9 s (terlalu pelan), 10.0-10.9 s (terlalu keras)"
     assert _drift(row(5.0, -14.5)) == ""
+
+
+def test_short_cut_footage_keeps_tight_story_and_uses_anchors(monkeypatch):
+    from pydantic_ai.messages import ModelResponse, ToolCallPart
+    from pydantic_ai.models.function import FunctionModel
+
+    from reelcraft.pipeline.steps import script as step
+    from reelcraft.storage.models import Media, Scene
+
+    with session_scope() as s:
+        pid = projects.create(s, ProjectCreate(name="p")).id
+        m = Media(project_id=pid, source="/v/Teko keramik.mp4", status="ready", duration=100)
+        s.add(m)
+        s.flush()
+        # 2 unrelated 3.0s intro scenes + 40 short-cut 1.4s process scenes
+        for i in range(2):
+            s.add(
+                Scene(
+                    media_id=m.id,
+                    position=i,
+                    start=i * 3.0,
+                    end=i * 3.0 + 3.0,
+                    description="intro tungku",
+                )
+            )
+        for i in range(40):
+            st = 6.0 + i * 1.4
+            s.add(
+                Scene(
+                    media_id=m.id,
+                    position=i + 2,
+                    start=st,
+                    end=st + 1.4,
+                    description=f"proses teko {i}",
+                )
+            )
+        runner.ensure_runs(s, pid)
+
+    def answer(messages, info):
+        content = str(messages[-1].parts[-1].content)
+        if info.output_tools[0].name.endswith("Story") or "rentang" in content:
+            # Verify duration & full text are included in the STORY prompt
+            assert "(1.4s)" in content
+            out = {
+                "start": 2,
+                "end": 35,
+                "hook": 34,
+                "anchors": [4, 9, 14, 20, 26, 32],
+                "topic": "Membuat teko keramik",
+            }
+        else:
+            n = content.count(" -> ")
+            assert n == step.LINES
+            out = {"core": "c", "lines": [f"Kalimat {k}." for k in range(n)]}
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, out)])
+
+    monkeypatch.setattr(step, "llm_model", lambda: FunctionModel(answer))
+    step.run(StepContext(pid, "script", project_dir(pid)))
+    story_ids = script.load_story_scenes(pid)
+    assert len(story_ids) == 34  # indices 2..35 only, never widened to intro scenes 0..1
+    picks = script.load_picks(pid)
+    assert len(picks) == step.LINES
+    with session_scope() as s:
+        picked_pos = [s.get(Scene, sid).position for sid in picks.values()]
+    assert picked_pos == [34, 4, 9, 14, 20, 26, 32]
+
+
+def test_adaptive_pick_never_collapses_on_short_cut_footage():
+    from reelcraft.pipeline.steps import script as step
+
+    scenes = [(f"s{i}", i * 1.3, 1.3, f"sc {i}") for i in range(30)]
+    scenes.append(("long1", 40.0, 3.0, "long 1"))
+    scenes.append(("long2", 43.0, 3.0, "long 2"))
+    picked = step.pick(scenes, step.LINES, "long1")
+    assert len(picked) == step.LINES
+    assert picked[0][0] == "long1"
+
+
+def test_last_anchor_leaves_closing_buffer():
+    from reelcraft.pipeline.steps import script as step
+
+    scenes = [(f"s{i}", i * 3.0, 3.0, f"sc {i}") for i in range(20)]
+    # LLM placed last anchor at `end` (19): _valid_anchors pulls it back to <= 17
+    valid = step._valid_anchors([2, 5, 8, 12, 15, 19], 0, 19, 10, scenes, 6)
+    assert valid and int(valid[-1][1:]) <= 17
+    # Fallback pick() also leaves >= 2 trailing scenes
+    picked = step.pick(scenes, 7, "s10")
+    assert int(picked[-1][0][1:]) <= 17

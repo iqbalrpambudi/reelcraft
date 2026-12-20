@@ -27,12 +27,15 @@ export function DoneCard({
       <VideoPlayer src={src} label={`Video ${p.name}`} />
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <div className="min-w-0 space-y-2">
-          <Link
-            to={`/projects/${p.id}?step=render`}
-            className="link block truncate text-lg font-semibold"
-          >
-            {p.name}
-          </Link>
+          <div className="flex items-center justify-between gap-2">
+            <Link
+              to={`/projects/${p.id}?step=render`}
+              className="link block truncate text-lg font-semibold"
+            >
+              {p.name}
+            </Link>
+            {p.posted && <span className="badge badge-info badge-soft badge-sm">Published</span>}
+          </div>
           {p.topic && <p className="line-clamp-2 text-sm text-base-content/70">{p.topic}</p>}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 pt-1 text-xs text-base-content/60">
             <span className="badge badge-success badge-soft badge-sm">Approved</span>
@@ -69,6 +72,7 @@ export function DoneCard({
 function PostText({ projectId }: { projectId: string }) {
   const [post, setPost] = useState<Post | null>()
   const [busy, setBusy] = useState(false)
+  const [lang, setLang] = useState<'en' | 'id'>('id')
   const path = { project_id: projectId }
 
   useEffect(() => {
@@ -81,7 +85,7 @@ function PostText({ projectId }: { projectId: string }) {
   const generate = async () => {
     setBusy(true)
     const { data, error } = await api.POST('/api/v1/projects/{project_id}/publish', {
-      params: { path },
+      params: { path, query: { lang } },
     })
     setBusy(false)
     if (error) return toast(errorMessage(error), 'error')
@@ -93,10 +97,21 @@ function PostText({ projectId }: { projectId: string }) {
     <div className="space-y-3 rounded-box bg-base-200 p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-semibold">Title, caption &amp; hashtags</span>
-        <button type="button" className="btn btn-xs" onClick={generate} disabled={busy}>
-          {busy && <span className="loading loading-spinner loading-xs" />}
-          {post ? 'Rewrite' : 'Generate'}
-        </button>
+        <div className="flex items-center gap-1">
+          <select
+            className="select select-xs w-auto"
+            aria-label="Title language"
+            value={lang}
+            onChange={(e) => setLang(e.target.value as 'en' | 'id')}
+          >
+            <option value="en">en</option>
+            <option value="id">id</option>
+          </select>
+          <button type="button" className="btn btn-xs" onClick={generate} disabled={busy}>
+            {busy && <span className="loading loading-spinner loading-xs" />}
+            {post ? 'Rewrite' : 'Generate'}
+          </button>
+        </div>
       </div>
       {post ? (
         <>

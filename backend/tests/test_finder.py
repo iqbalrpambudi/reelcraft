@@ -188,3 +188,18 @@ def test_a_refused_listing_leaves_the_cursor_alone(monkeypatch):
     assert finder.status().message == "Bilibili menolak (terlalu cepat); coba lagi nanti."
     with session_scope() as s:
         assert finder.sources(s)[0].cursor == 0
+
+
+def test_preview_serves_a_downloaded_copy(monkeypatch, tmp_path):
+    from reelcraft.media import download
+
+    clip = tmp_path / "x.mp4"
+    clip.write_bytes(b"video")
+    monkeypatch.setattr(download, "preview", lambda url, dest: clip)
+    with session_scope() as s:
+        s.add(
+            Footage(id="f1", key="k1", url="https://www.tiktok.com/@a/video/1", platform="tiktok")
+        )
+    client = TestClient(create_app())
+    assert client.get("/api/v1/finder/footage/f1/preview").content == b"video"
+    assert client.get("/api/v1/finder/footage/nope/preview").status_code == 404

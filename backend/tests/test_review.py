@@ -66,7 +66,7 @@ def test_publish_text_is_written_from_the_script_and_kept(monkeypatch):
 
     script.save(pid, script.Script("Kendi", ["Banyak yang mengira ini mudah."]))
 
-    async def fake(model, topic, narration):
+    async def fake(model, topic, narration, lang):
         assert "Banyak yang mengira" in narration
         return publishing.Post(titles=["a", "b", "c"], caption="cap", hashtags=["fyp"])
 

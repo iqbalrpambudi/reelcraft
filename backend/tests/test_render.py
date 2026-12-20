@@ -332,3 +332,71 @@ def test_postprocess_preview_skips_transitions_and_keeps_duration(tmp_path):
     info = probe(out)
     assert (info.width, info.height) == (540, 960)
     assert info.duration == pytest.approx(total, abs=0.15)
+
+
+def test_clip_extra_tail_clamped_to_max_source_end_holds_last_frame(tmp_path):
+    # Source is pure black for 0..1s and pure white for 1..2s.
+    # Clamping max_source_end=0.95 with extra_tail=0.25 must keep the tail black, never white.
+    src = tmp_path / "bw.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=320x180:d=1:r=30",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=white:s=320x180:d=1:r=30",
+            "-filter_complex",
+            "[0:v][1:v]concat=n=2:v=1[v]",
+            "-map",
+            "[v]",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            str(src),
+        ],
+        check=True,
+    )
+    out = tmp_path / "clip.mp4"
+    render.clip(
+        src, out, 0.0, 0.9, 0.9, "cover", preview=True, extra_tail=0.25, max_source_end=0.95
+    )
+    assert probe(out).duration == pytest.approx(1.15, abs=0.08)
+    tail_px = _pixels(out, 1.08, "16:16:0:0")
+    assert max(tail_px) < 30  # held black frame, never bled into the white shot at 1.0s
+
+
+def test_clip_zoom_keeps_output_dimensions(tmp_path):
+    src = tmp_path / "src.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=s=640x360:d=2:r=30",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            str(src),
+        ],
+        check=True,
+    )
+    out = tmp_path / "zoomed.mp4"
+    render.clip(src, out, 0.0, 1.0, 1.0, "cover", preview=True, zoom=1.15)
+    info = probe(out)
+    assert (info.width, info.height) == (540, 960)
+    assert info.duration == pytest.approx(1.0, abs=0.08)

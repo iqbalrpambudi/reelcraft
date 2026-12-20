@@ -93,9 +93,10 @@ FAKE_SCRIPT = {"core": "Inti uji", "lines": ["Tahukah kamu warna ini?", "Ini sce
 @pytest.fixture(autouse=True)
 def offline_script_and_voice(monkeypatch) -> None:
     """Script, TTS and Whisper offline: 1 s of silence, heard as the script's words."""
-    from reelcraft.pipeline.steps import script, voice
+    from reelcraft.pipeline.steps import edit, script, voice
 
     monkeypatch.setattr(script, "llm_model", lambda: TestModel(custom_output_args=FAKE_SCRIPT))
+    monkeypatch.setattr(edit, "llm_model", lambda: TestModel(custom_output_args={"picks": []}))
     monkeypatch.setattr(voice, "synthesize", lambda text: _wav(b"\0\0" * 24_000))
     # Silence fails the listening check; its own tests call it directly
     from reelcraft.pipeline.qc import render as render_gate

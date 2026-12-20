@@ -30,8 +30,8 @@ SUBTLE = Preset(
     0.04,
     "curves=preset=medium_contrast,eq=saturation=1.12:contrast=1.03,"
     "colorbalance=rs=0.02:bs=-0.02,unsharp=5:5:0.5:5:5:0,vignette=PI/6,noise=alls=3:allf=t+u",
-    0.18,
-    ("fade",),
+    0.0,
+    (),
 )
 CINEMATIC = Preset(
     "cinematic",

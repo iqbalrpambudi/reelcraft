@@ -29,7 +29,7 @@ def test_motion_filter_is_deterministic_and_non_repeating():
 
 def test_transition_name_is_deterministic_and_non_repeating():
     assert postprocess.transition_name(postprocess.OFF, "p1", 0) is None
-    assert postprocess.transition_name(postprocess.SUBTLE, "p1", 0) == "fade"
+    assert postprocess.transition_name(postprocess.SUBTLE, "p1", 0) is None
     names = [postprocess.transition_name(postprocess.CINEMATIC, "proj-b", i) for i in range(12)]
     assert names[0] == postprocess.transition_name(postprocess.CINEMATIC, "proj-b", 0)
     assert all(a in postprocess.CINEMATIC.transitions for a in names)

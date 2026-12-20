@@ -20,9 +20,9 @@ def get_post(project_id: str, db: Db) -> Post | None:
 
 
 @router.post("/projects/{project_id}/publish")
-def make_post(project_id: str, db: Db) -> Post:
+def make_post(project_id: str, db: Db, lang: Literal["en", "id"] = "id") -> Post:
     """Write new titles, caption and hashtags from the script with the text model."""
-    return publishing.generate(db, project_id)
+    return publishing.generate(db, project_id, lang)
 
 
 class SendIn(BaseModel):

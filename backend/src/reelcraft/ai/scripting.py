@@ -32,7 +32,7 @@ TEMPLATES: dict[str, str] = {
 
 WORDS_PER_SEC = 2.5
 
-STORY = """Ini daftar scene dari video sumber (nomor | waktu | isi).
+STORY = """Ini daftar scene dari video sumber (nomor | waktu (durasi) | isi).
 {scenes}
 
 {source}{topic}
@@ -41,8 +41,13 @@ hasilnya, minimal {n} scene. Kalau video memuat beberapa subjek (mis. panen kubi
 pilih satu saja{which}. Rentang mencakup seluruh proses subjek itu, dari persiapan sampai hasil;
 jangan memotongnya di tengah. Lewati pembuka yang tidak membahas subjek itu.
 hook: nomor scene di dalam rentang itu yang paling memikat untuk detik pertama, biasanya hasil akhir
-atau momen puncaknya. topic: subjek dan prosesnya dalam satu kalimat, hanya dari yang terlihat dan
-dari judul atau deskripsi sumber."""
+atau momen puncaknya (utamakan yang durasinya >= 1.5s bila tersedia).
+anchors: tepat {anchors_n} nomor scene BERURUTAN (menaik) di dalam rentang [start..end], berbeda
+dengan hook, yang masing-masing paling mewakili satu tahap berbeda dari awal sampai akhir proses;
+sisakan minimal 2-3 scene setelah anchor terakhir sebelum `end` untuk penutup; hindari scene buram,
+kosong, atau branding.
+topic: subjek dan prosesnya dalam satu kalimat, hanya dari yang terlihat dan dari judul atau
+deskripsi sumber."""
 
 RULES = """FORMAT: video short "proses" sekitar {seconds} detik, footage nyata dan satu narator.
 Narasi bukan teks pengganti gambar: narator bercerita kenapa benda atau cara ini ada, seolah
@@ -67,7 +72,8 @@ ATURAN:
    ("terlihat seorang pria menggali"). Jangan mendeskripsikan gambar (cuaca, warna, sudut kamera).
    Hanya HOOK yang boleh menyebut yang terlihat, dan harus langsung dibelokkan.
 3. Satu kalimat utuh {lo}-{hi} kata, boleh memakai koma dan kata sambung. Jangan dipotong jadi
-   kalimat pendek-pendek: narator bicara tenang, bukan memberi aba-aba.
+   kalimat pendek-pendek: narator bicara tenang, bukan memberi aba-aba. Khusus HOOK, jaga tetap
+   padat (maksimal 22 kata).
 4. Bahasa Indonesia lisan yang rapi, sudut pandang orang ketiga (mereka, petani, warga). Kata
    'kamu' boleh satu kali, hanya di HOOK. Jangan campur slang (gak, nggak, bikin, bener-bener).
 5. Jelaskan, jangan memuji. Hindari kata lebay (monster, gila, mustahil, canggih, dalam sekejap).
@@ -98,6 +104,11 @@ class Story(BaseModel):
     start: int = Field(description="Nomor scene awal rentang")
     end: int = Field(description="Nomor scene akhir rentang")
     hook: int = Field(description="Nomor scene pembuka, di dalam rentang")
+    anchors: list[int] = Field(
+        default_factory=list,
+        description="Tepat N-1 nomor scene berurutan dari start ke end yang paling mewakili tiap "
+        "tahap proses (selain hook), hindari scene buram/kosong",
+    )
     topic: str = Field(description="Subjek dan prosesnya dalam satu kalimat")
 
 
@@ -109,15 +120,26 @@ class ScriptDraft(BaseModel):
 
 
 async def story(
-    model: Model, scenes: list[tuple[float, str]], n: int, source: str, topic: str | None
+    model: Model,
+    scenes: list[tuple[float, str]],
+    n: int,
+    source: str,
+    topic: str | None,
+    durations: list[float] | None = None,
+    lines: int = 7,
 ) -> Story:
     """One subject inside footage that may hold several; numbers index `scenes`."""
-    listing = "\n".join(f"{i} | {_ts(t)} | {d[:90]}" for i, (t, d) in enumerate(scenes))
+    rows = []
+    for i, (t, d) in enumerate(scenes):
+        dur_label = f" ({durations[i]:.1f}s)" if durations and i < len(durations) else ""
+        rows.append(f"{i} | {_ts(t)}{dur_label} | {d[:160]}")
+    listing = "\n".join(rows)
     prompt = STORY.format(
         scenes=listing,
         source=source,
         topic=f"Topik dari pengguna: {topic}\n" if topic else "",
         n=n,
+        anchors_n=max(lines - 1, 1),
         which=", yang sesuai topik pengguna" if topic else " yang paling lengkap",
     )
     agent = Agent(model, output_type=Story, retries=2)
@@ -151,7 +173,7 @@ async def write(
     style = "\n".join(t for t in (preset, instructions or "") if t)
     lines = []
     for k, (t, desc) in enumerate(shots, 1):
-        lines.append(f"{k}. [{_ts(t)}] {desc[:160]} -> {role(k, n)}")
+        lines.append(f"{k}. [{_ts(t)}] {desc[:220]} -> {role(k, n)}")
     prompt = (
         f"Topik: {topic}\n{source}\n"
         f"DAFTAR GAMBAR (gambar 1 = hook paling menarik, sisanya urut waktu dari awal sampai "

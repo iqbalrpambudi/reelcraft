@@ -7,7 +7,7 @@ from reelcraft.pipeline.qc import Issue
 from reelcraft.storage import script
 
 WORDS_PER_SECOND = 2.4  # Indonesian narration pace measured in cliper-pro
-HOOK_MIN, HOOK_MAX = 3, 22
+HOOK_MIN, HOOK_MAX = 3, 24
 SEGMENT_MAX = 28
 # Labels, markdown and hashtags the model sometimes writes; TTS would read them out
 ARTIFACT = re.compile(
@@ -124,35 +124,44 @@ def fix(project_dir: Path) -> list[str]:
     current = script.load(project_dir.name)
     if not current:
         return []
+    old_picks = script.load_picks(project_dir.name)
     fixes = []
-    segments = []
+    # Keep each segment paired with its original pinned scene_id as we clean, split, and merge
+    segments: list[tuple[str, str | None]] = []
     for i, text in enumerate(current.segments):
+        scene_id = old_picks.get(text)
         clean = " ".join(ARTIFACT.sub(" ", text).split())
         if clean != text:
             fixes.append(f"Segmen {i + 1}: label/simbol dihapus")
         if clean:
-            segments.append(clean)
-    out: list[str] = []
-    for i, text in enumerate(segments):
+            segments.append((clean, scene_id))
+    out: list[tuple[str, str | None]] = []
+    for i, (text, scene_id) in enumerate(segments):
         parts = _split(text, HOOK_MAX if i == 0 else SEGMENT_MAX)
         if len(parts) > 1:
             fixes.append(f"Segmen {i + 1} dipecah jadi {len(parts)}")
-        out += parts
-    merged: list[str] = []
-    for i, text in enumerate(out):
+        # Only the opening piece of a split segment retains the pinned shot
+        out += [(part, scene_id if idx == 0 else None) for idx, part in enumerate(parts)]
+    merged: list[tuple[str, str | None]] = []
+    for i, (text, scene_id) in enumerate(out):
         short = _count(text) < (HOOK_MIN if not merged else 2)
         if short and i + 1 < len(out):  # carried into the next one
-            following = out[i + 1]
+            following, next_scene = out[i + 1]
             if not text.endswith((".", "!", "?")):  # one sentence now: no capital mid-way
                 following = following[:1].lower() + following[1:]
-            out[i + 1] = f"{text} {following}"
+            # Preserve the non-stub pick (fall back to the stub's if the neighbour has none)
+            out[i + 1] = (f"{text} {following}", next_scene or scene_id)
             fixes.append(f"Segmen pendek '{text}' digabung ke berikutnya")
         elif short and merged:  # its own sentence after the previous one
-            end = "" if merged[-1].endswith((".", "!", "?")) else "."
-            merged[-1] = f"{merged[-1]}{end} {text}"
+            prev_text, prev_scene = merged[-1]
+            end = "" if prev_text.endswith((".", "!", "?")) else "."
+            merged[-1] = (f"{prev_text}{end} {text}", prev_scene or scene_id)
             fixes.append(f"Segmen pendek '{text}' digabung ke sebelumnya")
         else:
-            merged.append(text)
+            merged.append((text, scene_id))
     if fixes:
-        script.save(project_dir.name, script.Script(current.title, merged))
+        script.save(project_dir.name, script.Script(current.title, [t for t, _ in merged]))
+        if old_picks:
+            updated_picks = {text: sid for text, sid in merged if sid is not None}
+            script.save_picks(project_dir.name, updated_picks)
     return fixes

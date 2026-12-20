@@ -178,3 +178,89 @@ def test_quality_bar_hook_and_heard_defects(tmp_path, monkeypatch):
     monkeypatch.setattr(render_gate.listen, "check", lambda video, speech: heard)
     found = {i.check: i.severity for i in render_gate.check(tmp_path)}
     assert (found["loud-sfx"], found["long-pause"], found["click"]) == ("major", "major", "blocker")
+
+
+def test_timeline_gate_flags_scene_bleed(tmp_path):
+    with session_scope() as s:
+        pid = projects.create(s, ProjectCreate(name="p")).id
+        m = Media(project_id=pid, source="x", status="ready", duration=30)
+        s.add(m)
+        s.flush()
+        sc = Scene(media_id=m.id, position=0, start=10.0, end=12.0, description="aman")
+        s.add(sc)
+        s.flush()
+        sid, mid = sc.id, m.id
+
+    def clip(t0, t1, src0, src1):
+        return {
+            "media_id": mid,
+            "scene_id": sid,
+            "start": t0,
+            "end": t1,
+            "source_start": src0,
+            "source_end": src1,
+        }
+
+    clips = [clip(0.0, 2.0, 10.1, 11.9), clip(2.0, 4.0, 10.1, 12.3), clip(4.0, 6.0, 9.8, 11.5)]
+    (tmp_path / "timeline.json").write_text(json.dumps({"duration": 6.0, "clips": clips}))
+    bleeds = [
+        (i.clip, i.severity) for i in timeline_gate.check(tmp_path) if i.check == "scene-bleed"
+    ]
+    assert bleeds == [(1, "blocker"), (2, "blocker")]
+
+
+def test_low_quality_reason_ignores_bokeh_and_keeps_real_defects():
+    from reelcraft.pipeline import matching
+
+    assert matching.low_quality_reason("Latar gelap buram.") is None
+    assert matching.low_quality_reason("Tangan membentuk teko, latar hijau buram.") is None
+    assert matching.low_quality_reason("Tanah penuh pecahan bata di dekat tungku.") is None
+    assert matching.low_quality_reason("Gerabah gelap di atas roda putar.") is None
+    assert matching.low_quality_reason("Gambar buram dan gelap") == "buram"
+    assert matching.low_quality_reason("gambar sangat buram karena gerakan") == "buram"
+    assert matching.low_quality_reason("video pecah di bagian tepi") == "pecah"
+    assert matching.low_quality_reason("ada watermark di pojok kanan") == "watermark"
+    assert matching.low_quality_reason("pencahayaan terlalu gelap") == "gelap"
+    assert matching.low_quality_reason("Latar gelap. Gambar terlalu gelap.") == "gelap"
+
+
+def test_script_fix_preserves_scene_picks():
+    seg1 = "Hook: [MUSIK] Teko keramik bermotif bunga berkilau perak."
+    seg2 = LONG
+    pid = _project([seg1, seg2])
+    script.save_picks(pid, {seg1: "scene-hook", seg2: "scene-long"})
+
+    report = qc.run("script", project_dir(pid), fix=True)
+    assert report.fixes
+    saved = script.load(pid).segments
+    picks = script.load_picks(pid)
+    assert picks.get(saved[0]) == "scene-hook"
+    assert picks.get(saved[1]) == "scene-long"
+
+
+def test_timeline_gate_flags_unnatural_slowmo(tmp_path):
+    with session_scope() as s:
+        pid = projects.create(s, ProjectCreate(name="p")).id
+        m = Media(project_id=pid, source="x", status="ready", duration=30)
+        s.add(m)
+        s.flush()
+        sc = Scene(media_id=m.id, position=0, start=0.0, end=10.0, description="aman")
+        s.add(sc)
+        s.flush()
+        sid, mid = sc.id, m.id
+
+    def clip(t0, t1, src0, src1):
+        return {
+            "media_id": mid,
+            "scene_id": sid,
+            "start": t0,
+            "end": t1,
+            "source_start": src0,
+            "source_end": src1,
+        }
+
+    # 1.08x ok, 1.25x major, 2.0x blocker
+    clips = [clip(0.0, 2.0, 0.0, 1.85), clip(2.0, 4.0, 2.0, 3.6), clip(4.0, 6.0, 4.0, 5.0)]
+    (tmp_path / "timeline.json").write_text(json.dumps({"duration": 6.0, "clips": clips}))
+    slowmo = [(i.clip, i.severity) for i in timeline_gate.check(tmp_path) if i.check == "slow-mo"]
+    assert slowmo == [(1, "major"), (2, "blocker")]

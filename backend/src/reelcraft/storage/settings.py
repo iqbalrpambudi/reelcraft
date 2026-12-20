@@ -320,9 +320,9 @@ _GROUPS: dict[str, list[Spec]] = {
             "preview melewati efek berat agar cepat.",
             option_help={
                 "off": "Grade ringan bawaan tanpa motion maupun transisi.",
-                "subtle": "Zoom/pan halus 4%, color look hangat, grain tipis, fade 0,18s — cocok "
-                "untuk mayoritas video proses agar tetap natural seperti @fantasyy25. "
-                "Preview melewati efek berat.",
+                "subtle": "Zoom/pan halus 4%, color look hangat, grain tipis, hard cut bersih "
+                "(sama dengan preview) — cocok untuk mayoritas video proses agar tetap natural "
+                "dan tanpa bleed seperti @fantasyy25.",
                 "cinematic": "Gerak 6%, kontras & vignette lebih tegas, variasi transisi 0,22s "
                 "(fade, fadeblack, smoothleft) — cocok untuk footage yang datar atau butuh "
                 "tampilan lebih berbeda. Preview melewati efek berat.",

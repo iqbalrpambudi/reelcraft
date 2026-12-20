@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
@@ -14,8 +15,9 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from reelcraft.core.config import get_settings
 from reelcraft.core.errors import NotFound, ReelcraftError
-from reelcraft.media import discover
+from reelcraft.media import discover, download
 from reelcraft.services import media
 from reelcraft.storage.db import session_scope
 from reelcraft.storage.models import Footage, FootageSource, Project
@@ -124,6 +126,13 @@ def list_footage(session: Session, status: Status, limit: int = 300) -> list[Fou
         .limit(limit)
     )
     return [FoundOut.model_validate(f) for f in rows]
+
+
+def preview(session: Session, footage_id: str) -> Path:
+    row = session.get(Footage, footage_id)
+    if not row:
+        raise NotFound(f"Footage {footage_id} tidak ditemukan")
+    return download.preview(row.url, get_settings().data_dir / "previews" / f"{row.id}.mp4")
 
 
 def mark(session: Session, ids: list[str], status: Status) -> int:

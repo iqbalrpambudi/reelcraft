@@ -1,5 +1,7 @@
 """Title, caption and hashtags for a finished video, written from its narration."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent
 from pydantic_ai.models import Model
@@ -26,9 +28,10 @@ class Post(BaseModel):
     hashtags: list[str] = Field(description="Hashtag tanpa #")
 
 
-async def write(model: Model, topic: str, narration: str) -> Post:
+async def write(model: Model, topic: str, narration: str, lang: Literal["en", "id"] = "id") -> Post:
     prompt = f"Topik: {topic or '-'}\n\nNARASI:\n{narration}"
-    agent = Agent(model, output_type=Post, instructions=RULES, retries=2)
+    rules = RULES if lang == "id" else RULES + "\n\nTulis semua teks dalam bahasa Inggris."
+    agent = Agent(model, output_type=Post, instructions=rules, retries=2)
     with ai_errors():
         post = (await agent.run(prompt)).output
     # Models add the # anyway; keep one clean form for the UI to render

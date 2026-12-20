@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -29,6 +30,12 @@ class UrlsIn(BaseModel):
 @router.get("/footage")
 def list_footage(db: Db, status: Status = "new") -> list[FoundOut]:
     return finder.list_footage(db, status)
+
+
+@router.get("/footage/{footage_id}/preview")
+def preview_footage(footage_id: str, db: Db) -> FileResponse:
+    """The video as a small mp4 (downloaded once, then cached) for the in-page player."""
+    return FileResponse(finder.preview(db, footage_id), media_type="video/mp4")
 
 
 @router.patch("/footage")

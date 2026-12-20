@@ -20,6 +20,7 @@ class TimelineClip(BaseModel):
     end: float
     text: str
     segment: int
+    reused: bool = False
     # A person's correction of the smart crop; None = automatic
     focus: Literal["person", "process", "both"] | None = None
     position: Literal["left", "center", "right", "full"] | None = None
@@ -65,6 +66,7 @@ def reorder(session: Session, project_id: str, order: list[int]) -> Timeline:
                 "source_start": f.source_start,
                 "focus": f.focus,  # a crop correction belongs to the footage
                 "position": f.position,
+                "reused": f.reused,
                 "source_end": min(
                     f.source_start + slot.end - slot.start,
                     lengths.get(f.media_id) or f.source_end,

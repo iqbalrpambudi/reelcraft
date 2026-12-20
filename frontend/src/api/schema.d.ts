@@ -511,6 +511,26 @@ export interface paths {
         patch: operations["mark_footage_api_v1_finder_footage_patch"];
         trace?: never;
     };
+    "/api/v1/finder/footage/{footage_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Footage
+         * @description The video as a small mp4 (downloaded once, then cached) for the in-page player.
+         */
+        get: operations["preview_footage_api_v1_finder_footage__footage_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finder/send": {
         parameters: {
             query?: never;
@@ -1370,6 +1390,11 @@ export interface components {
             text: string;
             /** Segment */
             segment: number;
+            /**
+             * Reused
+             * @default false
+             */
+            reused: boolean;
             /** Focus */
             focus?: ("person" | "process" | "both") | null;
             /** Position */
@@ -2521,6 +2546,37 @@ export interface operations {
             };
         };
     };
+    preview_footage_api_v1_finder_footage__footage_id__preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                footage_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     send_footage_api_v1_finder_send_post: {
         parameters: {
             query?: never;
@@ -2839,7 +2895,9 @@ export interface operations {
     };
     make_post_api_v1_projects__project_id__publish_post: {
         parameters: {
-            query?: never;
+            query?: {
+                lang?: "en" | "id";
+            };
             header?: never;
             path: {
                 project_id: string;

@@ -19,7 +19,7 @@ from reelcraft.pipeline.context import StepContext
 from reelcraft.pipeline.steps import edit, voice
 from reelcraft.storage import music, settings
 from reelcraft.storage.db import session_scope
-from reelcraft.storage.models import Media, Project
+from reelcraft.storage.models import Media, Project, Scene
 
 OUTPUT, PREVIEW = "render.mp4", "preview.mp4"
 FRAMING = "framing.json"  # crop per clip, shared by preview and render
@@ -95,6 +95,13 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
         files = dict(
             s.execute(select(Media.id, Media.file).where(Media.project_id == ctx.project_id)).all()
         )
+        scene_ends = dict(
+            s.execute(
+                select(Scene.id, Scene.end).where(
+                    Scene.id.in_({c["scene_id"] for c in timeline["clips"]})
+                )
+            ).all()
+        )
         background = settings.get(s, "background") or "blur"
         post_name = settings.get(s, "post_process") or "subtle"
         v = look(s)
@@ -156,6 +163,10 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
                 render.FPS,
             )
         )
+        raw_end = scene_ends.get(c["scene_id"])
+        max_source_end = (
+            min(c["source_end"], raw_end - 0.033) if raw_end is not None else c["source_end"]
+        )
         render.clip(
             src,
             chunks[-1],
@@ -167,6 +178,8 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
             frames[i],
             motion=motion,
             extra_tail=extra_tail,
+            max_source_end=max_source_end,
+            zoom=1.15 if c.get("reused") else 1.0,
         )
     ctx.progress(85, "Menggabung klip")
     render.join(chunks, slots, work / "video.mp4", post, ctx.project_id, preview=preview)

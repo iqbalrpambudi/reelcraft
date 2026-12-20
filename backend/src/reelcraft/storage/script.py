@@ -40,10 +40,26 @@ PICKS = "script_scenes.json"  # segment text -> scene the script wrote it for
 
 
 def save_picks(project_id: str, picks: dict[str, str]) -> None:
-    (project_dir(project_id) / PICKS).write_text(json.dumps(picks))
+    path = project_dir(project_id) / PICKS
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(picks))
 
 
 def load_picks(project_id: str) -> dict[str, str]:
     """Keyed by text, so a segment edited by hand loses its pick and is matched by words."""
     path = project_dir(project_id) / PICKS
     return json.loads(path.read_text()) if path.is_file() else {}
+
+
+STORY_SCENES = "story_scenes.json"  # ordered scene IDs in the story range picked by Script
+
+
+def save_story_scenes(project_id: str, scene_ids: list[str]) -> None:
+    path = project_dir(project_id) / STORY_SCENES
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(scene_ids))
+
+
+def load_story_scenes(project_id: str) -> list[str]:
+    path = project_dir(project_id) / STORY_SCENES
+    return json.loads(path.read_text()) if path.is_file() else []

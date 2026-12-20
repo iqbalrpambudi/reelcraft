@@ -7,20 +7,19 @@ from pathlib import Path
 
 from sqlalchemy import select
 
+from reelcraft.pipeline import matching
 from reelcraft.pipeline.qc import Issue
 from reelcraft.pipeline.steps.edit import TIMELINE
 from reelcraft.storage.db import session_scope
 from reelcraft.storage.models import Scene
 
 FLASH, STATIC = 0.8, 6.5  # seconds: shorter reads as a glitch, longer as a still
-MAX_CONTIGUOUS_SOURCE = 5.5  # seconds playing continuously from one source
-CONTIGUOUS_GAP = 0.5  # max source gap still counted as one continuous run
+MAX_CONTIGUOUS_SOURCE = matching.MAX_CONTIGUOUS_SOURCE  # max contiguous seconds from one source
+CONTIGUOUS_GAP = matching.CONTIGUOUS_GAP  # max source gap still counted as one continuous run
+MAX_SLOWMO_MAJOR = 1.15  # slower than ~0.87x starts feeling sluggish
+MAX_SLOWMO_BLOCKER = 1.35  # slower than ~0.74x looks unnaturally stretched
 TOLERANCE = 0.05  # more than a frame and a bit
-# Words Tag uses for footage that should not be on screen
-LOW_QUALITY = (
-    "blur", "buram", "gelap", "layar hitam", "layar kosong", "watermark", "subtitle bawaan",
-    "hardsub", "letterbox", "pecah", "kualitas rendah",
-)  # fmt: skip
+BLEED_TOLERANCE = 0.01  # under a third of a 30fps frame; past this bleeds into another shot
 
 
 def check(project_dir: Path) -> list[Issue]:
@@ -63,15 +62,52 @@ def check(project_dir: Path) -> list[Issue]:
         )
     with session_scope() as s:
         found = s.execute(
-            select(Scene.id, Scene.description).where(Scene.id.in_({c["scene_id"] for c in clips}))
+            select(Scene.id, Scene.start, Scene.end, Scene.description).where(
+                Scene.id.in_({c["scene_id"] for c in clips})
+            )
         ).all()
-    descriptions = {scene_id: (text or "").lower() for scene_id, text in found}
+    scenes = {
+        scene_id: (sc_start, sc_end, (text or "").lower())
+        for scene_id, sc_start, sc_end, text in found
+    }
     for i, c in enumerate(clips):
-        if c["scene_id"] not in descriptions:
+        scene = scenes.get(c["scene_id"])
+        if scene is None:
             issues.append(
                 Issue("missing-scene", "blocker", f"Scene klip {i + 1} sudah dihapus.", clip=i)
             )
-        elif bad := next((w for w in LOW_QUALITY if w in descriptions[c["scene_id"]]), None):
+            continue
+        sc_start, sc_end, desc = scene
+        s_start, s_end = c.get("source_start"), c.get("source_end")
+        if (
+            s_start is not None
+            and s_end is not None
+            and (s_start < sc_start - BLEED_TOLERANCE or s_end > sc_end + BLEED_TOLERANCE)
+        ):
+            issues.append(
+                Issue(
+                    "scene-bleed",
+                    "blocker",
+                    f"Klip {i + 1} ({s_start:.2f}-{s_end:.2f}s) melewati batas scene "
+                    f"({sc_start:.2f}-{sc_end:.2f}s).",
+                    clip=i,
+                )
+            )
+        if s_start is not None and s_end is not None:
+            src_len = s_end - s_start
+            clip_len = c["end"] - c["start"]
+            ratio = clip_len / max(src_len, 0.001)
+            if ratio > MAX_SLOWMO_MAJOR:
+                issues.append(
+                    Issue(
+                        "slow-mo",
+                        "blocker" if ratio > MAX_SLOWMO_BLOCKER else "major",
+                        f"Klip {i + 1} diperlambat {ratio:.2f}x ({1 / ratio:.2f}x kecepatan); "
+                        "terasa tidak natural.",
+                        clip=i,
+                    )
+                )
+        if bad := matching.low_quality_reason(desc):
             issues.append(
                 Issue("low-quality", "minor", f"Klip {i + 1} terdeteksi '{bad}'.", clip=i)
             )
