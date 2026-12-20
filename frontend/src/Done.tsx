@@ -44,14 +44,18 @@ export function DoneCard({
         </div>
         <PostText projectId={p.id} />
         <div className="flex items-center justify-between gap-2">
-          <a
-            href={src}
-            download={`${p.name}.mp4`}
-            className="btn btn-primary btn-sm"
-            aria-label={`Download ${p.name}`}
-          >
-            Download
-          </a>
+          <div className="flex flex-wrap items-center gap-1">
+            <AutoPublish projectId={p.id} />
+            <span className="mx-1.5 h-5 w-px bg-base-content/20" aria-hidden />
+            <a
+              href={src}
+              download={`${p.name}.mp4`}
+              className="btn btn-primary btn-sm"
+              aria-label={`Download ${p.name}`}
+            >
+              Download
+            </a>
+          </div>
           <button type="button" className="btn btn-ghost btn-xs text-error" onClick={onDelete}>
             Delete project
           </button>
@@ -139,6 +143,68 @@ function PostText({ projectId }: { projectId: string }) {
             : 'Not written yet. The text model writes it from the script.'}
         </p>
       )}
+    </div>
+  )
+}
+
+/** Sits beside Download. Sends the approved video to eksis: as a draft, in the next queue slot, or at a chosen time. */
+function AutoPublish({ projectId }: { projectId: string }) {
+  const path = { project_id: projectId }
+  const [sent, setSent] = useState<{ id: string; status: string } | null>(null)
+  const [sending, setSending] = useState(false)
+  const [mode, setMode] = useState<'draft' | 'queue' | 'schedule'>('draft')
+  const [when, setWhen] = useState('')
+  useEffect(() => {
+    api
+      .GET('/api/v1/projects/{project_id}/publish/eksis', { params: { path } })
+      .then(({ data }) => {
+        setSent((data as typeof sent) ?? null)
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId])
+
+  /** Draft (stays private), next queue slot, or a chosen time. Never "now" from here. */
+  const send = async () => {
+    if (mode === 'schedule' && !when) return toast('Pick a date and time', 'error')
+    setSending(true)
+    const { data, error } = await api.POST('/api/v1/projects/{project_id}/publish/eksis', {
+      params: { path },
+      body: {
+        mode,
+        scheduled_at: mode === 'schedule' ? new Date(when).toISOString() : null,
+      },
+    })
+    setSending(false)
+    if (error) return toast(errorMessage(error), 'error')
+    setSent(data as typeof sent)
+    toast(`Sent to eksis (${mode})`)
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      <select
+        className="select select-sm w-auto"
+        aria-label="Post mode"
+        value={mode}
+        onChange={(e) => setMode(e.target.value as typeof mode)}
+      >
+        <option value="draft">Draft</option>
+        <option value="queue">Next queue slot</option>
+        <option value="schedule">Pick a time</option>
+      </select>
+      {mode === 'schedule' && (
+        <input
+          type="datetime-local"
+          className="input input-sm w-auto"
+          aria-label="Post time"
+          value={when}
+          onChange={(e) => setWhen(e.target.value)}
+        />
+      )}
+      <button type="button" className="btn btn-sm btn-primary" onClick={send} disabled={sending}>
+        {sending && <span className="loading loading-spinner loading-xs" />}
+        {sent ? `eksis: ${sent.status} · resend` : 'Send to eksis'}
+      </button>
     </div>
   )
 }

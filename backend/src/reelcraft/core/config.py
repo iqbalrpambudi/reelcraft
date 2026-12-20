@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     vision_model: str | None = None
     ninerouter_base_url: str | None = None
     ninerouter_api_key: str | None = None
+    eksis_api_key: str | None = None
+    eksis_channels: str | None = None
     tts_model: str | None = None
     tts_voice: str | None = None
     whisper_model: str | None = None

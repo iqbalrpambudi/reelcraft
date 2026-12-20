@@ -72,6 +72,21 @@ _GROUPS: dict[str, list[Spec]] = {
             "Same providers as the LLM.",
         ),
     ],
+    "Posting": [
+        Spec(
+            "eksis_api_key",
+            "API key",
+            secret=True,
+            section="eksis",
+            help="Key eksis_sk_... from eksis.io (API & MCP). Needs a paid eksis plan.",
+        ),
+        Spec(
+            "eksis_channels",
+            "Channel ids",
+            section="eksis",
+            help="Comma-separated eksis channel ids that receive the video.",
+        ),
+    ],
     "Voice": [
         Spec(
             "gemini_api_key",
