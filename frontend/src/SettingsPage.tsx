@@ -138,58 +138,59 @@ export function SettingsPage() {
                       </div>
                     )}
                     <div className="grid gap-x-6 md:grid-cols-2">
-                      {fields.map((it) => (
-                        <fieldset
-                          key={it.key}
-                          className={`fieldset ${MODEL_KEYS.includes(it.key) ? 'md:col-span-2' : ''}`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <label htmlFor={`setting-${it.key}`} className="fieldset-legend">
-                              {it.label}
+                      {fields.map((it) => {
+                        const selected = draft[it.key] ?? it.value ?? it.default ?? ''
+                        return (
+                          <fieldset
+                            key={it.key}
+                            className={`fieldset ${MODEL_KEYS.includes(it.key) ? 'md:col-span-2' : ''}`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <label htmlFor={`setting-${it.key}`} className="fieldset-legend">
+                                {it.label}
+                                {it.source === 'db' && (
+                                  <span className="badge badge-xs badge-soft badge-primary">
+                                    saved
+                                  </span>
+                                )}
+                              </label>
                               {it.source === 'db' && (
-                                <span className="badge badge-xs badge-soft badge-primary">
-                                  saved
-                                </span>
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-xs"
+                                  onClick={() => reset(it.key)}
+                                >
+                                  Reset
+                                </button>
                               )}
-                            </label>
-                            {it.source === 'db' && (
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-xs"
-                                onClick={() => reset(it.key)}
-                              >
-                                Reset
-                              </button>
+                            </div>
+                            {MODEL_KEYS.includes(it.key) && providers.length > 0 ? (
+                              <ModelPicker
+                                id={`setting-${it.key}`}
+                                value={selected}
+                                providers={providers}
+                                vision={it.key === 'vision_model'}
+                                onChange={(spec) => setDraft({ ...draft, [it.key]: spec })}
+                              />
+                            ) : (
+                              <Control
+                                it={it}
+                                value={selected}
+                                typed={
+                                  draft[it.key] ??
+                                  (it.source === 'db' && !it.secret ? (it.value ?? '') : '')
+                                }
+                                onChange={(v) => setDraft({ ...draft, [it.key]: v })}
+                              />
                             )}
-                          </div>
-                          {MODEL_KEYS.includes(it.key) && providers.length > 0 ? (
-                            <ModelPicker
-                              id={`setting-${it.key}`}
-                              value={draft[it.key] ?? it.value ?? it.default ?? ''}
-                              providers={providers}
-                              vision={it.key === 'vision_model'}
-                              onChange={(spec) => setDraft({ ...draft, [it.key]: spec })}
-                            />
-                          ) : (
-                            <Control
-                              it={it}
-                              value={draft[it.key] ?? it.value ?? it.default ?? ''}
-                              typed={
-                                draft[it.key] ??
-                                (it.source === 'db' && !it.secret ? (it.value ?? '') : '')
-                              }
-                              onChange={(v) => setDraft({ ...draft, [it.key]: v })}
-                            />
-                          )}
-                          {it.key === 'tts_voice' && (
-                            <VoiceSample voice={draft[it.key] ?? it.value ?? it.default ?? ''} />
-                          )}
-                          <p className="label whitespace-normal">
-                            {it.help}
-                            {SOURCE_NOTE[it.source] && ` (${SOURCE_NOTE[it.source]})`}
-                          </p>
-                        </fieldset>
-                      ))}
+                            {it.key === 'tts_voice' && <VoiceSample voice={selected} />}
+                            <p className="label whitespace-normal">
+                              {it.option_help?.[selected] || it.help}
+                              {SOURCE_NOTE[it.source] && ` (${SOURCE_NOTE[it.source]})`}
+                            </p>
+                          </fieldset>
+                        )
+                      })}
                     </div>
                     {result && (
                       <div

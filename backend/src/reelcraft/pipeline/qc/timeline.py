@@ -13,6 +13,8 @@ from reelcraft.storage.db import session_scope
 from reelcraft.storage.models import Scene
 
 FLASH, STATIC = 0.8, 6.5  # seconds: shorter reads as a glitch, longer as a still
+MAX_CONTIGUOUS_SOURCE = 5.5  # seconds playing continuously from one source
+CONTIGUOUS_GAP = 0.5  # max source gap still counted as one continuous run
 TOLERANCE = 0.05  # more than a frame and a bit
 # Words Tag uses for footage that should not be on screen
 LOW_QUALITY = (
@@ -73,4 +75,42 @@ def check(project_dir: Path) -> list[Issue]:
             issues.append(
                 Issue("low-quality", "minor", f"Klip {i + 1} terdeteksi '{bad}'.", clip=i)
             )
+    issues += _contiguous_source_issues(clips)
+    return issues
+
+
+def _contiguous_source_issues(clips: list[dict]) -> list[Issue]:
+    issues: list[Issue] = []
+    run: tuple[int, int, str | None, float, float] | None = None
+
+    def flush() -> None:
+        if run is None:
+            return
+        start_idx, end_idx, _, src_start, src_end = run
+        span = src_end - src_start
+        if span > MAX_CONTIGUOUS_SOURCE:
+            label = f"Klip {start_idx}" if start_idx == end_idx else f"Klip {start_idx}-{end_idx}"
+            issues.append(
+                Issue(
+                    "contiguous-source",
+                    "minor",
+                    f"{label} memutar {span:.1f}s berurutan dari sumber yang sama "
+                    f"(maks {MAX_CONTIGUOUS_SOURCE:.1f}s).",
+                    clip=start_idx - 1,
+                )
+            )
+
+    for i, c in enumerate(clips, 1):
+        s_start, s_end = c.get("source_start"), c.get("source_end")
+        if s_start is None or s_end is None:
+            flush()
+            run = None
+            continue
+        media_id = c.get("media_id")
+        if run is not None and media_id == run[2] and 0.0 <= s_start - run[4] <= CONTIGUOUS_GAP:
+            run = (run[0], i, run[2], run[3], max(run[4], s_end))
+        else:
+            flush()
+            run = (i, i, media_id, s_start, s_end)
+    flush()
     return issues

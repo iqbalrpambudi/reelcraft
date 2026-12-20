@@ -29,6 +29,7 @@ class SettingOut(BaseModel):
     default: str | None
     kind: str
     options: tuple[str, ...]
+    option_help: dict[str, str]
     min: int
     max: int
     unit: str
@@ -64,6 +65,7 @@ def list_all(session: Session) -> list[SettingOut]:
                 default=spec.default,
                 kind=spec.kind,
                 options=options,
+                option_help=spec.option_help,
                 min=spec.min,
                 max=spec.max,
                 unit=spec.unit,

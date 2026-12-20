@@ -1251,6 +1251,10 @@ export interface components {
             kind: string;
             /** Options */
             options: string[];
+            /** Option Help */
+            option_help: {
+                [key: string]: string;
+            };
             /** Min */
             min: number;
             /** Max */

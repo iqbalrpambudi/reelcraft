@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from reelcraft.ai import framing as ai_framing
 from reelcraft.ai.models import vision_model
 from reelcraft.core.errors import ReelcraftError
-from reelcraft.media import framing, render, subtitles
+from reelcraft.media import framing, postprocess, render, subtitles
 from reelcraft.pipeline.context import StepContext
 from reelcraft.pipeline.steps import edit, voice
 from reelcraft.storage import music, settings
@@ -96,6 +96,7 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
             s.execute(select(Media.id, Media.file).where(Media.project_id == ctx.project_id)).all()
         )
         background = settings.get(s, "background") or "blur"
+        post_name = settings.get(s, "post_process") or "subtle"
         v = look(s)
         mark = mark_of(v)
         subscribe = settings.get(s, "subscribe_name")
@@ -106,6 +107,7 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
     if mood and not track:
         raise ReelcraftError(f"Folder musik '{mood}' kosong. Isi {music.music_dir()}/{mood}/")
     render.check_background(background)
+    post = postprocess.get(post_name)
 
     work = ctx.dir / f"{output}.work"  # scratch dir, removed after a successful render
     shutil.rmtree(work, ignore_errors=True)
@@ -128,22 +130,46 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
         sources.append(ctx.dir / src)
     frames = _frames(ctx, clips, sources) if background == "smart" else [None] * len(clips)
     base = 40 if background == "smart" else 0
+    slots = [c["end"] - c["start"] for c in clips]
+    use_xfade = (
+        not preview
+        and post.transition_duration > 0
+        and len(clips) >= 2
+        and all(slot > post.transition_duration * 2 for slot in slots)
+    )
     chunks = []
     for i, (c, src) in enumerate(zip(clips, sources, strict=True)):
         ctx.progress(base + i * (85 - base) // len(clips), f"Klip {i + 1}/{len(clips)}")
         chunks.append(work / f"{i:04d}.mp4")
+        extra_tail = post.transition_duration if (use_xfade and i < len(clips) - 1) else 0.0
+        motion_frames = max(1, round((slots[i] + extra_tail) * render.FPS))
+        motion = (
+            None
+            if preview
+            else postprocess.motion_filter(
+                post,
+                ctx.project_id,
+                i,
+                motion_frames,
+                subtitles.WIDTH,
+                subtitles.HEIGHT,
+                render.FPS,
+            )
+        )
         render.clip(
             src,
             chunks[-1],
             c["source_start"],
             c["source_end"] - c["source_start"],
-            c["end"] - c["start"],
+            slots[i],
             background,
             preview,
             frames[i],
+            motion=motion,
+            extra_tail=extra_tail,
         )
     ctx.progress(85, "Menggabung klip")
-    render.concat(chunks, work / "video.mp4")
+    render.join(chunks, slots, work / "video.mp4", post, ctx.project_id, preview=preview)
     ctx.progress(90, "Subtitle, watermark, suara, dan musik")
     render.finish(
         work,
@@ -155,6 +181,7 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
         preview,
         subscribe,
         mark,
+        post=post,
     )
     (work / output).replace(ctx.dir / output)  # the old render stays until the new one is whole
     shutil.rmtree(work)

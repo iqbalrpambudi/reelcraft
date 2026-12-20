@@ -119,6 +119,51 @@ def test_reports_after_a_run_and_fix_from_api_and_cli(sample_video):
     assert "Tidak ada yang perlu diperbaiki" in out.output and "voice  belum" not in out.output
 
 
+def test_timeline_gate_flags_contiguous_source_runs(tmp_path):
+    with session_scope() as s:
+        pid = projects.create(s, ProjectCreate(name="p")).id
+        m1 = Media(project_id=pid, source="a", status="ready", duration=60)
+        m2 = Media(project_id=pid, source="b", status="ready", duration=60)
+        s.add_all([m1, m2])
+        s.flush()
+        scenes = [
+            Scene(media_id=m1.id, position=0, start=0, end=10, description="proses satu"),
+            Scene(media_id=m1.id, position=1, start=10, end=20, description="proses dua"),
+            Scene(media_id=m2.id, position=0, start=0, end=10, description="proses tiga"),
+        ]
+        s.add_all(scenes)
+        s.flush()
+        s1, s2, s3 = (sc.id for sc in scenes)
+        m1_id, m2_id = m1.id, m2.id
+
+    def clip(mid, sid, t0, t1, src0, src1):
+        return {
+            "media_id": mid,
+            "scene_id": sid,
+            "start": t0,
+            "end": t1,
+            "source_start": src0,
+            "source_end": src1,
+        }
+
+    # Case 1: two adjacent clips continuing same source (gap 0.2s, span 6.2s > 5.5s)
+    clips = [
+        clip(m1_id, s1, 0.0, 3.0, 0.0, 3.0),
+        clip(m1_id, s2, 3.0, 6.0, 3.2, 6.2),
+        # Case 3: non-contiguous jump on same media (gap 2.0s)
+        clip(m1_id, s1, 6.0, 9.0, 8.2, 11.2),
+        # Case 4: different media_id immediately after
+        clip(m2_id, s3, 9.0, 12.0, 0.0, 3.0),
+        # Case 2: single clip with source span 6.0s > 5.5s
+        clip(m2_id, s3, 12.0, 18.0, 10.0, 16.0),
+    ]
+    (tmp_path / "timeline.json").write_text(json.dumps({"duration": 18.0, "clips": clips}))
+    issues = [i for i in timeline_gate.check(tmp_path) if i.check == "contiguous-source"]
+    assert [(i.clip, i.severity) for i in issues] == [(0, "minor"), (4, "minor")]
+    assert "Klip 1-2" in issues[0].message and "6.2s" in issues[0].message
+    assert "Klip 5 " in issues[1].message and "6.0s" in issues[1].message
+
+
 def test_quality_bar_hook_and_heard_defects(tmp_path, monkeypatch):
     from reelcraft.media.probe import VideoInfo
     from reelcraft.pipeline.qc import render as render_gate

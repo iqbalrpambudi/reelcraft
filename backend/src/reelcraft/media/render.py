@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from reelcraft.core.errors import ReelcraftError
-from reelcraft.media import fonts
+from reelcraft.media import fonts, postprocess
 from reelcraft.media.framing import Frame
 from reelcraft.media.subtitles import HEIGHT, WIDTH
 from reelcraft.media.tools import require
@@ -18,7 +18,8 @@ MEASURES = 4  # times the gain is corrected on the limited sound
 PEAK = 0.84  # -1.5 dBTP, headroom for the AAC encoder
 SUBSCRIBE_AT, SUBSCRIBE_FOR = 9, 3.5  # seconds before the end it shows, and for how long
 # Mild grade before subtitles, so text stays untouched: contrast, a little colour, light sharpen
-GRADE = "curves=preset=medium_contrast,eq=saturation=1.1,unsharp=5:5:0.5:5:5:0"
+GRADE = postprocess.OFF.grade_filter
+JOIN_BATCH = 10  # max clips per xfade pass to keep decoder memory bounded
 PREVIEW = 2  # a preview is this many times smaller each way, and encoded for speed
 WATERMARK_HOP = 5  # seconds the watermark stays in one spot
 # Top-left, top-right, centre: a moving mark can't be cropped or blurred out in one go
@@ -74,6 +75,8 @@ def clip(
     background: str,
     preview: bool = False,
     frame: Frame | None = None,
+    motion: str | None = None,
+    extra_tail: float = 0.0,
 ) -> None:
     """`length` s of `src` from `start`, sped up or slowed to fill `slot` s, as a 9:16 frame:
     blur (the clip over a blurred copy of itself), smart (blur, the clip first cropped to `frame`),
@@ -81,9 +84,13 @@ def clip(
     w, h = _size(preview)
     cover = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}"
     contain = f"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2"
-    fit = f"trim=duration={length:.4f},setpts={slot / length:.5f}*(PTS-STARTPTS)"
+    out_duration = slot + extra_tail
+    trim_duration = length + extra_tail * (length / max(slot, 0.001))
+    fit = f"trim=duration={trim_duration:.4f},setpts={slot / length:.5f}*(PTS-STARTPTS)"
     # A source ending early would leave the slot short and the voice drifting: hold the last frame
-    tail = f"setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration={slot:.3f}"
+    tail = f"setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration={out_duration:.3f}"
+    if motion:
+        tail = f"{tail},{motion}"
     if background in ("blur", "smart"):
         crop = ""
         if background == "smart" and frame and frame.width < 1:
@@ -101,8 +108,8 @@ def clip(
         pad = f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color={background}"
         graph = f"[0:v]{fit},{contain},{pad},{tail}[v]"
     _ffmpeg(
-        *("-ss", f"{start:.4f}", "-t", f"{length + 0.3:.4f}", "-i", str(src)),
-        *("-filter_complex", graph, "-map", "[v]", "-t", f"{slot:.4f}", "-an"),
+        *("-ss", f"{start:.4f}", "-t", f"{trim_duration + 0.3:.4f}", "-i", str(src)),
+        *("-filter_complex", graph, "-map", "[v]", "-t", f"{out_duration:.4f}", "-an"),
         *_encode(preview, "ultrafast", 18),  # re-encoded once more at the end
         str(dest),
     )
@@ -112,6 +119,70 @@ def concat(chunks: list[Path], dest: Path) -> None:
     listing = dest.with_suffix(".txt")
     listing.write_text("".join(f"file '{c.resolve()}'\n" for c in chunks))
     _ffmpeg("-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(dest))
+
+
+def _xfade_group(
+    chunks: list[Path],
+    slots: list[float],
+    dest: Path,
+    preset: postprocess.Preset,
+    seed: str,
+    cut_offset: int,
+) -> None:
+    inputs = [arg for c in chunks for arg in ("-i", str(c))]
+    parts = [f"[{i}:v]settb=AVTB,fps={FPS},format=yuv420p[v{i}]" for i in range(len(chunks))]
+    prev_label = "v0"
+    offset = 0.0
+    for i in range(len(chunks) - 1):
+        offset += slots[i]
+        out_label = "v" if i == len(chunks) - 2 else f"x{i}"
+        name = postprocess.transition_name(preset, seed, cut_offset + i) or "fade"
+        parts.append(
+            f"[{prev_label}][v{i + 1}]xfade=transition={name}"
+            f":duration={preset.transition_duration:.4f}:offset={offset:.4f}[{out_label}]"
+        )
+        prev_label = out_label
+    _ffmpeg(
+        *inputs,
+        *("-filter_complex", ";".join(parts), "-map", "[v]", "-an"),
+        *_encode(False, "ultrafast", 18),
+        str(dest),
+    )
+
+
+def join(
+    chunks: list[Path],
+    slots: list[float],
+    dest: Path,
+    preset: postprocess.Preset,
+    seed: str,
+    preview: bool = False,
+) -> None:
+    """Join clip chunks with xfade transitions when eligible, falling back to stream copy."""
+    if (
+        preview
+        or preset.transition_duration <= 0
+        or len(chunks) < 2
+        or any(s <= preset.transition_duration * 2 for s in slots)
+    ):
+        concat(chunks, dest)
+        return
+    if len(chunks) <= JOIN_BATCH:
+        _xfade_group(chunks, slots, dest, preset, seed, 0)
+        return
+    batch_files: list[Path] = []
+    batch_slots: list[float] = []
+    for b, start in enumerate(range(0, len(chunks), JOIN_BATCH)):
+        b_chunks = chunks[start : start + JOIN_BATCH]
+        b_slots = slots[start : start + JOIN_BATCH]
+        if len(b_chunks) == 1:
+            batch_files.append(b_chunks[0])
+        else:
+            batch_out = dest.with_name(f"{dest.stem}.batch{b}.mp4")
+            _xfade_group(b_chunks, b_slots, batch_out, preset, seed, start)
+            batch_files.append(batch_out)
+        batch_slots.append(sum(b_slots))
+    _xfade_group(batch_files, batch_slots, dest, preset, f"{seed}:batch", 0)
 
 
 def finish(
@@ -124,12 +195,13 @@ def finish(
     preview: bool = False,
     subscribe: str | None = None,
     mark: Mark = Mark(),
+    post: postprocess.Preset = postprocess.OFF,
 ) -> None:
     """work/video.mp4 + voice (+ music ducked under it) + work/subs.ass (+ watermark) -> dest,
     its sound at -14 LUFS.
 
     Runs inside `work` so the filter graph names its files relatively: no path escaping."""
-    video = f"[0:v]{GRADE}," + _ass(work)
+    video = f"[0:v]{postprocess.finish_grade(post, preview)}," + _ass(work)
     if watermark:
         video += _watermark(work, watermark, mark)
     if subscribe:
@@ -171,7 +243,8 @@ def finish(
         *_encode(preview, "slow", 23),
         # CRF 23 with a bitrate cap keeps files small for sosmed
         *(() if preview else ("-maxrate", "8M", "-bufsize", "16M", "-profile:v", "high")),
-        *("-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(dest.resolve())),
+        *("-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-map_metadata", "-1"),
+        str(dest.resolve()),
         cwd=work,
     )
 

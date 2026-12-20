@@ -212,3 +212,123 @@ def test_fixed_watermark_stays_put_and_unknown_spot_is_rejected(tmp_path):
         assert len(set(_pixels(tmp_path / "o.mp4", t, top_right))) > 3
     with session_scope() as s, pytest.raises(ReelcraftError, match="Posisi watermark"):
         mark_of(look(s, {"watermark_position": "bottom"}))
+
+
+@pytest.mark.parametrize("preset_name", ["subtle", "cinematic"])
+def test_postprocess_multiclip_keeps_duration_and_strips_metadata(tmp_path, preset_name):
+    import json
+
+    from reelcraft.media import postprocess
+
+    src = tmp_path / "source.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=s=640x360:d=10:r=30",
+            "-metadata",
+            "title=SourceTitle",
+            "-metadata",
+            "comment=SourceComment",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            str(src),
+        ],
+        check=True,
+    )
+    preset = postprocess.get(preset_name)
+    slots = [2.0, 2.2, 2.0]
+    total = sum(slots)
+    voice = tmp_path / "voice.wav"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=d={total}", str(voice)], check=True
+    )
+    work = tmp_path / "work"
+    work.mkdir()
+    subtitles.karaoke([], "Arial", "#FFE600", work / "subs.ass")
+    chunks = []
+    for i, slot in enumerate(slots):
+        chunk = work / f"{i:04d}.mp4"
+        extra = preset.transition_duration if i < len(slots) - 1 else 0.0
+        frames = max(1, round((slot + extra) * render.FPS))
+        motion = postprocess.motion_filter(
+            preset, "proj-1", i, frames, subtitles.WIDTH, subtitles.HEIGHT, render.FPS
+        )
+        render.clip(
+            src,
+            chunk,
+            i * 2.5,
+            slot,
+            slot,
+            "cover",
+            motion=motion,
+            extra_tail=extra,
+        )
+        chunks.append(chunk)
+    render.join(chunks, slots, work / "video.mp4", preset, "proj-1")
+    out = work / "out.mp4"
+    render.finish(work, voice, None, None, total, out, post=preset)
+    info = probe(out)
+    assert (info.width, info.height) == (1080, 1920)
+    assert info.duration == pytest.approx(total, abs=0.15)
+    raw = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", str(out)],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    tags = json.loads(raw).get("format", {}).get("tags", {})
+    assert "title" not in tags and "comment" not in tags
+
+
+def test_postprocess_preview_skips_transitions_and_keeps_duration(tmp_path):
+    from reelcraft.media import postprocess
+
+    src = tmp_path / "source.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=s=640x360:d=6:r=30",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-pix_fmt",
+            "yuv420p",
+            str(src),
+        ],
+        check=True,
+    )
+    slots = [2.0, 2.0]
+    total = sum(slots)
+    voice = tmp_path / "voice.wav"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=d={total}", str(voice)], check=True
+    )
+    work = tmp_path / "work"
+    work.mkdir()
+    subtitles.karaoke([], "Arial", "#FFE600", work / "subs.ass")
+    chunks = []
+    for i, slot in enumerate(slots):
+        chunk = work / f"{i:04d}.mp4"
+        render.clip(src, chunk, i * 2.0, slot, slot, "cover", preview=True)
+        chunks.append(chunk)
+    render.join(chunks, slots, work / "video.mp4", postprocess.SUBTLE, "proj-1", preview=True)
+    out = work / "preview.mp4"
+    render.finish(work, voice, None, None, total, out, preview=True, post=postprocess.SUBTLE)
+    info = probe(out)
+    assert (info.width, info.height) == (540, 960)
+    assert info.duration == pytest.approx(total, abs=0.15)

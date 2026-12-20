@@ -1,4 +1,4 @@
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from sqlalchemy.orm import Session
@@ -24,6 +24,7 @@ class Spec:
     # combo (`options` suggested, anything allowed), background (a choice or a colour)
     kind: str = "text"
     options: tuple[str, ...] = ()
+    option_help: dict[str, str] = field(default_factory=dict)
     min: int = 0
     max: int = 100
     unit: str = ""
@@ -292,6 +293,25 @@ _GROUPS: dict[str, list[Spec]] = {
             default="smart",
             help="smart crops to the subject; blur keeps the whole clip over a blurred copy; "
             "cover crops to fill; or a solid color.",
+        ),
+        Spec(
+            "post_process",
+            "Post-processing",
+            kind="choice",
+            options=("off", "subtle", "cinematic"),
+            section="Post-processing",
+            default="subtle",
+            help="Preset transformasi visual untuk render final; "
+            "preview melewati efek berat agar cepat.",
+            option_help={
+                "off": "Grade ringan bawaan tanpa motion maupun transisi.",
+                "subtle": "Zoom/pan halus 4%, color look hangat, grain tipis, fade 0,18s — cocok "
+                "untuk mayoritas video proses agar tetap natural seperti @fantasyy25. "
+                "Preview melewati efek berat.",
+                "cinematic": "Gerak 6%, kontras & vignette lebih tegas, variasi transisi 0,22s "
+                "(fade, fadeblack, smoothleft) — cocok untuk footage yang datar atau butuh "
+                "tampilan lebih berbeda. Preview melewati efek berat.",
+            },
         ),
     ],
 }
