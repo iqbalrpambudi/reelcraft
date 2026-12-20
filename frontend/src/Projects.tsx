@@ -30,6 +30,7 @@ export function Studio() {
   const [review, reloadReview] = useReview()
   const [creating, setCreating] = useState(false)
   const [reloads, setReloads] = useState(0)
+  const [hidePosted, setHidePosted] = useState(false)
   const reload = () => setReloads((n) => n + 1)
 
   // review changes whenever a run starts or ends, so the list follows the queue too
@@ -52,7 +53,9 @@ export function Studio() {
 
   const count = (key: string) =>
     key === 'all' ? projects?.length : projects?.filter((p) => stateOf(p) === key).length
-  const shown = projects?.filter((p) => tab === 'all' || stateOf(p) === tab)
+  const shown = projects?.filter(
+    (p) => (tab === 'all' || stateOf(p) === tab) && !(tab === 'done' && hidePosted && p.posted),
+  )
   const toReview = review?.filter((r) => r.reason === 'post')
 
   return (
@@ -83,6 +86,18 @@ export function Studio() {
           </button>
         ))}
       </div>
+
+      {tab === 'done' && (
+        <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="toggle toggle-sm"
+            checked={hidePosted}
+            onChange={(e) => setHidePosted(e.target.checked)}
+          />
+          Hide published videos
+        </label>
+      )}
 
       {tab === 'review' ? (
         toReview === undefined ? (

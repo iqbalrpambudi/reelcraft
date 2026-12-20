@@ -9,7 +9,7 @@
 - Struktur: Python di `backend/`, dashboard di `frontend/`. Perintah `uv` dijalankan dari `backend/`;
   `make` dari root.
 - Fokus produk: video short "proses" seperti @fantasyy25 / wise.fantasy, hanya jalur reel (ADR 0020).
-  Tidak ada explainer, engine render eksternal, atau posting otomatis.
+  Tidak ada explainer atau engine render eksternal; posting hanya lewat eksis, default draft (ADR 0026).
 - Gunakan mode caveman
 - Saat disuruh commit: kelompokkan perubahan per kategori (feat/fix/refactor/docs/test/chore, scope = modul),
   satu commit per kategori, pesan Conventional Commits. Tanpa watermark Claude: jangan tambah

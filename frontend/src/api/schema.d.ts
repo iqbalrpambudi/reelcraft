@@ -707,6 +707,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/publish/eksis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sent
+         * @description What eksis last answered for this video; null if never sent.
+         */
+        get: operations["get_sent_api_v1_projects__project_id__publish_eksis_get"];
+        put?: never;
+        /**
+         * Send
+         * @description Upload the approved render and create the post in eksis (draft unless told otherwise).
+         */
+        post: operations["send_api_v1_projects__project_id__publish_eksis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/publish/eksis/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh */
+        post: operations["refresh_api_v1_projects__project_id__publish_eksis_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -1105,6 +1146,8 @@ export interface components {
             thumbnail: string | null;
             /** Approved */
             approved: boolean;
+            /** Posted */
+            posted: boolean;
         };
         /**
          * ProjectUpdate
@@ -1216,13 +1259,6 @@ export interface components {
         ScriptText: {
             /** Text */
             text: string | null;
-        };
-        /** SendIn */
-        SendIn: {
-            /** Project Id */
-            project_id: string;
-            /** Ids */
-            ids: string[];
         };
         /** SettingOut */
         SettingOut: {
@@ -1361,6 +1397,24 @@ export interface components {
         VoiceSample: {
             /** Voice */
             voice: string;
+        };
+        /** SendIn */
+        reelcraft__api__finder__SendIn: {
+            /** Project Id */
+            project_id: string;
+            /** Ids */
+            ids: string[];
+        };
+        /** SendIn */
+        reelcraft__api__publish__SendIn: {
+            /**
+             * Mode
+             * @default draft
+             * @enum {string}
+             */
+            mode: "draft" | "queue" | "schedule" | "now";
+            /** Scheduled At */
+            scheduled_at?: string | null;
         };
     };
     responses: never;
@@ -2476,7 +2530,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SendIn"];
+                "application/json": components["schemas"]["reelcraft__api__finder__SendIn"];
             };
         };
         responses: {
@@ -2801,6 +2855,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Post"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sent_api_v1_projects__project_id__publish_eksis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    } | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_api_v1_projects__project_id__publish_eksis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["reelcraft__api__publish__SendIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_api_v1_projects__project_id__publish_eksis_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

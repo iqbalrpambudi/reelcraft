@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from reelcraft.ai.scripting import TEMPLATES
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import runner
-from reelcraft.services import review
+from reelcraft.services import publishing, review
 from reelcraft.storage import music
 from reelcraft.storage.files import project_dir
 from reelcraft.storage.models import Media, Project, Scene, StepRun
@@ -51,6 +51,7 @@ class ProjectSummary(ProjectOut):
     status: str  # that step's status; "done" when step is None
     thumbnail: str | None  # first scene's, relative to the project dir
     approved: bool  # the owner approved the current render
+    posted: bool  # sent to eksis (as a draft, in the queue or scheduled)
 
 
 def _get(session: Session, project_id: str) -> Project:
@@ -100,6 +101,7 @@ def list_all(session: Session) -> list[ProjectSummary]:
                 status=status,
                 thumbnail=thumbs.get(p.id),
                 approved=review.approved(session, p),
+                posted=publishing.sent(p.id) is not None,
             )
         )
     return out
