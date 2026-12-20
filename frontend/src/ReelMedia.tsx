@@ -9,6 +9,7 @@ import {
   type Scene,
   type Found,
 } from './api/client'
+import { FoundGrid } from './FoundGrid'
 import { formatTime } from './labels'
 import { VideoPlayer } from './Player'
 import { Empty, Modal } from './ui'
@@ -231,6 +232,7 @@ export function MediaPanel({
   const [source, setSource] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [playing, setPlaying] = useState<Media>()
   const path = { project_id: projectId }
 
   const finish = (err: unknown) => {
@@ -324,19 +326,12 @@ export function MediaPanel({
                 {m.author && (
                   <div className="mt-1 text-xs text-base-content/60">{m.author}</div>
                 )}
-                {m.file && (
-                  <details className="mt-1">
-                    <summary className="cursor-pointer text-sm link link-hover">Play</summary>
-                    <div className="mt-2">
-                      <VideoPlayer
-                        src={fileUrl(projectId, m.file)}
-                        label={`Media ${m.source}`}
-                        preload="none"
-                      />
-                    </div>
-                  </details>
-                )}
               </div>
+              {m.file && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPlaying(m)}>
+                  ▶ Play<span className="sr-only"> {m.source}</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -349,6 +344,11 @@ export function MediaPanel({
           ))}
         </ul>
       )}
+      <Modal open={!!playing} onClose={() => setPlaying(undefined)} title={playing?.source ?? ''}>
+        {playing?.file && (
+          <VideoPlayer src={fileUrl(projectId, playing.file)} label={`Media ${playing.source}`} />
+        )}
+      </Modal>
     </section>
   )
 }
@@ -423,40 +423,12 @@ export function PoolPanel({
           </Link>
         </Empty>
       ) : (
-        <ul className="list rounded-box border border-base-300">
-          {free.map((r) => (
-            <li key={r.id} className="list-row items-center">
-              <input
-                type="checkbox"
-                className="checkbox"
-                checked={picked.includes(r.id)}
-                onChange={() => toggle(r.id)}
-                aria-label={`Select ${r.title ?? r.url}`}
-              />
-              {r.thumbnail ? (
-                <img
-                  src={r.thumbnail.replace(/^http:/, 'https:')}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  loading="lazy"
-                  className="size-16 rounded-box bg-base-300 object-cover"
-                />
-              ) : (
-                <div className="size-16 rounded-box bg-base-300" />
-              )}
-              <div className="list-col-grow min-w-0">
-                <a href={r.url} target="_blank" rel="noreferrer" className="link link-hover">
-                  {r.title ?? r.url}
-                </a>
-                <div className="text-xs text-base-content/60">
-                  {r.platform}
-                  {r.duration ? ` · ${formatTime(r.duration)}` : ''}
-                  {r.uploader ? ` · ${r.uploader}` : ''}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          <p className="text-sm text-base-content/60">
+            Click a thumbnail to watch it, tick the ones this video is made from.
+          </p>
+          <FoundGrid rows={free} checked={picked} onToggle={toggle} />
+        </>
       )}
     </section>
   )

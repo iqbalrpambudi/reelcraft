@@ -6,8 +6,8 @@ import {
   type FinderStatus,
   type Found,
 } from './api/client'
-import { formatTime } from './labels'
-import { ask, Card, Empty } from './ui'
+import { FoundGrid, isVertical, PLATFORM_LABEL } from './FoundGrid'
+import { ask, Card, Empty, toast } from './ui'
 
 type Tab = 'new' | 'candidate' | 'rejected' | 'error'
 const TABS: [Tab, string][] = [
@@ -16,18 +16,7 @@ const TABS: [Tab, string][] = [
   ['rejected', 'Rejected'],
   ['error', 'Errors'],
 ]
-const PLATFORM_LABEL: Record<string, string> = { bilibili: 'Bilibili', tiktok: 'TikTok' }
 const POLL_MS = 3000
-
-/** The platform's own player for a video, so it can be watched without downloading it. */
-function embedUrl(r: Found): string | undefined {
-  const tiktok = /tiktok\.com\/.+\/video\/(\d+)/.exec(r.url)
-  if (tiktok) return `https://www.tiktok.com/embed/v2/${tiktok[1]}`
-  const bili = /bilibili\.com\/video\/(?:av(\d+)|(BV\w+))/.exec(r.url)
-  if (bili)
-    return `https://player.bilibili.com/player.html?${bili[1] ? `aid=${bili[1]}` : `bvid=${bili[2]}`}&autoplay=0`
-  return undefined
-}
 
 /** The Media pool: videos found by searching the same keywords or accounts again and again,
  * marked once, and never shown a second time. Candidates are what a project's Footage step
@@ -248,7 +237,6 @@ function FootagePanel({
   const [checked, setChecked] = useState<string[]>([])
   const [verticalOnly, setVerticalOnly] = useState(true)
   const [message, setMessage] = useState('')
-  const [playing, setPlaying] = useState<string>()
 
   useEffect(() => {
     api.GET('/api/v1/finder/footage', { params: { query: { status: tab } } }).then(({ data }) => {
@@ -257,19 +245,28 @@ function FootagePanel({
     })
   }, [tab, reloads])
 
-  // TikTok's listing doesn't say the size, but its videos are vertical
-  const vertical = (r: Found) => (r.height && r.width ? r.height > r.width : r.platform === 'tiktok')
-  const shown = rows?.filter((r) => !verticalOnly || vertical(r))
+  const shown = rows?.filter((r) => !verticalOnly || isVertical(r))
   const toggle = (id: string) =>
     setChecked((was) => (was.includes(id) ? was.filter((x) => x !== id) : [...was, id]))
+  const allChecked = !!shown?.length && shown.every((r) => checked.includes(r.id))
 
-  const mark = async (status: Tab) => {
-    const { error } = await api.PATCH('/api/v1/finder/footage', { body: { ids: checked, status } })
+  const mark = async (status: Tab, ids = checked) => {
+    const { error } = await api.PATCH('/api/v1/finder/footage', { body: { ids, status } })
     if (error) return setMessage(errorMessage(error))
-    setChecked([])
+    setChecked((was) => was.filter((id) => !ids.includes(id)))
     setMessage('')
+    toast(`${ids.length} moved to ${TABS.find(([k]) => k === status)![1]}`)
     onChange()
   }
+
+  // Where a video can go from this tab, as [status, label, button class]
+  const moves = (
+    [
+      ['candidate', 'Candidate', 'btn-success'],
+      ['rejected', 'Reject', 'btn-error'],
+      ['new', 'Back to New', ''],
+    ] as const
+  ).filter(([to]) => to !== tab)
 
   return (
     <Card
@@ -307,23 +304,25 @@ function FootagePanel({
           {status.message}
         </p>
       )}
-      {checked.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-box bg-base-200 p-2 text-sm">
-          <span>{checked.length} checked</span>
-          {tab !== 'candidate' && (
-            <button type="button" className="btn btn-success btn-sm" onClick={() => mark('candidate')}>
-              Candidate
-            </button>
-          )}
-          {tab !== 'rejected' && (
-            <button type="button" className="btn btn-error btn-sm" onClick={() => mark('rejected')}>
-              Reject
-            </button>
-          )}
-          {tab !== 'new' && (
-            <button type="button" className="btn btn-sm" onClick={() => mark('new')}>
-              Back to New
-            </button>
+      {!!shown?.length && (
+        <div className="flex min-h-12 flex-wrap items-center gap-2 rounded-box bg-base-200 px-3 py-2 text-sm">
+          <label className="label cursor-pointer gap-2">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={allChecked}
+              onChange={() => setChecked(allChecked ? [] : shown.map((r) => r.id))}
+            />
+            {checked.length ? `${checked.length} selected` : `Select all ${shown.length}`}
+          </label>
+          {checked.length > 0 ? (
+            moves.map(([to, label, tone]) => (
+              <button key={to} type="button" className={`btn btn-sm ${tone}`} onClick={() => mark(to)}>
+                {label}
+              </button>
+            ))
+          ) : (
+            <span className="text-base-content/60">Click a thumbnail to watch it, tick to mark several.</span>
           )}
         </div>
       )}
@@ -340,62 +339,18 @@ function FootagePanel({
           {rows && rows.length > shown.length && ` ${rows.length - shown.length} hidden: not vertical.`}
         </Empty>
       ) : (
-        <ul className="list">
-          {shown.map((r) => (
-            <li key={r.id} className="list-row items-center px-0">
-              <input
-                type="checkbox"
-                className="checkbox"
-                checked={checked.includes(r.id)}
-                onChange={() => toggle(r.id)}
-                aria-label={`Select ${r.title ?? r.url}`}
-              />
-              {r.thumbnail ? (
-                <img
-                  src={r.thumbnail.replace(/^http:/, 'https:')}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  loading="lazy"
-                  className="size-16 rounded-box bg-base-300 object-cover"
-                />
-              ) : (
-                <div className="size-16 rounded-box bg-base-300" />
-              )}
-              <div className="list-col-grow min-w-0">
-                <a href={r.url} target="_blank" rel="noreferrer" className="link link-hover">
-                  {r.title ?? r.url}
-                </a>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-base-content/60">
-                  <span className="badge badge-sm badge-ghost">{PLATFORM_LABEL[r.platform] ?? r.platform}</span>
-                  {r.duration ? <span>{formatTime(r.duration)}</span> : null}
-                  {r.width ? <span>{r.width}×{r.height}</span> : null}
-                  {vertical(r) && <span className="badge badge-sm badge-success">vertical</span>}
-                  {r.uploader && <span>{r.uploader}</span>}
-                  {r.error && <span className="text-error">{r.error}</span>}
-                </div>
-                {playing === r.id && embedUrl(r) && (
-                  <iframe
-                    src={embedUrl(r)}
-                    title={`Preview ${r.title ?? r.url}`}
-                    className="mt-2 h-[34rem] w-80 max-w-full rounded-box border-0 bg-black"
-                    allow="fullscreen"
-                    sandbox="allow-scripts allow-same-origin allow-popups"
-                  />
-                )}
-              </div>
-              {embedUrl(r) && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setPlaying(playing === r.id ? undefined : r.id)}
-                >
-                  {playing === r.id ? 'Close' : 'Preview'}
-                  <span className="sr-only"> {r.title ?? r.url}</span>
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <FoundGrid
+          rows={shown}
+          checked={checked}
+          onToggle={toggle}
+          actions={(r) =>
+            moves.map(([to, label, tone]) => (
+              <button key={to} type="button" className={`btn btn-sm ${tone}`} onClick={() => mark(to, [r.id])}>
+                {label}
+              </button>
+            ))
+          }
+        />
       )}
     </Card>
   )
