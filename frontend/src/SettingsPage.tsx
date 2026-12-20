@@ -7,6 +7,7 @@ import { Card } from './ui'
 const MODEL_KEYS = ['llm_model', 'vision_model']
 const CHECKABLE = { llm_model: 1, vision_model: 1 } // models with a "Test AI connection"
 
+const ENGINES: Record<string, string> = { 'Gemini TTS': 'gemini', '9router TTS': '9router' } // section -> tts_engine
 const PREVIEW_TABS = ['Subtitles', 'Branding'] // tabs whose settings change how the video looks
 
 const SOURCE_NOTE: Record<string, string> = {
@@ -66,6 +67,7 @@ export function SettingsPage() {
   const inTab = items.filter((it) => it.group === open)
   const sections = [...new Set(inTab.map((it) => it.section))]
   // The test reads saved settings, so it waits for unsaved AI edits
+  const engine = draft.tts_engine ?? items.find((it) => it.key === 'tts_engine')?.value ?? 'gemini'
   const unsavedAi = items.some((it) => it.group === 'AI' && it.key in draft)
 
   return (
@@ -99,7 +101,7 @@ export function SettingsPage() {
           >
             <div className="space-y-4">
               {sections.map((section) => {
-                const fields = inTab.filter((it) => it.section === section)
+                const fields = inTab.filter((it) => it.section === section && it.key !== 'tts_engine')
                 const testKey = fields.find((it) => it.key in CHECKABLE)?.key
                 const result = testKey ? checked[testKey] : undefined
                 return (
@@ -111,6 +113,17 @@ export function SettingsPage() {
                     {section && (
                       <div className="flex items-center justify-between gap-3">
                         <h3 className="text-base font-semibold">{section}</h3>
+                        {section in ENGINES && (
+                          <label className="label cursor-pointer gap-2">
+                            <input
+                              type="checkbox"
+                              className="checkbox checkbox-sm checkbox-primary"
+                              checked={engine === ENGINES[section]}
+                              onChange={() => setDraft({ ...draft, tts_engine: ENGINES[section] })}
+                            />
+                            Use this engine
+                          </label>
+                        )}
                         {testKey && (
                           <button
                             type="button"
@@ -167,6 +180,9 @@ export function SettingsPage() {
                               }
                               onChange={(v) => setDraft({ ...draft, [it.key]: v })}
                             />
+                          )}
+                          {it.key === 'tts_voice' && (
+                            <VoiceSample voice={draft[it.key] ?? it.value ?? it.default ?? ''} />
                           )}
                           <p className="label whitespace-normal">
                             {it.help}
@@ -487,4 +503,37 @@ function ColorInput({
       />
     </div>
   )
+}
+/** Reads a short line in the picked (unsaved) voice, so it can be heard before Save. */
+function VoiceSample({ voice }: { voice: string }) {
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const play = async () => {
+    setBusy(true);
+    const { data, error } = await api.POST("/api/v1/settings/voice-sample", {
+      body: { voice },
+      parseAs: "blob",
+    });
+    setBusy(false);
+    if (error) return setError(errorMessage(error));
+    setError("");
+    setUrl(URL.createObjectURL(data as Blob));
+  };
+
+  return (
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        className="btn btn-sm"
+        onClick={play}
+        disabled={busy || !voice}
+      >
+        {busy ? "Generating..." : "Play sample"}
+      </button>
+      {url && <audio src={url} controls autoPlay className="h-8" />}
+      {error && <span className="text-xs text-error">{error}</span>}
+    </div>
+  );
 }

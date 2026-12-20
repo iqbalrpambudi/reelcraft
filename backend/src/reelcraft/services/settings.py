@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from reelcraft.ai import cli
 from reelcraft.ai.cli import ProviderInfo
 from reelcraft.ai.models import ai_errors, llm_model, router_models, vision_model
+from reelcraft.ai.tts import router_tts_models
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.core.secrets import mask
 from reelcraft.media import render, subtitles
@@ -44,6 +45,12 @@ def list_all(session: Session) -> list[SettingOut]:
     out = []
     for spec in settings.SPECS.values():
         value, source = settings.resolve(session, spec.key)
+        options = spec.options
+        if spec.key == "ninerouter_tts_model":  # as served right now
+            base = settings.get(session, "ninerouter_base_url") or ""
+            options = tuple(
+                router_tts_models(base, settings.get(session, "ninerouter_tts_api_key"))
+            )
         out.append(
             SettingOut(
                 key=spec.key,
@@ -56,7 +63,7 @@ def list_all(session: Session) -> list[SettingOut]:
                 source=source,
                 default=spec.default,
                 kind=spec.kind,
-                options=spec.options,
+                options=options,
                 min=spec.min,
                 max=spec.max,
                 unit=spec.unit,

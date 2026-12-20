@@ -1,11 +1,15 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from reelcraft.ai.tts import sample
 from reelcraft.api.deps import get_session
 from reelcraft.services import settings
 from reelcraft.services.settings import AICheck, ProviderInfo, SettingOut
+
+SAMPLE_LINE = "Halo, ini contoh suara narasi untuk videomu. Dengarkan apakah nadanya cocok."
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 Db = Annotated[Session, Depends(get_session)]
@@ -39,3 +43,15 @@ def list_ai_providers(db: Db) -> list[ProviderInfo]:
 def style_preview(values: dict[str, str | None], db: Db) -> Response:
     """Sample subtitles and watermark drawn as a render does, with unsaved values on top."""
     return Response(settings.style_preview(db, values), media_type="image/png")
+
+
+class VoiceSample(BaseModel):
+    voice: str = Field(min_length=1)
+
+
+@router.post(
+    "/voice-sample", response_class=Response, responses={200: {"content": {"audio/wav": {}}}}
+)
+def voice_sample(body: VoiceSample) -> Response:
+    """A short line read in `voice` (unsaved, so it can be heard before Save)."""
+    return Response(sample(SAMPLE_LINE, body.voice), media_type="audio/wav")

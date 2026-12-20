@@ -74,6 +74,13 @@ _GROUPS: dict[str, list[Spec]] = {
     ],
     "Voice": [
         Spec(
+            "tts_engine",
+            "Engine",
+            section="Gemini TTS",
+            default="gemini",
+            help="Which engine speaks: gemini or 9router (a checkbox on each section).",
+        ),
+        Spec(
             "gemini_api_key",
             "Gemini API key",
             secret=True,
@@ -95,6 +102,28 @@ _GROUPS: dict[str, list[Spec]] = {
             section="Gemini TTS",
             default="Kore",
             help="Gemini voice name, e.g. Kore, Puck, Charon, Aoede.",
+        ),
+        Spec(
+            "ninerouter_tts_api_key",
+            "API key",
+            secret=True,
+            section="9router TTS",
+            help="Only if 9router asks. Sent to {9router Base URL}/audio/speech "
+            "(default http://localhost:20128/v1/audio/speech).",
+        ),
+        Spec(
+            "ninerouter_tts_model",
+            "Model",
+            kind="combo",
+            section="9router TTS",
+            help="Voice model served by 9router (its /models/tts).",
+        ),
+        Spec(
+            "ninerouter_tts_voice",
+            "Voice",
+            section="9router TTS",
+            help="Optional voice id, sent as model/voice (e.g. alloy for openai/tts-1). "
+            "Leave empty for the model's own voice.",
         ),
     ],
     "Subtitles": [
