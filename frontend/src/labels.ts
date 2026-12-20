@@ -1,5 +1,4 @@
-import type { Theme } from './api/client'
-
+import type { StepRun } from './api/client'
 // Shown in the UI for the pipeline's step and status names
 export const STEP_LABEL: Record<string, string> = {
   ingest: 'Ingest media',
@@ -10,9 +9,6 @@ export const STEP_LABEL: Record<string, string> = {
   edit: 'Assemble clips',
   preview: 'Preview',
   render: 'Render',
-  // explainer projects
-  storyboard: 'Storyboard (AI)',
-  stills: 'Stills & approval',
 }
 export const STATUS_LABEL: Record<string, string> = {
   pending: 'not run',
@@ -24,11 +20,55 @@ export const STATUS_LABEL: Record<string, string> = {
   cancelled: 'cancelled',
 }
 
-// Steps with a quality gate, per kind of project (pipeline/qc GATES)
-export const QC_STEPS: Record<string, string[]> = {
-  reel: ['script', 'voice', 'edit', 'render'],
-  explainer: ['stills', 'render'],
+// What the owner sees: five phases over the eight pipeline steps
+export type Phase = {
+  key: string
+  label: string
+  steps: string[]
+  hint: string // what to do here, shown above the phase's panels
+  action: string // the button that runs the phase's steps
 }
+export const PHASES: Phase[] = [
+  {
+    key: 'footage',
+    label: 'Footage',
+    steps: ['ingest'],
+    hint: 'Pick the clips this video is made from out of the Media pool, or paste a URL or upload a file.',
+    action: 'Download footage',
+  },
+  {
+    key: 'analysis',
+    label: 'Analysis',
+    steps: ['analyze', 'tag'],
+    hint: 'Automatic: footage is cut into scenes and AI describes each one so the script can match them.',
+    action: 'Analyze scenes',
+  },
+  {
+    key: 'script',
+    label: 'Script',
+    steps: ['script'],
+    hint: 'Give a topic (or let AI pick one), then write the script. Edit it freely; QC checks the 2-second hook.',
+    action: 'Write script',
+  },
+  {
+    key: 'assemble',
+    label: 'Voice & clips',
+    steps: ['voice', 'edit'],
+    hint: 'The narration is voiced and every sentence gets a clip. Reorder clips or fix a crop, then preview.',
+    action: 'Voice and assemble',
+  },
+  {
+    key: 'result',
+    label: 'Result',
+    steps: ['preview', 'render'],
+    hint: 'Watch the preview, render the final video, then approve it or send it back with a note.',
+    action: 'Render final video',
+  },
+]
+export const phaseOf = (step: string) => PHASES.find((p) => p.steps.includes(step)) ?? PHASES[0]
+
+// Steps with a quality gate (pipeline/qc GATES)
+export const QC_STEPS = ['script', 'voice', 'edit', 'render']
 
 // daisyUI badge color per QC severity
 export const SEVERITY_TONE: Record<string, string> = {
@@ -42,11 +82,8 @@ export const STATUS_TONE: Record<string, string> = {
   reserved: 'badge-info',
   queued: 'badge-info',
   running: 'badge-primary',
-  uploading: 'badge-primary',
-  producing: 'badge-primary',
   done: 'badge-success',
   ready: 'badge-success',
-  review: 'badge-warning',
   failed: 'badge-error',
 }
 
@@ -61,13 +98,20 @@ export const when = (iso: string) =>
     timeStyle: 'short',
   })
 
-export const ENGINE_LABEL: Record<Theme['engine'], string> = {
-  remotion: 'Remotion',
-  anicraft: 'Anicraft',
-}
+const BUSY_STATUS = ['reserved', 'queued', 'running']
 
-/** "2D · Paper cut · Remotion" for an explainer theme key. */
-export const themeLabel = (themes: Theme[], key: string) => {
-  const t = themes.find((x) => x.key === key)
-  return t ? `${t.dimension.toUpperCase()} · ${t.label} · ${ENGINE_LABEL[t.engine]}` : key
+/** Output made before, but the step behind it has changed since: pending again, or older than its input. */
+export function isStale(
+  run: StepRun | undefined,
+  upstream: StepRun | undefined,
+  hasOutput: boolean,
+) {
+  if (!run || !hasOutput || BUSY_STATUS.includes(run.status)) return false
+  if (run.status === 'pending') return true
+  return (
+    run.status === 'done' &&
+    !!upstream?.finished_at &&
+    !!run.finished_at &&
+    Date.parse(upstream.finished_at) > Date.parse(run.finished_at)
+  )
 }

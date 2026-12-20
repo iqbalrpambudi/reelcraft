@@ -9,15 +9,6 @@ from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import qc
 from reelcraft.pipeline.context import Cancelled, Listener, StepContext
 from reelcraft.pipeline.steps import analyze, edit, ingest, render, script, tag, voice
-from reelcraft.pipeline.steps.anicraft import render as anicraft_render
-from reelcraft.pipeline.steps.anicraft import stills as anicraft_stills
-from reelcraft.pipeline.steps.anicraft import storyboard as anicraft_storyboard
-from reelcraft.pipeline.steps.anicraft import voice as anicraft_voice
-from reelcraft.pipeline.steps.explainer import engine as explainer_engine
-from reelcraft.pipeline.steps.explainer import render as explainer_render
-from reelcraft.pipeline.steps.explainer import stills, storyboard
-from reelcraft.pipeline.steps.explainer import voice as explainer_voice
-from reelcraft.pipeline.themes import theme_of
 from reelcraft.storage.db import session_scope, utcnow
 from reelcraft.storage.files import project_dir
 from reelcraft.storage.models import Job, Project, StepRun
@@ -36,34 +27,11 @@ STEPS: StepTable = {
     "preview": render.preview,
     "render": render.run,
 }
-# Explainer projects: the Remotion engine; voice runs only on an approved storyboard, so
-# runs stop at the stills until then (`_checkpoint`)
-EXPLAINER_STEPS: StepTable = {
-    "storyboard": storyboard.run,
-    "stills": stills.run,
-    "voice": explainer_voice.run,
-    "render": explainer_render.run,
-}
-# Explainer themes drawn by Anicraft (SVG + MCP); same steps, checkpoint and voice flow
-ANICRAFT_STEPS: StepTable = {
-    "storyboard": anicraft_storyboard.run,
-    "stills": anicraft_stills.run,
-    "voice": anicraft_voice.run,
-    "render": anicraft_render.run,
-}
-
-
-def steps_of(session: Session, project_id: str) -> StepTable:
-    """The project's pipeline: by its kind, and for explainers by the engine of its theme."""
-    project = session.get(Project, project_id)
-    if not project or project.kind != "explainer":
-        return STEPS
-    return ANICRAFT_STEPS if theme_of(project.template).engine == "anicraft" else EXPLAINER_STEPS
 
 
 def ensure_runs(session: Session, project_id: str) -> list[StepRun]:
     """One step_runs row per step, in pipeline order."""
-    steps = steps_of(session, project_id)
+    steps = STEPS
     existing = {
         r.step: r for r in session.scalars(select(StepRun).where(StepRun.project_id == project_id))
     }
@@ -78,7 +46,7 @@ def ensure_runs(session: Session, project_id: str) -> list[StepRun]:
 def invalidate(session: Session, project_id: str, from_step: str) -> None:
     """Outputs of `from_step` and everything after it are stale: mark them pending.
     A step the project's pipeline doesn't have changes nothing."""
-    names = list(steps_of(session, project_id))
+    names = list(STEPS)
     if from_step not in names:
         return
     stale = names[names.index(from_step) :]
@@ -89,7 +57,7 @@ def invalidate(session: Session, project_id: str, from_step: str) -> None:
 
 def plan(session: Session, project_id: str, start: str | None, end: str | None) -> list[str]:
     """Steps to run: from `start` (default: first step not done) through `end` (default: last)."""
-    names = list(steps_of(session, project_id))
+    names = list(STEPS)
     for name in (start, end):
         if name and name not in names:
             raise ReelcraftError(f"Step tidak dikenal: {name}. Pilihan: {', '.join(names)}")
@@ -101,26 +69,7 @@ def plan(session: Session, project_id: str, start: str | None, end: str | None) 
     first, last = names.index(start), names.index(end or names[-1])
     if first > last:
         raise ReelcraftError(f"Step {start} ada setelah {end}")
-    stop = _checkpoint(session, project_id, start)
-    if stop:
-        if first > names.index(stop):
-            raise ReelcraftError("Storyboard belum disetujui. Cek stills lalu klik Approve.")
-        last = min(last, names.index(stop))
     return names[first : last + 1]
-
-
-def _checkpoint(session: Session, project_id: str, start: str) -> str | None:
-    """The last step a run may reach before the user approves: the stills of an explainer or
-    anicraft project whose storyboard isn't approved, or that this run rewrites. Autopilot has
-    no checkpoint."""
-    project = session.get(Project, project_id)
-    if not project or project.kind != "explainer" or project.autopilot:
-        return None
-    folder = project_dir(project_id)
-    board, approval = folder / explainer_engine.STORYBOARD, folder / explainer_engine.APPROVAL
-    if start == "storyboard" or not explainer_engine.approved(approval, board):
-        return "stills"
-    return None
 
 
 BUSY = ("reserved", "queued", "running")
@@ -173,7 +122,7 @@ def next_queued() -> tuple[str, list[str]] | None:
                 )
             )
         )
-        return first.project_id, [step for step in steps_of(s, first.project_id) if step in queued]
+        return first.project_id, [step for step in STEPS if step in queued]
 
 
 def execute(project_id: str, steps: list[str], listener: Listener | None = None) -> str:
@@ -200,10 +149,6 @@ def _execute(
 ) -> tuple[str, str | None]:
     """Final status and the error of the step it ended on."""
     status, error = "done", None
-    with session_scope() as s:
-        table = steps_of(s, project_id)
-        project = s.get(Project, project_id)
-        kind = project.kind if project else "reel"
     for i, step in enumerate(steps):
         with session_scope() as s:
             run = s.get(StepRun, (project_id, step))
@@ -217,8 +162,8 @@ def _execute(
         error = None
         began = time.monotonic()
         try:
-            table[step](ctx)
-            qc.gate(step, ctx.dir, kind)
+            STEPS[step](ctx)
+            qc.gate(step, ctx.dir)
         except Cancelled:
             status = "cancelled"
         except KeyboardInterrupt:

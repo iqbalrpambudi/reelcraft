@@ -18,13 +18,13 @@ class RejectIn(BaseModel):
 
 @router.get("/review")
 def list_review(db: Db) -> list[ReviewItem]:
-    """Stills to approve, Autopilot videos to approve for a slot, and failed runs."""
+    """Rendered videos to approve, and failed runs."""
     return review.pending(db)
 
 
 @router.post("/projects/{project_id}/review/approve", status_code=204)
 def approve_video(project_id: str, db: Db) -> None:
-    """The current render may be posted: Autopilot gives it the next free slot."""
+    """The current render is good: it leaves the review list, ready to download."""
     review.approve(db, project_id)
 
 

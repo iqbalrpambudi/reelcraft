@@ -5,14 +5,14 @@ from sqlalchemy.orm import Session
 
 from reelcraft.api.deps import get_session
 from reelcraft.services import projects
-from reelcraft.services.projects import ProjectCreate, ProjectOut, ProjectUpdate
+from reelcraft.services.projects import ProjectCreate, ProjectOut, ProjectSummary, ProjectUpdate
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 Db = Annotated[Session, Depends(get_session)]
 
 
 @router.get("")
-def list_projects(db: Db) -> list[ProjectOut]:
+def list_projects(db: Db) -> list[ProjectSummary]:
     return projects.list_all(db)
 
 

@@ -8,7 +8,7 @@ import uvicorn
 
 from reelcraft import __version__
 from reelcraft.api.app import STATIC_DIR, create_app
-from reelcraft.cli import config, logs, media, niche, pipeline, project, publish, review, service
+from reelcraft.cli import config, logs, media, pipeline, project, review, service
 from reelcraft.core.config import get_settings
 from reelcraft.core.logs import setup as setup_logging
 from reelcraft.media.tools import REQUIRED_TOOLS
@@ -16,7 +16,6 @@ from reelcraft.media.tools import REQUIRED_TOOLS
 app = typer.Typer(help="Reelcraft: a production line for short-form video.", no_args_is_help=True)
 app.add_typer(project.app, name="project")
 app.add_typer(media.app, name="media")
-app.add_typer(niche.app, name="niche")
 app.add_typer(review.app, name="review")
 app.add_typer(config.app, name="config")
 app.add_typer(service.app, name="service")
@@ -25,9 +24,6 @@ app.command()(pipeline.status)
 app.command()(pipeline.script)
 app.command()(pipeline.jobs)
 app.command()(pipeline.qc)
-app.command()(publish.publish)
-app.command()(publish.posts)
-app.command()(publish.autopilot)
 app.command()(logs.logs)
 
 

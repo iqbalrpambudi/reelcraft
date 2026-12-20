@@ -62,7 +62,7 @@ def test_run_writes_script_audio_and_word_timings(sample_video):
         "Tahukah kamu warna ini?", ["Tahukah kamu warna ini?", "Ini scene kedua."]
     )
     timings = json.loads((project_dir(pid) / voice.TIMINGS).read_text())
-    assert timings["duration"] == 1.0
+    assert timings["duration"] == 1.0  # last word ends 0.95, + TAIL, snapped to a frame
     first, second = timings["segments"]
     assert [w["text"] for w in first["words"]] == ["Tahukah", "kamu", "warna", "ini?"]
     assert (first["start"], second["start"]) == (0.0, 0.4)
@@ -155,8 +155,7 @@ def test_timeouts_are_transient_and_models_carry_a_limit():
     with pytest.raises(ProviderUnavailable, match="tidak bisa dihubungi"), models.ai_errors():
         raise ModelTimeoutError(model_name="m", message="ReadTimeout")
     with session_scope() as s:
-        settings.put(s, "gemini_api_key", "k")
-        model = models.build(s, "google:gemini-flash-lite-latest")
+        model = models.build(s, "9router:kimi")
     assert (model.settings or {}).get("timeout") == models.TIMEOUT
 
 
@@ -186,7 +185,7 @@ def test_tts_pauses_are_capped_and_the_noise_bursts_dropped():
     assert len(out) / rate == pytest.approx(2 * 0.5 + MAX_PAUSE, abs=0.03)
 
 
-def test_script_tells_one_story_with_one_shot_per_line(monkeypatch):
+def test_script_tells_one_story_with_one_shot_per_sentence(monkeypatch):
     from pydantic_ai.messages import ModelResponse, ToolCallPart
     from pydantic_ai.models.function import FunctionModel
 
@@ -213,10 +212,10 @@ def test_script_tells_one_story_with_one_shot_per_line(monkeypatch):
             out = {"core": "c", "lines": [f"Kalimat {k}." for k in range(n)]}
         return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, out)])
 
-    monkeypatch.setattr(step, "configured_model", lambda: FunctionModel(answer))
+    monkeypatch.setattr(step, "llm_model", lambda: FunctionModel(answer))
     step.run(StepContext(pid, "script", project_dir(pid)))
     assert "Judul video sumber: Kebab desa" in prompts[0]
-    assert "Topik: Memanggang daging" in prompts[1] and "PEMBUKA" in prompts[1]
+    assert "Topik: Memanggang daging" in prompts[1] and "HOOK" in prompts[1]
     picks = script.load_picks(pid)
     assert len(picks) == step.LINES
     with session_scope() as s:
@@ -224,3 +223,96 @@ def test_script_tells_one_story_with_one_shot_per_line(monkeypatch):
     assert picked[0].position == 28  # the model's opener
     assert all(sc.position >= 10 for sc in picked)  # nothing from the other subject
     assert [sc.position for sc in picked[1:]] == sorted(sc.position for sc in picked[1:])
+
+
+def _narration_with_closing_burst(gap: float):
+    """A 1 s word (peak 0.15), `gap` s of hush, then 0.1 s of full-scale noise, at 24 kHz."""
+    import numpy as np
+
+    rate = 24_000
+    word = (0.15 * 32768 * np.sin(2 * np.pi * 200 * np.arange(rate) / rate)).astype(np.int16)
+    burst = np.random.default_rng(0).choice([-32768, 32767], int(rate * 0.1)).astype(np.int16)
+    return rate, np.concatenate([word, np.zeros(int(rate * gap), np.int16), burst]).tobytes()
+
+
+@pytest.mark.parametrize("gap", [0.0, 0.03, 0.06, 0.3])
+def test_nothing_louder_than_the_narration_plays_after_its_last_word(gap):
+    import numpy as np
+
+    from reelcraft.media.audio import anomalies, end_at
+
+    rate, pcm = _narration_with_closing_burst(gap)
+    assert anomalies(pcm, rate)
+    out = end_at(pcm, rate, 1.0)
+    assert np.abs(np.frombuffer(out, np.int16)).max() < 0.2 * 32768
+    assert not anomalies(out, rate)
+    assert len(out) // 2 / rate <= 1.05  # at most TAIL after the last word
+
+
+def test_qc_reports_where_the_voice_clips(tmp_path):
+    import json
+    import wave
+
+    from reelcraft.pipeline.qc import voice as qc
+
+    rate, pcm = _narration_with_closing_burst(0.03)
+    with wave.open(str(tmp_path / "voice.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(pcm)
+    seg = {"text": "a", "start": 0.0, "end": 1.0, "words": [{"text": "a", "start": 0, "end": 1.0}]}
+    (tmp_path / "voice.json").write_text(json.dumps({"duration": 1.13, "segments": [seg]}))
+    assert [i.check for i in qc.check(tmp_path)] == ["clipping"]
+
+
+def test_qc_names_the_segment_a_burst_is_in(tmp_path):
+    import json
+    import wave
+
+    from reelcraft.pipeline.qc import voice as qc
+
+    rate, pcm = _narration_with_closing_burst(0.0)  # word 0-1 s, burst 1.0-1.1 s
+    with wave.open(str(tmp_path / "voice.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(pcm)
+    segs = [
+        {"text": "a", "start": 0.0, "end": 0.5, "words": [{"text": "a", "start": 0, "end": 0.5}]},
+        {"text": "b", "start": 0.5, "end": 1.4, "words": [{"text": "b", "start": 0.5, "end": 1.4}]},
+    ]
+    (tmp_path / "voice.json").write_text(json.dumps({"duration": 1.1, "segments": segs}))
+    [issue] = qc.check(tmp_path)
+    assert (issue.segment, "segmen 2" in issue.message) == (1, True)
+
+
+def test_voice_is_made_again_while_a_burst_sits_inside_the_speech(sample_video, monkeypatch):
+    from reelcraft.ai.tts import _wav
+    from reelcraft.pipeline import qc
+
+    burst = np.random.default_rng(0).choice([-32768, 32767], 2_400).astype(np.int16)
+    # Inside the speech: before the last word ends (0.95 s in the offline Whisper)
+    dirty = np.zeros(24_000, np.int16)
+    dirty[6_000:8_400] = burst
+    takes = [_wav(dirty.tobytes()), _wav(b"\0\0" * 24_000)]
+    monkeypatch.setattr(voice, "synthesize", lambda text: takes.pop(0))
+    pid = _voiced(sample_video)
+    assert takes == []  # made twice
+    assert not [i for i in qc.load(project_dir(pid), "voice").issues]
+
+
+def test_loudness_failure_names_the_seconds_that_drift():
+    from reelcraft.media.qc import _drift
+
+    def row(t, s):  # ebur128's log line, as ffmpeg prints it
+        return f"[Parsed_ebur128_0 @ 0x1] t: {t}  TARGET:-23 LUFS  M: -20.0 S: {s}  I: -15.7 LUFS"
+
+    log = "\n".join(
+        [row(1.0, -30.0)]  # under 3 s: no full window yet, never named
+        + [row(t / 10, -14.0) for t in range(30, 60)]
+        + [row(t / 10, -19.0) for t in range(60, 80)]  # 6.0-7.9 s, too quiet
+        + [row(t / 10, -9.0) for t in range(100, 110)]  # 10.0-10.9 s, too loud
+    )
+    assert _drift(log) == "; menyimpang di 6.0-7.9 s (terlalu pelan), 10.0-10.9 s (terlalu keras)"
+    assert _drift(row(5.0, -14.5)) == ""

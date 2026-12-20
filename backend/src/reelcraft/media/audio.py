@@ -13,6 +13,8 @@ HEARD = -40.0
 MAX_PAUSE = 0.35  # longest pause kept, between sentences and segments alike
 EDGE = 0.15  # silence kept before the first and after the last word
 BURST = 0.5  # a last sound this short that clips, after a pause, is noise not speech
+TAIL = 0.04  # sound kept after the last word's end: its decay, no more
+CLIP = 0.95  # a frame peaking above this is not speech (see anomalies)
 BLIP = 0.05  # a first sound this short, before a pause, is noise: no syllable is that short
 
 
@@ -43,6 +45,34 @@ def tidy(pcm: bytes, rate: int) -> bytes:
     out[:fade] = (out[:fade] * np.linspace(0, 1, fade)).astype(np.int16)
     out[-fade:] = (out[-fade:] * np.linspace(1, 0, fade)).astype(np.int16)
     return out.tobytes()
+
+
+def end_at(pcm: bytes, rate: int, last_word_end: float) -> bytes:
+    """`pcm` cut TAIL after the last spoken word, sooner at the first sample louder than the
+    narration itself. Gemini TTS ends in a full-scale burst that `tidy` cannot always tell from
+    the last word; the aligned timing can, since nothing is spoken after it."""
+    a = np.frombuffer(pcm, np.int16)
+    end = min(round(last_word_end * rate), len(a))
+    stop = min(end + round(TAIL * rate), len(a))
+    if end:
+        speech = np.abs(a[:end].astype(np.int32)).max()
+        over = np.flatnonzero(np.abs(a[end:stop].astype(np.int32)) > speech)
+        if over.size:
+            stop = end + int(over[0])
+    out = a[:stop].copy()
+    fade = min(len(out), round(rate * 0.02))
+    if fade:
+        out[-fade:] = (out[-fade:] * np.linspace(1, 0, fade)).astype(np.int16)
+    return out.tobytes()
+
+
+def anomalies(pcm: bytes, rate: int) -> list[tuple[float, float]]:
+    """(start, end) seconds where the sound clips: Gemini TTS bursts of noise, which this narration
+    never has (speech peaks near 0.8). Gaps under 0.1 s don't split one, as in `_runs`."""
+    a = np.abs(np.frombuffer(pcm, np.int16)).astype(np.float32) / 32768
+    step = round(rate * FRAME)
+    clip = a[: len(a) // step * step].reshape(-1, step).max(axis=1) > CLIP
+    return [(s * FRAME, e * FRAME) for s, e in _runs(clip)]
 
 
 def _runs(loud: np.ndarray) -> list[tuple[int, int]]:

@@ -4,7 +4,6 @@ from pathlib import Path
 from sqlalchemy import select
 
 from reelcraft.core.errors import ReelcraftError
-from reelcraft.media.discover import rights
 from reelcraft.media.download import download, is_url
 from reelcraft.media.probe import probe
 from reelcraft.pipeline.context import Cancelled, StepContext
@@ -34,9 +33,6 @@ def run(ctx: StepContext) -> None:
             about: dict[str, object] = {}
             if is_url(m.source):
                 path, site = download(m.source, stem, report)
-                found, about["license"] = rights(m.source, site.get("license"))
-                if m.rights != "permission":  # the user's word outranks the site's
-                    about["rights"] = found
                 about["author"] = m.author or site.get("channel") or site.get("uploader")
             else:
                 path = stem.with_suffix(Path(m.source).suffix.lower() or ".mp4")

@@ -1,6 +1,6 @@
 # 0013. Niche channel sebagai tabel, Autopilot bergiliran
 
-Tanggal: 2026-11-22. Status: diterima.
+Tanggal: 2026-11-22. Status: digantikan ADR 0022.
 
 ## Konteks
 

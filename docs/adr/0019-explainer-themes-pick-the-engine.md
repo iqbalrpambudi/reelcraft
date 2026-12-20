@@ -1,6 +1,6 @@
 # 0019. Explainer: tema 2D/3D, tema menentukan engine
 
-Tanggal: 2026-11-27. Status: diterima. Mengganti daftar gaya ADR 0016 dan `kind = "anicraft"` ADR 0017.
+Tanggal: 2026-11-27. Status: digantikan ADR 0020. Mengganti daftar gaya ADR 0016 dan `kind = "anicraft"` ADR 0017.
 
 ## Konteks
 

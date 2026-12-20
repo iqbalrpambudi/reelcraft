@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import re
 import shutil
 from dataclasses import asdict
 from itertools import batched
@@ -8,9 +9,10 @@ from pathlib import Path
 
 import structlog
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from reelcraft.ai import framing as ai_framing
-from reelcraft.ai.models import configured_model
+from reelcraft.ai.models import vision_model
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.media import framing, render, subtitles
 from reelcraft.pipeline.context import StepContext
@@ -24,6 +26,54 @@ FRAMING = "framing.json"  # crop per clip, shared by preview and render
 BATCH = 8  # shots per AI request
 
 log = structlog.get_logger(__name__)
+
+
+def look(s: Session, over: dict[str, str | None] | None = None) -> dict[str, str]:
+    """The subtitle and watermark settings; an unsaved value in `over` beats the saved one."""
+    over = over or {}
+    return {
+        k: over.get(k) or settings.get(s, k) or ""
+        for k in settings.SPECS
+        if k.startswith(("subtitle_", "watermark"))
+    }
+
+
+def _num(v: dict[str, str], key: str, high: int, low: int = 0) -> int:
+    if not v[key].isdigit() or not low <= int(v[key]) <= high:
+        raise ReelcraftError(f"Setting {key} harus angka {low} sampai {high}, bukan '{v[key]}'")
+    return int(v[key])
+
+
+def karaoke_args(v: dict[str, str]) -> dict:
+    """What `subtitles.karaoke` takes after `dest`, from `look`."""
+    return {
+        "group_size": _num(v, "subtitle_words", 3),
+        "size": _num(v, "subtitle_size", 200, 10),
+        "position": _num(v, "subtitle_position", 95, 10),
+        "outline": _num(v, "subtitle_outline", 20),
+        "opacity": _num(v, "subtitle_opacity", 100),
+        "text_color": v["subtitle_text_color"],
+    }
+
+
+def mark_of(v: dict[str, str]) -> render.Mark:
+    font = v["watermark_font"]
+    if re.search(r"['\\:,;\[\]]", font):
+        raise ReelcraftError(
+            f"Font watermark '{font}' tidak boleh berisi tanda kutip atau : , ; [ ]"
+        )
+    if v["watermark_position"] not in render.SPOTS:
+        raise ReelcraftError(
+            f"Posisi watermark '{v['watermark_position']}' tidak dikenal. "
+            f"Pilihan: {', '.join(render.SPOTS)}"
+        )
+    return render.Mark(
+        font,
+        _num(v, "watermark_size", 200, 10),
+        _num(v, "watermark_outline", 20),
+        _num(v, "watermark_opacity", 100),
+        v["watermark_position"],
+    )
 
 
 def preview(ctx: StepContext) -> None:
@@ -46,10 +96,8 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
             s.execute(select(Media.id, Media.file).where(Media.project_id == ctx.project_id)).all()
         )
         background = settings.get(s, "background") or "blur"
-        font = settings.get(s, "subtitle_font") or "Arial"
-        color = settings.get(s, "subtitle_color") or "#FFE600"
-        words = settings.get(s, "subtitle_words") or "1"
-        watermark = settings.get(s, "watermark")
+        v = look(s)
+        mark = mark_of(v)
         subscribe = settings.get(s, "subscribe_name")
         project = s.get(Project, ctx.project_id)
         assert project is not None
@@ -62,10 +110,12 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
     work = ctx.dir / f"{output}.work"  # scratch dir, removed after a successful render
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    if not words.isdigit():
-        raise ReelcraftError(f"Jumlah kata subtitle '{words}' harus angka 1 sampai 3")
     subtitles.karaoke(
-        json.loads(timings_file.read_text())["segments"], font, color, work / "subs.ass", int(words)
+        json.loads(timings_file.read_text())["segments"],
+        v["subtitle_font"],
+        v["subtitle_color"],
+        work / "subs.ass",
+        **karaoke_args(v),
     )
     clips = timeline["clips"]
     sources = []
@@ -99,11 +149,12 @@ def _render(ctx: StepContext, output: str, preview: bool) -> None:
         work,
         ctx.dir / voice.AUDIO,
         track,
-        watermark,
+        v["watermark"] or None,
         timeline["duration"],
         work / output,
         preview,
         subscribe,
+        mark,
     )
     (work / output).replace(ctx.dir / output)  # the old render stays until the new one is whole
     shutil.rmtree(work)
@@ -161,7 +212,7 @@ def _focus(clips: list[dict], sources: list[Path], todo: list[int]) -> dict[int,
     if not shots:
         return {}
     try:
-        model = configured_model()
+        model = vision_model()
 
         async def ask() -> list[list[ai_framing.Focus | None]]:
             return await asyncio.gather(

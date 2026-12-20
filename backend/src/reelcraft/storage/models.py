@@ -11,38 +11,18 @@ def _uuid() -> str:
     return uuid4().hex
 
 
-class Niche(Base):
-    """A theme of the channel with the format its videos take; Autopilot takes turns between
-    them, oldest first (PRODUCT.md)."""
-
-    __tablename__ = "niches"
-
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    theme: Mapped[str] = mapped_column(Text)  # what the AI picks ideas within
-    kind: Mapped[str] = mapped_column(String(20), default="reel")  # reel or explainer
-    style: Mapped[str] = mapped_column(String(40), default="auto")  # of explainers
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-
-
 class Project(Base):
     __tablename__ = "projects"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     name: Mapped[str] = mapped_column(String(200))
-    # reel: cut from footage by the pipeline here; explainer: animated by the Remotion engine
-    kind: Mapped[str] = mapped_column(String(20), default="reel", server_default="reel")
     # Brief for the Script step: what the video is about and how to tell it
     topic: Mapped[str | None] = mapped_column(Text)
     template: Mapped[str] = mapped_column(String(40), default="auto")  # preset key
     instructions: Mapped[str | None] = mapped_column(Text)  # custom, added to the preset
     music: Mapped[str | None] = mapped_column(String(100))  # mood folder; None = no music
-    autopilot: Mapped[bool] = mapped_column(Boolean, default=False)  # made by, and posted by, it
     # When the owner approved the render for posting; a newer render needs a new approval
     approved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
-    # The channel theme Autopilot made it for; None for manual projects or a deleted niche
-    niche_id: Mapped[str | None] = mapped_column(
-        ForeignKey("niches.id", ondelete="SET NULL"), index=True
-    )
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
@@ -64,9 +44,6 @@ class Media(Base):
     height: Mapped[int | None] = mapped_column(Integer)
     fps: Mapped[float | None] = mapped_column(Float)
     error: Mapped[str | None] = mapped_column(Text)
-    # free (reuse as is), credit (reuse naming the author), permission (the user's word), unknown
-    rights: Mapped[str] = mapped_column(String(20), default="unknown", server_default="unknown")
-    license: Mapped[str | None] = mapped_column(Text)  # as the source states it
     author: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
@@ -134,38 +111,41 @@ class Setting(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
 
-class Account(Base):
-    """A connected platform: YouTube channel (refresh token) or Facebook Page (page token)."""
+class FootageSource(Base):
+    """Something the Footage finder searches again and again: a Bilibili keyword or a TikTok
+    account. `cursor` is how many of its results were already looked at, so a repeat search goes
+    deeper instead of returning the same top hits."""
 
-    __tablename__ = "accounts"
-
-    platform: Mapped[str] = mapped_column(String(20), primary_key=True)  # youtube, facebook
-    remote_id: Mapped[str] = mapped_column(String(64))  # channel / page id
-    name: Mapped[str] = mapped_column(String(200))
-    token: Mapped[str] = mapped_column(Text)  # encrypted
-    connected_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-
-
-class Post(Base):
-    """One render sent to one platform. Uploaded as soon as it is queued; with publish_at the
-    platform holds it until then, so the computer need not be on at posting time."""
-
-    __tablename__ = "posts"
+    __tablename__ = "footage_sources"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    project_id: Mapped[str] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE"), index=True
-    )
+    platform: Mapped[str] = mapped_column(String(20))  # bilibili (keyword), tiktok (account)
+    target: Mapped[str] = mapped_column(Text)  # the keyword, or the account's URL
+    cursor: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class Footage(Base):
+    """A video the owner may use. Once a row exists the finder never offers that video again, so
+    marking one (candidate or rejected) is what makes searches move on."""
+
+    __tablename__ = "footage"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    key: Mapped[str] = mapped_column(String(300), unique=True)  # the URL, normalised
+    url: Mapped[str] = mapped_column(Text)  # what media.add fetches
     platform: Mapped[str] = mapped_column(String(20))
-    title: Mapped[str] = mapped_column(String(200))
-    description: Mapped[str] = mapped_column(Text, default="")
-    privacy: Mapped[str] = mapped_column(String(20), default="public")  # YouTube only
-    publish_at: Mapped[datetime | None] = mapped_column(UTCDateTime, index=True)  # None = now
+    title: Mapped[str | None] = mapped_column(Text)
+    thumbnail: Mapped[str | None] = mapped_column(Text)
+    duration: Mapped[float | None] = mapped_column(Float)
+    width: Mapped[int | None] = mapped_column(Integer)
+    height: Mapped[int | None] = mapped_column(Integer)
+    uploader: Mapped[str | None] = mapped_column(Text)
+    source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("footage_sources.id", ondelete="SET NULL"), index=True
+    )
     status: Mapped[str] = mapped_column(
-        String(20), default="queued"
-    )  # queued, uploading, done, failed
-    progress: Mapped[int] = mapped_column(Integer, default=0)
-    remote_id: Mapped[str | None] = mapped_column(String(64))
-    url: Mapped[str | None] = mapped_column(String(300))
+        String(20), default="new"
+    )  # new, candidate, rejected, error
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

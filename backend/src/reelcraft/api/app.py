@@ -3,17 +3,17 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from starlette.types import Scope
 
 from reelcraft import __version__
-from reelcraft.api import explainer, jobs, niches, pipeline, projects, publish, review, settings
+from reelcraft.api import finder, jobs, pipeline, projects, publish, review, settings
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import runner, worker
 from reelcraft.services import projects as project_service
-from reelcraft.services import publishing, scheduler
+from reelcraft.storage import music
 from reelcraft.storage.db import get_engine
 
 # The web build lands here (see frontend/vite.config.ts) and ships inside the wheel
@@ -22,12 +22,11 @@ STATIC_DIR = Path(__file__).parent / "static"
 router = APIRouter(prefix="/api/v1")
 router.include_router(projects.router)
 router.include_router(pipeline.router)
-router.include_router(explainer.router)
 router.include_router(settings.router)
 router.include_router(jobs.router)
-router.include_router(publish.router)
-router.include_router(niches.router)
+router.include_router(finder.router)
 router.include_router(review.router)
+router.include_router(publish.router)
 
 
 @router.get("/health")
@@ -40,14 +39,23 @@ def list_templates() -> dict[str, str]:
     return project_service.templates()
 
 
-@router.get("/explainer-themes")
-def list_explainer_themes() -> list[project_service.ThemeOut]:
-    return project_service.themes()
-
-
 @router.get("/music")
 def list_music() -> list[str]:
     return project_service.music_moods()
+
+
+@router.get("/music/tracks")
+def list_music_tracks() -> dict[str, list[str]]:
+    """Mood to track file names, for the preview page."""
+    return {m: [f.name for f in music.tracks(m)] for m in music.moods()}
+
+
+@router.get("/music/{mood}/{name}")
+def play_music(mood: str, name: str) -> FileResponse:
+    track = next((f for f in music.tracks(mood) if f.name == name), None)  # only listed files
+    if not track:
+        raise NotFound(f"Lagu '{mood}/{name}' tidak ada")
+    return FileResponse(track)
 
 
 @router.get("/version")
@@ -75,11 +83,9 @@ class SPAStaticFiles(StaticFiles):
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     get_engine()  # fail at startup, not on the first request, if the DB can't be migrated
     runner.recover_interrupted()
-    publishing.recover_interrupted()
-    stops = [worker.start(), scheduler.start()]
+    stop = worker.start()
     yield
-    for stop in stops:  # a step or upload in progress keeps its daemon thread until exit
-        stop.set()
+    stop.set()  # a step in progress keeps its daemon thread until exit
 
 
 def create_app() -> FastAPI:

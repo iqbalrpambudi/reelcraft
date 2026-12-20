@@ -51,8 +51,9 @@ def unset(key: Key) -> None:
 def check() -> None:
     """Uji koneksi ke model AI."""
     with user_errors():
-        r = settings.check_ai()
-    mark = "[green]OK[/green]   " if r.ok else "[red]GAGAL[/red]"
-    console.print(f"{mark} {r.model}  [dim]{r.message}[/dim]")
-    if not r.ok:
+        results = [settings.check_ai(key) for key in settings.CHECKS]
+    for r in results:
+        mark = "[green]OK[/green]   " if r.ok else "[red]GAGAL[/red]"
+        console.print(f"{mark} {r.role}: {r.model}  [dim]{r.message}[/dim]")
+    if not all(r.ok for r in results):
         raise typer.Exit(1)

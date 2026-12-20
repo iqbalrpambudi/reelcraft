@@ -83,7 +83,7 @@ def find(
         typer.Option("--add", help="Impor hasil nomor ini (ulangi untuk beberapa)."),
     ] = None,
 ) -> None:
-    """Cari footage di YouTube, Pexels, Pixabay, Archive.org; impor dengan --add."""
+    """Cari footage di YouTube; impor dengan --add."""
     with user_errors(), session_scope() as s:
         pid = projects.resolve_id(s, project_id)
         found = discovery.search(

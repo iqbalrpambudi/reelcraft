@@ -50,7 +50,9 @@ def test_api_crud():
     assert created.status_code == 201
     pid = created.json()["id"]
 
-    assert client.get("/api/v1/projects").json()[0]["id"] == pid
+    [listed] = client.get("/api/v1/projects").json()
+    assert listed["id"] == pid
+    assert (listed["step"], listed["status"], listed["approved"]) == ("ingest", "pending", False)
     assert client.patch(f"/api/v1/projects/{pid}", json={"name": "Baru"}).json()["name"] == "Baru"
     assert client.post("/api/v1/projects", json={"name": ""}).status_code == 422
     assert client.delete(f"/api/v1/projects/{pid}").status_code == 204
@@ -75,3 +77,23 @@ def test_cli_crud():
     assert run(app, ["project", "delete", pid[:6], "-y"]).exit_code == 0
     missing = run(app, ["project", "show", pid[:6]])
     assert missing.exit_code == 1
+
+
+def test_list_says_where_each_pipeline_stands():
+    from reelcraft.pipeline import runner
+    from reelcraft.storage.models import Project, StepRun
+
+    with session_scope() as s:
+        failed, running, done = (Project(name=n) for n in ("f", "r", "d"))
+        s.add_all([failed, running, done])
+        s.flush()
+        for p in (failed, running, done):
+            for run in runner.ensure_runs(s, p.id):
+                run.status = "done"
+        s.get(StepRun, (failed.id, "voice")).status = "failed"
+        s.get(StepRun, (running.id, "tag")).status = "failed"  # a later rerun is under way
+        s.get(StepRun, (running.id, "edit")).status = "running"
+        ids = failed.id, running.id, done.id
+    with session_scope() as s:
+        where = {p.id: (p.step, p.status) for p in projects.list_all(s)}
+    assert [where[i] for i in ids] == [("voice", "failed"), ("edit", "running"), (None, "done")]

@@ -27,37 +27,33 @@ def _out(report: qc.Report | None) -> ReportOut | None:
     return ReportOut.model_validate(report, from_attributes=True) if report else None
 
 
-def _kind(session: Session, project_id: str) -> str:
-    project = session.get(Project, project_id)
-    if not project:
+def _exists(session: Session, project_id: str) -> None:
+    if not session.get(Project, project_id):
         raise NotFound(f"Project {project_id} tidak ditemukan")
-    return project.kind
 
 
 def reports(session: Session, project_id: str) -> dict[str, ReportOut | None]:
-    """The last report of every gate of the project's kind, None where the step has not been
-    checked yet."""
-    gates = qc.GATES[_kind(session, project_id)]
-    return {step: _out(qc.load(project_dir(project_id), step)) for step in gates}
+    """The last report of every gate, None where the step has not been checked yet."""
+    _exists(session, project_id)
+    return {step: _out(qc.load(project_dir(project_id), step)) for step in qc.GATES}
 
 
 def check(session: Session, project_id: str, step: str) -> ReportOut:
     """Check a step's current output again, e.g. after editing it by hand."""
-    kind = _kind(session, project_id)
-    if step not in qc.GATES[kind]:
-        raise ReelcraftError(f"Step {step} tidak punya QC. Pilihan: {', '.join(qc.GATES[kind])}")
+    _exists(session, project_id)
+    if step not in qc.GATES:
+        raise ReelcraftError(f"Step {step} tidak punya QC. Pilihan: {', '.join(qc.GATES)}")
     run = session.get(StepRun, (project_id, step))
     if not run or run.status != "done":
         raise ReelcraftError(f"Step {step} belum selesai")
-    report = qc.run(step, project_dir(project_id), kind=kind)
+    report = qc.run(step, project_dir(project_id))
     assert report is not None
     return ReportOut.model_validate(report, from_attributes=True)
 
 
 def fix_script(session: Session, project_id: str) -> ReportOut:
     """Auto-fix the script; Voice and later rerun if anything changed."""
-    if _kind(session, project_id) != "reel":
-        raise ReelcraftError("Perbaiki otomatis hanya untuk naskah reel; explainer lewat Revise")
+    _exists(session, project_id)
     runner.ensure_idle(session, project_id)
     report = qc.run("script", project_dir(project_id), fix=True)
     assert report is not None

@@ -1,6 +1,6 @@
 # 0009. Engine claude-video tinggal di repo reelcraft
 
-Tanggal: 2026-11-22. Status: diterima.
+Tanggal: 2026-11-22. Status: digantikan ADR 0020.
 
 ## Konteks
 

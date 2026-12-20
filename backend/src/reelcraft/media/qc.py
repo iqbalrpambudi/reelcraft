@@ -13,10 +13,10 @@ from reelcraft.media.tools import require
 RATE = 22_050
 MAX_GAP = 0.6  # seconds of silence between sentences that still sounds like one narrator
 LOUD = HEARD  # dBFS per 10 ms: anything above is heard (voice, SFX)
-SFX_OVER = 1.0  # dB an SFX may poke above the voice's loud parts
 CLICK = 0.2  # a sample this loud with silence just before and after it is a click (a blip)
 HUSH = -40.0  # dBFS of the 20 ms on each side of a click; inside speech it is never this quiet
 LUFS, LUFS_TOLERANCE = -14.0, 1.0
+SHORT_OFF = 3.0  # LU a 3 s stretch may sit off target before it is named as where the mix drifts
 
 
 Finding = tuple[str, str]  # stable check id, message
@@ -36,24 +36,6 @@ def _levels(media: Path) -> tuple[np.ndarray, np.ndarray]:
     step = round(RATE * FRAME)
     frames = a[: len(a) // step * step].reshape(-1, step)
     return a, 20 * np.log10(np.sqrt((frames**2).mean(axis=1)) + 1e-9)
-
-
-def loud_sfx(voice: list[Path], sfx: list[tuple[float, Path, float]]) -> list[Finding]:
-    """SFX (seconds, file, volume) louder than the narration `voice` clips, judged before the mix:
-    in the mix an SFX lands on a spoken word, so a stressed syllable passed for a loud SFX."""
-    heard = np.concatenate([_levels(clip)[1] for clip in voice]) if voice else np.zeros(0)
-    heard = heard[heard > LOUD]
-    if not heard.size:
-        return []
-    ref = np.percentile(heard, 95)
-    issues = []
-    for t, file, volume in sfx:
-        peak = _levels(file)[1].max(initial=-120) + 20 * np.log10(max(volume, 1e-6))
-        if peak > ref + SFX_OVER:
-            issues.append(
-                ("loud-sfx", f"SFX di {t:.1f} s {peak - ref:+.1f} dB di atas suara narator")
-            )
-    return issues
 
 
 def check(video: Path, speech: list[tuple[float, float]]) -> list[Finding]:
@@ -94,5 +76,26 @@ def check(video: Path, speech: list[tuple[float, float]]) -> list[Finding]:
     )
     found = re.findall(r"I:\s+(-?[\d.]+) LUFS", out.stderr)
     if found and abs(float(found[-1]) - LUFS) > LUFS_TOLERANCE:
-        issues.append(("loudness", f"loudness {found[-1]} LUFS (target {LUFS})"))
+        where = _drift(out.stderr)
+        issues.append(("loudness", f"loudness {found[-1]} LUFS (target {LUFS}){where}"))
     return issues
+
+
+def _drift(log: str) -> str:
+    """Where the short-term loudness (S, over 3 s, in ebur128's log) is far from target: the
+    seconds to listen to when the total is off. The first 3 s have no full window: skipped."""
+    rows = [(float(t), float(v)) for t, v in re.findall(r"t:\s*([\d.]+)\s.*?S:\s*(-?[\d.]+)", log)]
+    off = [(t, v) for t, v in rows if t >= 3 and v > -70 and abs(v - LUFS) > SHORT_OFF]
+    spans: list[list[float]] = []
+    for t, v in off:
+        if spans and t - spans[-1][1] <= 1:
+            spans[-1][1:] = [t, spans[-1][2] + v, spans[-1][3] + 1]
+        else:
+            spans.append([t, t, v, 1])
+    if not spans:
+        return ""
+    names = [
+        f"{a:.1f}-{b:.1f} s ({'terlalu keras' if total / n > LUFS else 'terlalu pelan'})"
+        for a, b, total, n in spans[:3]
+    ]
+    return "; menyimpang di " + ", ".join(names)

@@ -9,7 +9,6 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from reelcraft.core.errors import NotFound, ReelcraftError
-from reelcraft.media.discover import rights
 from reelcraft.media.download import is_url
 from reelcraft.pipeline import runner
 from reelcraft.storage.files import UPLOADS, project_dir
@@ -28,16 +27,9 @@ class MediaOut(BaseModel):
     height: int | None
     fps: float | None
     error: str | None
-    rights: str
-    license: str | None
     author: str | None
     created_at: datetime
     scene_count: int = 0
-
-
-class PermissionIn(BaseModel):
-    granted: bool  # the owner allowed this use, or the footage is the user's own
-    author: str | None = None  # named in the credits; kept as is when empty
 
 
 class SceneOut(BaseModel):
@@ -86,24 +78,6 @@ def upload(session: Session, project_id: str, filename: str, data: BinaryIO) -> 
     with dest.open("wb") as out:
         shutil.copyfileobj(data, out)
     return add(session, project_id, str(dest))
-
-
-def set_permission(
-    session: Session, project_id: str, media_id: str, data: PermissionIn
-) -> MediaOut:
-    """Record that the user may use this footage (or take that back, falling back to what its
-    site's licence allows)."""
-    media = session.get(Media, media_id)
-    if not media or media.project_id != project_id:
-        raise NotFound(f"Media {media_id} tidak ditemukan")
-    if data.author and data.author.strip():
-        media.author = data.author.strip()
-    if data.granted:
-        media.rights = "permission"
-    elif media.rights == "permission":
-        media.rights = rights(media.source, media.license)[0]
-    session.flush()
-    return MediaOut.model_validate(media)
 
 
 def list_for(session: Session, project_id: str) -> list[MediaOut]:

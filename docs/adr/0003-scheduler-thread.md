@@ -1,6 +1,6 @@
 # 0003. Scheduler: satu thread loop di `serve` (tanpa Huey / APScheduler)
 
-- Status: diterima
+- Status: digantikan ADR 0022
 - Tanggal: 2026-11-21
 
 ## Konteks

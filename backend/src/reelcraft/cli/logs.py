@@ -52,7 +52,7 @@ def logs(
         str | None, typer.Option(help="Hanya project ini (id atau awalannya).")
     ] = None,
 ) -> None:
-    """Log server dan CLI: step, upload, Autopilot, error."""
+    """Log server dan CLI: step, finder, error."""
     if level not in LEVELS:
         raise typer.BadParameter(f"Pilihan: {', '.join(LEVELS)}", param_hint="--level")
     path = log_file()

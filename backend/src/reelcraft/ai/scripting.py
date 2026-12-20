@@ -1,5 +1,6 @@
-"""Narration in two small jobs, as in cliper-pro: the model names one story inside the footage,
-code picks the shots, then the model writes one spoken line per shot in a fixed role."""
+"""Narration in two small jobs: the model names one story inside the footage, code picks the
+shots, then the model writes one sentence per picked shot in a fixed role. A sentence runs on
+over the cuts after its shot; the edit slots shots by speech timing."""
 
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent
@@ -7,25 +8,25 @@ from pydantic_ai.models import Model
 
 from reelcraft.ai.models import ai_errors
 
-# Narration styles from cliper-pro: only a short note, mostly what the opener looks like; the
-# story structure and rules below are shared, so every style keeps one format
+# Narration styles: only a short note, mostly what the opener looks like; the story structure and
+# rules below are shared, so every style keeps one format (measured on @fantasyy25 Shorts, ADR 0025)
 TEMPLATES: dict[str, str] = {
-    "auto": "Narator explainer yang tenang dan jelas, seperti channel fakta unik yang menjelaskan "
-    "proses sampai tuntas.\nPilih sendiri SATU pembuka yang paling cocok dengan isi gambar:\n"
-    "- 'Kenapa ... begitu ...?' kalau hasil akhirnya unik atau sangat disukai orang;\n"
-    "- 'Alih-alih ..., mereka justru ...' kalau caranya berbeda dari kebiasaan;\n"
-    "- 'Ini adalah cara ...' kalau prosesnya sendiri yang paling menarik.\n"
-    "Fokus pada satu bahan atau satu cara yang paling menarik di video, lalu jelaskan sampai "
-    "pembukanya terjawab.",
-    "kenapa": "Narator dokumenter yang tenang dan jelas.\nPembuka: pertanyaan 'Kenapa ...?' "
-    "tentang hal paling aneh di seluruh proses, sebaiknya dengan 'padahal ...' yang membuatnya "
-    "terdengar janggal.\nJawaban lengkapnya baru terasa di baris terakhir.",
-    "proses": "Narator dokumenter yang tenang dan jelas.\nPembuka: kalimat 'Ini adalah cara ...' "
-    "atau 'Ini adalah akhir dari perjalanan ...' yang langsung memberi tahu apa yang akan "
-    "ditonton.\nAkhiri dengan ke mana hasilnya pergi atau kenapa hasilnya bernilai.",
-    "fakta": "Narator dokumenter yang yakin dan lugas.\nPembuka: pernyataan yang terdengar "
+    "auto": "Narator fakta unik yang tenang, bercerita seolah kejadiannya sedang berlangsung.\n"
+    "Pilih sendiri SATU pembuka yang paling cocok dengan isi gambar:\n"
+    "- 'Banyak yang mengira ..., padahal sebenarnya ...' kalau ada salah kaprah;\n"
+    "- 'Kenapa ...?' tentang hal paling janggal, kalau hasilnya unik;\n"
+    "- menyebut yang terlihat lalu dibelokkan: 'Mereka sedang ... Mungkin kamu bertanya-tanya, "
+    "di mana ...?'.\n"
+    "Fokus pada satu benda atau satu cara, lalu jawab pembukanya.",
+    "kenapa": "Narator fakta unik yang tenang.\nPembuka: pertanyaan 'Kenapa ...?' tentang hal "
+    "paling janggal di seluruh proses, sebaiknya dengan 'padahal ...' atau 'bahkan ...' yang "
+    "membuatnya terdengar aneh.\nJawaban lengkapnya baru terasa di kalimat terakhir.",
+    "proses": "Narator fakta unik yang tenang.\nPembuka: sebut yang sedang dikerjakan, lalu "
+    "'Ini adalah cara ...' atau 'Ini adalah akhir dari perjalanan ...' yang memberi tahu apa yang "
+    "akan ditonton.\nAkhiri dengan ke mana hasilnya pergi atau kenapa hasilnya bernilai.",
+    "fakta": "Narator fakta unik yang yakin dan lugas.\nPembuka: pernyataan yang terdengar "
     "bertentangan, pola 'Untuk ..., mereka justru ...' atau 'Salah satu ... ternyata ...'.\n"
-    "Baris berikutnya menjelaskan kenapa cara itu masuk akal, lalu ikuti prosesnya.",
+    "Kalimat berikutnya menjelaskan kenapa cara itu masuk akal.",
     "bebas": "",  # instructions of the project are the whole style
 }
 
@@ -43,47 +44,54 @@ hook: nomor scene di dalam rentang itu yang paling memikat untuk detik pertama, 
 atau momen puncaknya. topic: subjek dan prosesnya dalam satu kalimat, hanya dari yang terlihat dan
 dari judul atau deskripsi sumber."""
 
-RULES = """FORMAT: video short explainer tentang SATU proses, sekitar {seconds} detik. Satu
-narator menceritakan satu cerita utuh: apa yang dikerjakan, untuk apa, bagaimana caranya, dan
-hasil akhirnya.
+RULES = """FORMAT: video short "proses" sekitar {seconds} detik, footage nyata dan satu narator.
+Narasi bukan teks pengganti gambar: narator bercerita kenapa benda atau cara ini ada, seolah
+kejadiannya sedang berlangsung di depan penonton, dan gambar menjadi buktinya.
 
-CARA MENULIS: isi `core` dengan satu kalimat: apa yang dikerjakan di video, tujuannya, dan hasil
-akhirnya (tidak dibacakan). Lalu `lines`: tepat {n} kalimat, kalimat ke-k untuk GAMBAR ke-k.
+CARA MENULIS: isi `core` dengan satu kalimat inti: apa yang dikerjakan dan kenapa (tidak
+dibacakan). Lalu `lines`: tepat {n} kalimat. Kalimat ke-k mulai dibacakan di GAMBAR ke-k dan boleh
+terus berjalan melewati beberapa potongan sesudahnya.
 
 PERAN BARIS (tertulis di ujung tiap gambar):
-- PEMBUKA: sesuai GAYA, tentang hal paling unik dari judul atau seluruh proses, bukan isi satu
-  gambar. Satu pertanyaan atau pernyataan yang membuat penasaran; inilah kalimat pertama yang
-  didengar, jadi berdiri sendiri dan menyebut subjeknya.
-- APA & KENAPA: sebut nama benda atau kegiatannya dan alasan kenapa ini dilakukan.
-- TAHAP: tahap yang terjadi di gambar itu + alasannya (agar, supaya, karena, sehingga).
-  Sambungkan dengan kata seperti setelah itu, lalu, sebelum, sekaligus, bedanya, artinya, tapi
-  jangan di setiap baris.
-- TANTANGAN: "Namun, ..." masalah atau risiko di tahap gambar itu, lalu cara mereka mengatasinya.
-- HASIL: hasil dari prosesnya.
-- PENUTUP: menjawab pembuka. Rangkum caranya dalam satu kalimat (misalnya tiga bagian: A untuk
-  ..., B untuk ..., dan C untuk ...) atau beri julukan yang mudah diingat.
+- HOOK: kalimat pertama yang didengar, berdiri sendiri dan menyebut subjeknya. Salah kaprah
+  ("Banyak yang mengira ..., padahal ..."), pertanyaan janggal, atau yang terlihat lalu dibelokkan.
+- JAWABAN: sebut benda atau cara yang sebenarnya dalam satu kalimat ("Ini adalah ...").
+- LATAR: kenapa ini diperlukan: masalah yang dihadapi, dari pengetahuan umum yang pasti benar.
+- CARA: bagaimana masalah itu diatasi, satu tahap per kalimat, dengan sebab (agar, supaya, karena,
+  sehingga). Sambungkan dengan lalu, setelah itu, sebelum, bahkan, tapi jangan di setiap kalimat.
+- PENUTUP: taruhan atau manfaat akhir yang membuat ceritanya terasa selesai.
 
 ATURAN:
-1. Kalimat ke-k diucapkan saat GAMBAR ke-k tampil dan menjalankan PERAN gambar ke-k. Tepat {n}
-   kalimat: jangan menambah, menggabung, atau menggeser. Ceritakan sebagai lanjutan cerita,
-   jangan mendeskripsikan gambarnya (cuaca, warna, sudut kamera seperti 'dari udara').
-2. Satu baris = satu kalimat, {lo}-{hi} kata.
-3. Bahasa Indonesia lisan yang rapi dan konsisten, sudut pandang orang ketiga (mereka, petani,
-   pekerja). Nada informatif. Jangan campur slang (gak, nggak, bikin, bener-bener).
-4. Jelaskan, jangan memuji: tiap baris menjawab bagaimana alat atau langkah itu bekerja dan
-   kenapa. Hindari kata lebay (monster, gila, mustahil, canggih, dalam sekejap, tanpa sisa).
-5. Sebut nama bahan dan alat seperti di daftar gambar. Alasan boleh dari pengetahuan umum yang
-   pasti benar, tapi jangan mengarang angka pasti (ton, kilogram, detik, menit), tempat, nama
-   orang, atau nama hidangan yang tidak disebut sumber. Tanpa klaim kesehatan.
-6. Hanya kata yang diucapkan narator: tanpa judul, tanda kurung, emoji, ajakan subscribe,
+1. Tepat {n} kalimat, urut sesuai peran: jangan menambah, menggabung, atau menggeser.
+2. Ceritakan sebagai kebiasaan ("mereka menggali", "petani sengaja menanam"), bukan tontonan
+   ("terlihat seorang pria menggali"). Jangan mendeskripsikan gambar (cuaca, warna, sudut kamera).
+   Hanya HOOK yang boleh menyebut yang terlihat, dan harus langsung dibelokkan.
+3. Satu kalimat utuh {lo}-{hi} kata, boleh memakai koma dan kata sambung. Jangan dipotong jadi
+   kalimat pendek-pendek: narator bicara tenang, bukan memberi aba-aba.
+4. Bahasa Indonesia lisan yang rapi, sudut pandang orang ketiga (mereka, petani, warga). Kata
+   'kamu' boleh satu kali, hanya di HOOK. Jangan campur slang (gak, nggak, bikin, bener-bener).
+5. Jelaskan, jangan memuji. Hindari kata lebay (monster, gila, mustahil, canggih, dalam sekejap).
+6. Alasan dan latar boleh dari pengetahuan umum yang pasti benar (sifat bahan, cara kerja), tapi
+   jangan mengarang angka pasti (ton, kilogram, detik, menit), tempat, nama orang, merek, atau
+   nama hidangan yang tidak ada di sumber atau gambar. Lebih baik bicara umum ("banyak warga",
+   "beberapa menit") daripada spesifik yang tidak terbukti. Tanpa klaim kesehatan.
+7. Hanya kata yang diucapkan narator: tanpa judul, tanda kurung, emoji, ajakan subscribe,
    pertanyaan ke penonton (menurut kalian...), atau kata 'scene', 'kamera', 'gambar', 'video
    ini', 'di layar'."""
 
 EXAMPLE = """Contoh bentuk saja (topik lain, jangan disalin):
-core: pekerja memukul daging ikan berulang kali supaya menjadi bakso kenyal untuk dijual.
-1. Kenapa daging ikan ini dipukul berkali-kali sebelum dimasak?
-2. Ini cara membuat bakso ikan yang kenyal tanpa bahan tambahan.
-3. Daging ikan lebih dulu dipisahkan dari kulit dan tulangnya agar adonannya halus."""
+core: petani menaungi kebun teh dengan kain sebelum panen supaya daunnya lebih manis untuk bubuk.
+1. Banyak yang mengira kebun teh ini ditutup kain hitam untuk melindunginya dari panas, \
+padahal alasannya justru sebaliknya.
+2. Ini adalah cara petani Jepang membuat teh untuk bubuk matcha.
+3. Daun teh yang terkena matahari penuh terasa sepat, sedangkan daun yang kekurangan cahaya \
+menyimpan lebih banyak klorofil dan rasa manis alami.
+4. Karena itu beberapa minggu sebelum panen, petani memasang kain penaung di atas barisan \
+tanaman, lalu membiarkan pucuk mudanya tumbuh di bawahnya.
+5. Hanya pucuk paling muda yang dipetik, kemudian dikukus dan dikeringkan sebelum digiling \
+sampai halus.
+6. Hasilnya bubuk hijau pekat dengan rasa yang lembut, dan itulah alasan kebun ini rela \
+digelapkan."""
 
 
 class Story(BaseModel):
@@ -118,17 +126,12 @@ async def story(
 
 
 def role(k: int, n: int) -> str:
-    """Story beat of line k (1-based) of n; a fixed challenge line, since asking for a twist
-    "somewhere" made models add a line and shift every shot after it."""
+    """Story beat of sentence k (1-based) of n: hook, answer, background, how, closing."""
     if k == 1:
-        return "PEMBUKA"
+        return "HOOK"
     if k == n:
         return "PENUTUP"
-    if k == 2:
-        return "APA & KENAPA"
-    if k == n - 1:
-        return "HASIL"
-    return "TANTANGAN" if n >= 7 and k == round(n * 0.6) else "TAHAP"
+    return {2: "JAWABAN", 3: "LATAR"}.get(k, "CARA")
 
 
 async def write(
@@ -148,17 +151,16 @@ async def write(
     style = "\n".join(t for t in (preset, instructions or "") if t)
     lines = []
     for k, (t, desc) in enumerate(shots, 1):
-        beat = role(k, n)
-        # Only steps show their picture: on the opener it made models narrate shot 1 on line 3
-        shown = desc[:160] if beat in ("TAHAP", "TANTANGAN", "HASIL") else "-"
-        lines.append(f"{k}. [{_ts(t)}] {shown} -> {beat}")
+        lines.append(f"{k}. [{_ts(t)}] {desc[:160]} -> {role(k, n)}")
     prompt = (
         f"Topik: {topic}\n{source}\n"
-        f"DAFTAR GAMBAR (gambar 1 = pembuka paling menarik, sisanya urut waktu dari awal sampai "
-        f"akhir proses):\n" + "\n".join(lines) + f"\n\n{EXAMPLE}\n\nTulis core lalu {n} kalimat."
+        f"DAFTAR GAMBAR (gambar 1 = hook paling menarik, sisanya urut waktu dari awal sampai "
+        f"akhir proses; satu kalimat dimulai di tiap gambar):\n"
+        + "\n".join(lines)
+        + f"\n\n{EXAMPLE}\n\nTulis core lalu {n} kalimat."
     )
     rules = RULES.format(
-        seconds=seconds, n=n, lo=max(5, round(per_line * 0.8)), hi=round(per_line * 1.2)
+        seconds=seconds, n=n, lo=max(5, round(per_line * 0.8)), hi=round(per_line * 1.3)
     )
     agent = Agent(
         model,

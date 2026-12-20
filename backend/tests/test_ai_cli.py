@@ -5,10 +5,11 @@ import sys
 from pathlib import Path
 
 import pytest
+from pydantic import BaseModel
 from pydantic_ai import Agent
 
-from reelcraft.ai import cli, ideas, tagging
-from reelcraft.ai.models import ProviderUnavailable, QuotaExceeded, build
+from reelcraft.ai import cli, tagging
+from reelcraft.ai.models import ProviderUnavailable, QuotaExceeded, ai_errors, build
 from reelcraft.storage.db import session_scope
 
 # Stand-ins for `claude` and `agy` print mode: they log how they were called and answer in each
@@ -69,13 +70,25 @@ def fake_clis(tmp_path, monkeypatch) -> Path:
     return log
 
 
+class Idea(BaseModel):
+    title: str
+    topic: str
+    query: str
+
+
+def _suggest(model) -> Idea:
+    """A structured answer through the same error mapping the app's agents use."""
+    with ai_errors():
+        return Agent(model, output_type=Idea, retries=2).run_sync("Ide video").output
+
+
 def _call(log: Path) -> dict:
     return json.loads(log.read_text())
 
 
 @pytest.mark.parametrize("provider", ["claude-code", "antigravity"])
 def test_structured_output_without_tools_outside_the_repo(fake_clis, provider):
-    idea = asyncio.run(ideas.suggest(cli.model(provider, "m"), "kucing", []))
+    idea = _suggest(cli.model(provider, "m"))
     assert (idea.title, idea.query) == ("Judul", "cat")
     call = _call(fake_clis)
     assert not Path(call["cwd"]).is_relative_to(Path.cwd())  # a temp dir, gone afterwards
@@ -104,10 +117,10 @@ def test_images_go_as_files_the_cli_may_only_view(fake_clis, provider):
 def test_failures_map_to_retryable_or_quota_errors(fake_clis, provider, monkeypatch):
     monkeypatch.setenv("FAKE_MODE", "quota")
     with pytest.raises(QuotaExceeded):
-        asyncio.run(ideas.suggest(cli.model(provider, "m"), "x", []))
+        _suggest(cli.model(provider, "m"))
     monkeypatch.setenv("FAKE_MODE", "crash")
     with pytest.raises(Exception, match="boom") as e:
-        asyncio.run(ideas.suggest(cli.model(provider, "m"), "x", []))
+        _suggest(cli.model(provider, "m"))
     assert not isinstance(e.value, ProviderUnavailable | QuotaExceeded)
 
 

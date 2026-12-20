@@ -1,6 +1,0 @@
-projects/rc-*/
-public/projects/
-out/
-__pycache__/
-*.pyc
-.claude/

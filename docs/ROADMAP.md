@@ -97,3 +97,9 @@ Disusun dari [PRODUCT.md](PRODUCT.md): satu channel, kualitas konsisten, Autopil
 ### v1.4 Standar kualitas sebagai QC
 - [x] Standar kualitas di PRODUCT.md sebagai pemeriksaan QC untuk kedua format (ADR 0015)
 - [x] QC explainer tampil di laporan yang sama dengan reel: gate `stills` (narasi storyboard) dan `render` (file + dengar)
+
+### v1.5 Fokus reel proses (ADR 0020)
+- [x] Explainer, engine Remotion/Anicraft, tema dan gate stills dibuang
+- [x] Posting otomatis YouTube/Facebook dibuang; approve = siap diunduh
+- [x] Gate hak footage dan kolom `rights`/`license` dibuang; pencarian Pexels/Pixabay dibuang
+- [x] Footage finder: sumber Bilibili/TikTok, kandidat ditandai sekali, pencarian maju terus (ADR 0021)

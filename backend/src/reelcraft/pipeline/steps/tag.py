@@ -3,7 +3,7 @@ from itertools import batched
 
 from sqlalchemy import select
 
-from reelcraft.ai.models import RETRY_WAITS, ProviderUnavailable, configured_model
+from reelcraft.ai.models import RETRY_WAITS, ProviderUnavailable, vision_model
 from reelcraft.ai.tagging import describe
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.pipeline.context import StepContext
@@ -30,7 +30,7 @@ def run(ctx: StepContext) -> None:
     todo = [sc for sc in scenes if sc.description is None and sc.thumbnail]
     if not todo:
         return
-    model = configured_model()
+    model = vision_model()
     failed = asyncio.run(_tag_all(ctx, model, todo))
     if failed:
         n, error = failed

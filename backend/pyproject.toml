@@ -75,7 +75,7 @@ layers = [
     "reelcraft.api",
     "reelcraft.services",
     "reelcraft.pipeline",
-    "reelcraft.ai | reelcraft.publish",
+    "reelcraft.ai",
     "reelcraft.storage | reelcraft.media",
     "reelcraft.core",
 ]

@@ -1,75 +1,19 @@
 // Reel segments from script to timeline: the narration, its voice, and the clips under it.
 import { useEffect, useRef, useState } from 'react'
-import {
-  api,
-  errorMessage,
-  fileUrl,
-  type Project,
-  type Scene,
-  type StepRun,
-  type Timeline,
-  type FramingIn,
-} from './api/client'
-import { formatTime } from './labels'
-import { Empty } from './ui'
-
-type VoiceSegment = { text: string; start: number; end: number }
-
-export function VoicePanel({ projectId, run }: { projectId: string; run: StepRun }) {
-  const [segments, setSegments] = useState<VoiceSegment[]>([])
-  const audio = useRef<HTMLAudioElement>(null)
-  const version = run.status === 'done' ? run.finished_at : null
-
-  useEffect(() => {
-    if (!version) return
-    fetch(`${fileUrl(projectId, 'voice.json')}?v=${version}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setSegments(data?.segments ?? []))
-  }, [projectId, version])
-
-  if (!version) return <Empty>Narration appears once this step is done.</Empty>
-  const seek = (t: number) => {
-    if (!audio.current) return
-    audio.current.currentTime = t
-    void audio.current.play()
-  }
-  return (
-    <div className="space-y-4">
-      <audio
-        ref={audio}
-        controls
-        className="w-full"
-        src={`${fileUrl(projectId, 'voice.wav')}?v=${version}`}
-        aria-label="Narration"
-      />
-      <ol className="list rounded-box border border-base-300">
-        {segments.map((seg, i) => (
-          <li key={i} className="list-row items-baseline">
-            <button
-              type="button"
-              className="btn btn-ghost btn-xs font-mono"
-              onClick={() => seek(seg.start)}
-            >
-              {formatTime(seg.start)}
-            </button>
-            <span className="list-col-grow">{seg.text}</span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  )
-}
+import { api, errorMessage, type Project } from './api/client'
 
 export function ScriptPanel({
   project,
   onProject,
   reloads,
   disabled,
+  onDirty,
 }: {
   project: Project
   onProject: (p: Project) => void
   reloads: number
   disabled: boolean
+  onDirty: (dirty: boolean) => void
 }) {
   const [templates, setTemplates] = useState<Record<string, string>>({})
   const [brief, setBrief] = useState({
@@ -102,6 +46,17 @@ export function ScriptPanel({
     })
   }, [project.id, reloads])
 
+  const dirty =
+    text !== savedText ||
+    brief.topic !== (project.topic ?? '') ||
+    brief.template !== project.template ||
+    brief.instructions !== (project.instructions ?? '') ||
+    brief.music !== (project.music ?? '')
+  useEffect(() => {
+    onDirty(dirty)
+    return () => onDirty(false) // unmounting drops the draft
+  }, [dirty, onDirty])
+
   const saveBrief = async (e: React.FormEvent) => {
     e.preventDefault()
     const { data, error } = await api.PATCH('/api/v1/projects/{project_id}', {
@@ -122,7 +77,7 @@ export function ScriptPanel({
       setText(saved.current)
       setSavedText(saved.current)
     }
-    setStatus(error ? errorMessage(error) : 'Script saved. Run again to generate the voice.')
+    setStatus(error ? errorMessage(error) : 'Script saved.')
   }
 
   return (
@@ -232,191 +187,6 @@ export function ScriptPanel({
           </p>
         )}
       </div>
-    </section>
-  )
-}
-
-const FOCUS_LABEL = { '': 'Auto', person: 'Person', process: 'Process', both: 'Both' }
-const POSITION_LABEL = { '': 'Auto', left: 'Left', center: 'Center', right: 'Right', full: 'Whole' }
-
-export function TimelinePanel({
-  projectId,
-  scenes,
-  reloads,
-  disabled,
-  onSaved,
-}: {
-  projectId: string
-  scenes: Scene[]
-  reloads: number
-  disabled: boolean
-  onSaved: () => void
-}) {
-  const [timeline, setTimeline] = useState<Timeline | null>(null)
-  const [order, setOrder] = useState<number[]>([])
-  const [status, setStatus] = useState('')
-  const [unsure, setUnsure] = useState<number[]>([])
-
-  useEffect(() => {
-    const path = { project_id: projectId }
-    api.GET('/api/v1/projects/{project_id}/timeline', { params: { path } }).then(({ data }) => {
-      setTimeline(data ?? null)
-      setOrder(data ? data.clips.map((_, i) => i) : [])
-    })
-    // Clips the last render's QC flagged as an uncertain crop
-    api.GET('/api/v1/projects/{project_id}/qc', { params: { path } }).then(({ data }) => {
-      const issues = data?.render?.issues ?? []
-      setUnsure(issues.filter((i) => i.check === 'unsure-crop').map((i) => i.clip ?? -1))
-    })
-  }, [projectId, reloads])
-
-  if (!timeline || timeline.clips.length === 0) return null
-  const thumbs = Object.fromEntries(scenes.map((sc) => [sc.id, sc.thumbnail]))
-  const changed = order.some((clip, i) => clip !== i)
-
-  const move = (i: number, by: number) => {
-    const next = [...order]
-    ;[next[i], next[i + by]] = [next[i + by], next[i]]
-    setOrder(next)
-  }
-
-  const save = async () => {
-    const { data, error } = await api.PUT('/api/v1/projects/{project_id}/timeline', {
-      params: { path: { project_id: projectId } },
-      body: { order },
-    })
-    if (data) {
-      setTimeline(data)
-      setOrder(data.clips.map((_, i) => i))
-      onSaved()
-    }
-    setStatus(error ? errorMessage(error) : 'Order saved. Run preview to see it.')
-  }
-
-  const setFraming = async (i: number, body: FramingIn) => {
-    const { data, error } = await api.PATCH('/api/v1/projects/{project_id}/timeline/clips/{index}', {
-      params: { path: { project_id: projectId, index: i } },
-      body,
-    })
-    if (data) {
-      setTimeline(data)
-      setUnsure(unsure.filter((n) => n !== i))
-      onSaved()
-    }
-    setStatus(error ? errorMessage(error) : 'Crop saved. Run preview to see it.')
-  }
-
-  return (
-    <section aria-labelledby="timeline-title" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="timeline-title" className="font-semibold">
-          Timeline ({timeline.clips.length} clips)
-        </h3>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={save}
-          disabled={disabled || !changed}
-        >
-          Save order
-        </button>
-      </div>
-      <p className="text-sm text-base-content/60">
-        Narration stays in place; up/down swaps the footage shown. Focus and Crop correct the
-        automatic vertical crop of a clip.
-      </p>
-      {status && (
-        <p role="status" className="text-sm">
-          {status}
-        </p>
-      )}
-      <ol className="list rounded-box border border-base-300">
-        {order.map((clipIndex, i) => {
-          const slot = timeline.clips[i]
-          const footage = timeline.clips[clipIndex]
-          const thumb = thumbs[footage.scene_id]
-          return (
-            <li key={clipIndex} className="list-row items-center">
-              {thumb ? (
-                <img
-                  src={fileUrl(projectId, thumb)}
-                  alt=""
-                  className="aspect-video w-24 rounded-field object-cover"
-                />
-              ) : (
-                <span className="w-24" />
-              )}
-              <div className="list-col-grow min-w-0">
-                <div className="text-xs text-base-content/60">
-                  {formatTime(slot.start)}–{formatTime(slot.end)}
-                </div>
-                <div className="text-sm">{slot.text}</div>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <select
-                    className="select select-xs w-auto"
-                    aria-label={`Focus of clip ${i + 1}`}
-                    value={footage.focus ?? ''}
-                    disabled={disabled || changed}
-                    onChange={(e) =>
-                      setFraming(i, {
-                        focus: (e.target.value || null) as FramingIn['focus'],
-                        position: footage.position,
-                      })
-                    }
-                  >
-                    {Object.entries(FOCUS_LABEL).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        Focus: {label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="select select-xs w-auto"
-                    aria-label={`Crop of clip ${i + 1}`}
-                    value={footage.position ?? ''}
-                    disabled={disabled || changed}
-                    onChange={(e) =>
-                      setFraming(i, {
-                        focus: footage.focus,
-                        position: (e.target.value || null) as FramingIn['position'],
-                      })
-                    }
-                  >
-                    {Object.entries(POSITION_LABEL).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        Crop: {label}
-                      </option>
-                    ))}
-                  </select>
-                  {unsure.includes(i) && (
-                    <span className="badge badge-warning badge-sm">Check crop</span>
-                  )}
-                </div>
-              </div>
-              <div className="join">
-                <button
-                  type="button"
-                  className="btn btn-sm join-item"
-                  onClick={() => move(i, -1)}
-                  disabled={disabled || i === 0}
-                  aria-label={`Move clip ${i + 1} up`}
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm join-item"
-                  onClick={() => move(i, 1)}
-                  disabled={disabled || i === order.length - 1}
-                  aria-label={`Move clip ${i + 1} down`}
-                >
-                  ↓
-                </button>
-              </div>
-            </li>
-          )
-        })}
-      </ol>
     </section>
   )
 }

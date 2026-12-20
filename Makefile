@@ -1,12 +1,11 @@
-.PHONY: setup dev start dev-api dev-web test lint format web-build build api-types migration
+.PHONY: feat fix refactor docs chore ship setup dev start dev-api dev-web test lint format web-build build api-types migration
 
-# Python lives in backend/, the dashboard in frontend/, render engines in engines/
+# Python lives in backend/, the dashboard in frontend/
 B := cd backend &&
 
 setup:  ## Install deps and git hooks, build the dashboard, check the tools
 	$(B) uv sync
 	cd frontend && npm ci
-	cd engines/remotion && pnpm install --frozen-lockfile
 	$(B) uv run pre-commit install
 	$(MAKE) web-build
 	$(B) uv run reelcraft doctor
@@ -27,8 +26,8 @@ test:
 	$(B) uv run pytest
 
 lint:
-	$(B) uv run ruff check . ../engines/anicraft
-	$(B) uv run ruff format --check . ../engines/anicraft
+	$(B) uv run ruff check .
+	$(B) uv run ruff format --check .
 	$(B) uv run basedpyright
 	$(B) uv run lint-imports
 	@# models and migrations must agree; checked against a throwaway database
@@ -38,11 +37,10 @@ lint:
 	  (diff -q frontend/.schema-check.d.ts frontend/src/api/schema.d.ts >/dev/null; rc=$$?; rm -f frontend/.schema-check.d.ts; \
 	   [ $$rc -eq 0 ] || { echo "frontend/src/api/schema.d.ts is stale: run make api-types"; exit 1; })
 	cd frontend && npm run lint && npm run typecheck
-	cd engines/remotion && pnpm -s typecheck
 
 format:
-	$(B) uv run ruff check --fix . ../engines/anicraft
-	$(B) uv run ruff format . ../engines/anicraft
+	$(B) uv run ruff check --fix .
+	$(B) uv run ruff format .
 
 web-build:
 	cd frontend && npm run build
@@ -61,3 +59,10 @@ migration:  ## New migration from model changes: make migration m="add scenes"
 	$(B) REELCRAFT_DATA_DIR=$$(mktemp -d) sh -c 'uv run alembic upgrade head && uv run alembic revision --autogenerate -m "$(m)"'
 	$(B) uv run ruff check --fix -q src/reelcraft/storage/migrations
 	$(B) uv run ruff format -q src/reelcraft/storage/migrations
+
+# Branch + version flow (scripts/flow.py): `make feat n=pipeline-runner`, then `make ship`
+feat fix refactor docs chore:  ## New branch from main: make feat n=<kebab-name>
+	@python3 scripts/flow.py start $@ $(n)
+
+ship:  ## lint + test, squash merge into main, bump version, tag: make ship [m="feat(x): ..."] [major=1]
+	@python3 scripts/flow.py ship $(if $(m),-m "$(m)") $(if $(major),--major)

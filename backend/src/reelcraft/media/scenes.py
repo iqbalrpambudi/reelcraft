@@ -13,14 +13,23 @@ class Span:
 
 
 def detect(path: Path, on_progress: Callable[[int], None]) -> list[Span]:
-    """Shot boundaries by content change; a video without cuts is one scene."""
+    """Shot boundaries; a video without cuts is one scene.
+
+    Two detectors, their cuts merged. ContentDetector catches hard cuts to a different picture
+    (absolute change). AdaptiveDetector catches a spike against its neighbouring frames, which is
+    what a jump cut inside one setting is: same background, a score far below ContentDetector's
+    threshold yet ~5x the frames around it. Either alone misses cuts (jump cuts, or cuts amid
+    fast motion); a missed cut puts another shot inside a scene (bleed), a spurious one only
+    makes a scene shorter, so the union is the safe side.
+    """
     # Imported here: scenedetect loads OpenCV and PyAV, whose bundled libavdevice copies make
     # macOS print a duplicate-class warning on every CLI command otherwise
-    from scenedetect import ContentDetector, SceneManager, open_video
+    from scenedetect import AdaptiveDetector, ContentDetector, SceneManager, open_video
 
     video = open_video(str(path))
     manager = SceneManager()
     manager.add_detector(ContentDetector())
+    manager.add_detector(AdaptiveDetector(adaptive_threshold=3.0, min_content_val=12))
     total = video.duration.frame_num if video.duration else 0
     chunk = max(total // PROGRESS_CHUNKS, 1)
     # Detect in chunks only to report progress; the manager keeps state across calls

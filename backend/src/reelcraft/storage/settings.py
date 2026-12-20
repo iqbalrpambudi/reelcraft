@@ -19,164 +19,250 @@ class Spec:
     default: str | None = None
     help: str = ""
     group: str = ""
+    section: str = ""  # heading inside the tab, when it has several parts
+    # How the dashboard edits it: text, slider (min..max, unit), color, choice (only `options`),
+    # combo (`options` suggested, anything allowed), background (a choice or a colour)
+    kind: str = "text"
+    options: tuple[str, ...] = ()
+    min: int = 0
+    max: int = 100
+    unit: str = ""
 
+
+DEFAULT_MODEL = "claude-code:sonnet"
+VOICES = (  # Gemini prebuilt voices
+    "Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe",
+    "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", "Algenib",
+    "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux", "Pulcherrima",
+    "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat",
+)  # fmt: skip
+FONTS = ("Plus Jakarta Sans", "Montserrat", "Oswald", "Arial")  # the first three ship with the app
 
 # Grouped as the settings page shows them
 _GROUPS: dict[str, list[Spec]] = {
     "AI": [
         Spec(
+            "ninerouter_base_url",
+            "Base URL",
+            section="9router",
+            default="http://localhost:20128/v1",
+            help="Local 9router gateway (OpenAI-compatible); its models are listed in the pickers.",
+        ),
+        Spec(
+            "ninerouter_api_key",
+            "API key",
+            secret=True,
+            section="9router",
+            help="Only if 9router asks.",
+        ),
+        Spec(
+            "llm_model",
+            "Model",
+            section="LLM",
+            default=DEFAULT_MODEL,
+            help="Writes the story and script and directs the video. Format provider:model; "
+            "provider = 9router, claude-code or antigravity.",
+        ),
+        Spec(
+            "vision_model",
+            "Model",
+            section="Visual tagger",
+            default=DEFAULT_MODEL,
+            help="Looks at scene frames to describe, tag and crop them; needs a model with vision. "
+            "Same providers as the LLM.",
+        ),
+    ],
+    "Voice": [
+        Spec(
             "gemini_api_key",
             "Gemini API key",
             secret=True,
+            section="Gemini TTS",
             help="Create one at aistudio.google.com/apikey",
         ),
-        Spec("openai_api_key", "OpenAI-compatible API key", secret=True),
-        Spec(
-            "openai_base_url",
-            "OpenAI-compatible base URL",
-            help="Leave empty for api.openai.com; set it for OpenRouter, Ollama, LM Studio, etc.",
-        ),
-        Spec(
-            "ai_model",
-            "AI model",
-            default="google:gemini-flash-latest",
-            help="Format provider:model; provider = google, openai, claude-code or antigravity "
-            "(the last two use your installed CLI's subscription). One model for every task, "
-            "reel and explainer alike: scripts, ideas, scene descriptions, crops, and explainer "
-            "storyboards (those need claude-code or antigravity: they edit files).",
-        ),
-    ],
-    "Voice & subtitles": [
         Spec(
             "tts_model",
             "Voice model (TTS)",
+            section="Gemini TTS",
             default="google:gemini-3.8-flash-tts",
             help="Format provider:model. Provider is google (the CLIs cannot speak).",
         ),
         Spec(
             "tts_voice",
             "TTS voice",
+            kind="combo",
+            options=VOICES,
+            section="Gemini TTS",
             default="Kore",
             help="Gemini voice name, e.g. Kore, Puck, Charon, Aoede.",
         ),
+    ],
+    "Subtitles": [
         Spec(
             "whisper_model",
             "faster-whisper model",
+            kind="choice",
+            options=("tiny", "base", "small", "medium", "large-v3"),
+            section="Timing",
             default="small",
-            help="For word timestamps: tiny, base, small, medium, large-v3. Downloaded once.",
+            help="Times each word. Bigger is more accurate and slower; downloaded once.",
         ),
-        Spec("subtitle_font", "Subtitle font", default="Arial", help="An installed font."),
+        Spec(
+            "subtitle_font",
+            "Subtitle font",
+            kind="combo",
+            options=FONTS,
+            section="Style",
+            default="Arial",
+            help="Bundled: Plus Jakarta Sans, Montserrat, Oswald; or any installed font.",
+        ),
+        Spec(
+            "subtitle_size",
+            "Subtitle size",
+            kind="slider",
+            min=10,
+            max=200,
+            unit="px",
+            section="Style",
+            default="64",
+            help="On the 1080x1920 frame.",
+        ),
+        Spec(
+            "subtitle_text_color",
+            "Text color",
+            kind="color",
+            section="Style",
+            default="#FFFFFF",
+            help="Color of the letters.",
+        ),
+        Spec(
+            "subtitle_position",
+            "Vertical position",
+            kind="slider",
+            min=10,
+            max=95,
+            unit="%",
+            section="Style",
+            default="75",
+            help="Where the bottom of the subtitle sits, from the top of the frame. Shorts and "
+            "Reels cover the bottom quarter with their buttons.",
+        ),
+        Spec(
+            "subtitle_outline",
+            "Outline",
+            kind="slider",
+            min=0,
+            max=20,
+            unit="px",
+            section="Style",
+            default="3",
+            help="Edge around the letters; 0 for none.",
+        ),
+        Spec(
+            "subtitle_opacity",
+            "Opacity",
+            kind="slider",
+            min=0,
+            max=100,
+            unit="%",
+            section="Style",
+            default="100",
+            help="100 is solid.",
+        ),
         Spec(
             "subtitle_words",
             "Subtitle words",
+            kind="choice",
+            options=("1", "2", "3"),
+            section="Style",
             default="1",
-            help="Words on screen at once: 1 (white, like popular Shorts), 2 or 3.",
+            help="Words on screen at once. 1 stays in the text color, like popular Shorts.",
         ),
         Spec(
             "subtitle_color",
             "Active word color",
+            kind="color",
+            section="Style",
             default="#FFE600",
-            help="Color of the word being spoken when 2-3 words show, #RRGGBB.",
+            help="Color of the word being spoken when 2 or 3 words show.",
         ),
     ],
     "Branding": [
         Spec(
             "watermark",
             "Watermark",
-            help="Text that hops between the top corners and the centre. Leave empty for none.",
+            section="Watermark",
+            help="Text laid over the whole video. Leave empty for none.",
+        ),
+        Spec(
+            "watermark_position",
+            "Position",
+            kind="choice",
+            options=("hop", "top-left", "top-center", "top-right", "center"),
+            section="Watermark",
+            default="hop",
+            help="hop moves it between top-left, top-right and center every 5 seconds, so it "
+            "is hard to crop out.",
+        ),
+        Spec(
+            "watermark_font",
+            "Font",
+            kind="combo",
+            options=FONTS,
+            section="Watermark",
+            default="Arial",
+            help="Bundled: Plus Jakarta Sans, Montserrat, Oswald; or any installed font.",
+        ),
+        Spec(
+            "watermark_size",
+            "Size",
+            kind="slider",
+            min=10,
+            max=200,
+            unit="px",
+            section="Watermark",
+            default="40",
+            help="On the 1080x1920 frame.",
+        ),
+        Spec(
+            "watermark_outline",
+            "Outline",
+            kind="slider",
+            min=0,
+            max=20,
+            unit="px",
+            section="Watermark",
+            default="2",
+            help="Edge around the letters; 0 for none.",
+        ),
+        Spec(
+            "watermark_opacity",
+            "Opacity",
+            kind="slider",
+            min=0,
+            max=100,
+            unit="%",
+            section="Watermark",
+            default="85",
+            help="100 is solid.",
         ),
         Spec(
             "subscribe_name",
-            "Subscribe popup",
-            help="Channel name on a subscribe button shown near the end. Leave empty for none.",
-        ),
-    ],
-    "Publishing": [
-        Spec(
-            "youtube_client_id",
-            "YouTube OAuth client ID",
-            help="Google Cloud > Credentials > OAuth client (Web). Redirect URI: see above.",
-        ),
-        Spec("youtube_client_secret", "YouTube OAuth client secret", secret=True),
-        Spec(
-            "facebook_app_id",
-            "Facebook App ID",
-            help="developers.facebook.com, Facebook Login product. Redirect URI: see above.",
-        ),
-        Spec("facebook_app_secret", "Facebook App secret", secret=True),
-    ],
-    "Channel": [
-        Spec(
-            "autopilot",
-            "Autopilot",
-            default="off",
-            help="on: makes videos at production times and posts them to slots. off: disabled.",
-        ),
-        Spec(
-            "autopilot_production",
-            "Production times",
-            default="12:00,18:00",
-            help="Times (HH:MM, this computer's clock) when a new video starts being made.",
-        ),
-        Spec(
-            "autopilot_slots",
-            "Posting slots",
-            default="07:00,17:00",
-            help="Daily publish times (HH:MM). Finished videos fill the nearest free slot.",
-        ),
-        Spec(
-            "autopilot_platforms",
-            "Autopilot platforms",
-            default="youtube",
-            help="youtube, facebook, or both, comma-separated. Accounts must be connected.",
-        ),
-        Spec(
-            "autopilot_pool",
-            "Pool size",
-            default="4",
-            help="Most videos made but not yet scheduled; production pauses when full.",
+            "Channel name",
+            section="Subscribe popup",
+            help="Name on a subscribe button shown near the end. Leave empty for none.",
         ),
     ],
     "Reel": [
         Spec(
             "background",
             "Video background",
+            kind="background",
+            options=("smart", "blur", "cover"),
+            section="Background",
             default="smart",
-            help="smart (crops to the subject), blur, cover (cropped to fill), or #RRGGBB.",
-        ),
-        Spec(
-            "pexels_api_key",
-            "Pexels API key",
-            secret=True,
-            help="For footage search. Free at pexels.com/api",
-        ),
-        Spec(
-            "pixabay_api_key",
-            "Pixabay API key",
-            secret=True,
-            help="For footage search. Free at pixabay.com/api/docs",
-        ),
-    ],
-    "Explainer": [
-        Spec(
-            "remotion_home",
-            "Remotion folder",
-            help="Path of the Remotion engine that renders explainer projects. "
-            "Empty: REMOTION_HOME, else engines/remotion/ of this repo.",
-        ),
-    ],
-    "Anicraft": [
-        Spec(
-            "anicraft_home",
-            "Anicraft folder",
-            help="Path of the Anicraft engine for anicraft projects. "
-            "Empty: ANICRAFT_HOME, else engines/anicraft/ of this repo.",
-        ),
-        Spec(
-            "anicraft_command",
-            "Anicraft MCP command",
-            help="Command to launch the Anicraft MCP server (e.g. 'anicraft --mcp'). "
-            "Empty: ANICRAFT_COMMAND env or `anicraft` on PATH.",
+            help="smart crops to the subject; blur keeps the whole clip over a blurred copy; "
+            "cover crops to fill; or a solid color.",
         ),
     ],
 }

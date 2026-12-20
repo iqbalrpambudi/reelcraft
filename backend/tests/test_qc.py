@@ -15,7 +15,7 @@ from reelcraft.services.projects import ProjectCreate
 from reelcraft.storage import script
 from reelcraft.storage.db import session_scope
 from reelcraft.storage.files import project_dir
-from reelcraft.storage.models import Media, Project, Scene, StepRun
+from reelcraft.storage.models import Media, Scene, StepRun
 
 LONG = (
     "Batang kayu mentah diolah mesin berkecepatan tinggi menjadi ribuan bilah tipis, "
@@ -79,16 +79,6 @@ def test_timeline_gate_finds_gaps_flashes_repeats_and_bad_footage(tmp_path):
         ("low-quality", 2),
         ("missing-scene", 3),
         ("length-mismatch", None),
-        ("unlicensed", None),  # footage of unknown licence: a person decides
-    }
-    # Nobody reviews an Autopilot video, so there it stops the pipeline
-    project_dir(pid).mkdir(parents=True)
-    (project_dir(pid) / "timeline.json").write_text(json.dumps({"duration": 15, "clips": clips}))
-    with session_scope() as s:
-        s.get(Project, pid).autopilot = True
-    assert {i.check for i in timeline_gate.check(project_dir(pid)) if i.severity == "blocker"} == {
-        "missing-scene",
-        "unlicensed",
     }
 
 
@@ -98,9 +88,7 @@ def test_a_blocker_fails_the_step(sample_video, monkeypatch):
         media.add(s, pid, str(sample_video))
     # Everything the model wrote is a label: nothing is left to voice
     nothing = {"core": "c", "lines": ["[MUSIK]", "Narator:"]}
-    monkeypatch.setattr(
-        script_step, "configured_model", lambda: TestModel(custom_output_args=nothing)
-    )
+    monkeypatch.setattr(script_step, "llm_model", lambda: TestModel(custom_output_args=nothing))
     assert runner.run(pid, end="script") == "failed"
     with session_scope() as s:
         assert "QC: Naskah kosong" in s.get(StepRun, (pid, "script")).error
@@ -114,7 +102,7 @@ def test_reports_after_a_run_and_fix_from_api_and_cli(sample_video):
     client = TestClient(create_app())
     base = f"/api/v1/projects/{pid}"
     reports = client.get(f"{base}/qc").json()
-    assert set(reports) == set(qc.GATES["reel"]) and all(reports.values())
+    assert set(reports) == set(qc.GATES) and all(reports.values())
     # The 1 s sample is far from a reel's length, and the test channel has no branding
     found = {i["check"]: i["severity"] for i in reports["render"]["issues"]}
     assert found == {"length": "major", "no-watermark": "minor", "no-subscribe": "minor"}
@@ -131,10 +119,9 @@ def test_reports_after_a_run_and_fix_from_api_and_cli(sample_video):
     assert "Tidak ada yang perlu diperbaiki" in out.output and "voice  belum" not in out.output
 
 
-def test_quality_bar_hook_and_sources(tmp_path, monkeypatch):
+def test_quality_bar_hook_and_heard_defects(tmp_path, monkeypatch):
     from reelcraft.media.probe import VideoInfo
     from reelcraft.pipeline.qc import render as render_gate
-    from reelcraft.pipeline.qc import stills as stills_gate
 
     monkeypatch.setattr(render_gate, "probe", lambda path: VideoInfo(50.0, 1080, 1920, 30.0))
     (tmp_path / "voice.json").write_text(
@@ -142,18 +129,7 @@ def test_quality_bar_hook_and_sources(tmp_path, monkeypatch):
     )
     assert "late-hook" in {i.check for i in render_gate.check(tmp_path)}  # a second of nothing
 
-    sfx = [{"from": f, "file": "x.mp3", "volume": 0.5} for f in (0, 30)]  # two in one scene
-    props = {"fps": 30, "narrationIntervals": [[0, 60]], "scenes": [{"sfx": sfx}]}
-    (tmp_path / "props.json").write_text(json.dumps(props))
-    board = {"scenes": [{"narration": "Kenapa kota ini selalu macet setiap sore?"}]}
-    (tmp_path / "storyboard.json").write_text(json.dumps(board))
-    assert {i.check for i in render_gate.check(tmp_path)} == {"sfx-count"}
     heard = [("loud-sfx", "SFX di 1.0 s +3.9 dB"), ("long-pause", "jeda"), ("click", "klik")]
     monkeypatch.setattr(render_gate.listen, "check", lambda video, speech: heard)
     found = {i.check: i.severity for i in render_gate.check(tmp_path)}
     assert (found["loud-sfx"], found["long-pause"], found["click"]) == ("major", "major", "blocker")
-
-    (tmp_path / "brief.md").write_text("# Macet\n\nFakta tanpa sumber.\n")
-    assert "no-sources" in {i.check for i in stills_gate.check(tmp_path)}
-    (tmp_path / "brief.md").write_text("Sumber: https://www.openstreetmap.org/way/1\n")
-    assert "no-sources" not in {i.check for i in stills_gate.check(tmp_path)}

@@ -36,28 +36,25 @@ def test_secret_is_encrypted_at_rest_and_masked():
 
 def test_resolution_order_db_then_env_then_default(monkeypatch):
     with session_scope() as s:
-        assert settings.resolve(s, "ai_model") == ("google:gemini-flash-latest", "default")
-        monkeypatch.setenv("REELCRAFT_AI_MODEL", "openai:gpt-x")
+        assert settings.resolve(s, "llm_model") == ("claude-code:sonnet", "default")
+        monkeypatch.setenv("REELCRAFT_LLM_MODEL", "9router:x")
         get_settings.cache_clear()
-        assert settings.resolve(s, "ai_model") == ("openai:gpt-x", "env")
-        settings.put(s, "ai_model", "google:custom")
-        assert settings.resolve(s, "ai_model") == ("google:custom", "db")
-        settings.put(s, "ai_model", "  ")  # blank removes the saved value
-        assert settings.resolve(s, "ai_model")[1] == "env"
+        assert settings.resolve(s, "llm_model") == ("9router:x", "env")
+        settings.put(s, "llm_model", "antigravity:custom")
+        assert settings.resolve(s, "llm_model") == ("antigravity:custom", "db")
+        settings.put(s, "llm_model", "  ")  # blank removes the saved value
+        assert settings.resolve(s, "llm_model")[1] == "env"
         with pytest.raises(ReelcraftError, match="tidak dikenal"):
             settings.put(s, "nope", "x")
 
 
 def test_build_model_errors_are_actionable():
     with session_scope() as s:
-        with pytest.raises(ReelcraftError, match="Gemini API key belum diatur"):
-            models.build(s, "google:gemini-x")
         with pytest.raises(ReelcraftError, match="provider:model"):
             models.build(s, "gemini-x")
         with pytest.raises(ReelcraftError, match="tidak dikenal"):
-            models.build(s, "anthropic:x")
-        settings.put(s, "openai_base_url", "http://localhost:11434/v1")
-        assert models.build(s, "openai:llama3").model_name == "llama3"  # local server, no key
+            models.build(s, "google:gemini-x")  # API providers are gone
+        assert models.build(s, "9router:kimi").model_name == "kimi"  # no key needed
 
 
 def _analyzed_project(sample_video) -> str:
@@ -71,7 +68,7 @@ def _analyzed_project(sample_video) -> str:
 def test_tag_step_describes_scenes_and_rerun_only_retries_gaps(sample_video, monkeypatch):
     pid = _analyzed_project(sample_video)
     answer = {"scenes": [{"image": 1, "description": "Layar merah polos.", "tags": ["merah"]}]}
-    monkeypatch.setattr(tag, "configured_model", lambda: TestModel(custom_output_args=answer))
+    monkeypatch.setattr(tag, "vision_model", lambda: TestModel(custom_output_args=answer))
 
     # Image 2 missing from the answer: that scene fails, the step fails, image 1 is kept
     assert runner.run(pid) == "failed"
@@ -82,7 +79,7 @@ def test_tag_step_describes_scenes_and_rerun_only_retries_gaps(sample_video, mon
 
     monkeypatch.setattr(
         tag,
-        "configured_model",
+        "vision_model",
         lambda: TestModel(
             custom_output_args={"scenes": [{"image": 1, "description": "Biru.", "tags": ["biru"]}]}
         ),
@@ -108,12 +105,12 @@ def test_tag_step_retries_overload_but_not_bad_requests(sample_video, monkeypatc
 
         return FunctionModel(fn)
 
-    monkeypatch.setattr(tag, "configured_model", lambda: failing(503))
+    monkeypatch.setattr(tag, "vision_model", lambda: failing(503))
     assert runner.run(pid, start="tag") == "failed"
     assert attempts == [503, 503, 503]  # first try + 2 retries
 
     attempts.clear()
-    monkeypatch.setattr(tag, "configured_model", lambda: failing(400))
+    monkeypatch.setattr(tag, "vision_model", lambda: failing(400))
     assert runner.run(pid, start="tag") == "failed"
     assert attempts == [400]
     with session_scope() as s:
@@ -122,27 +119,32 @@ def test_tag_step_retries_overload_but_not_bad_requests(sample_video, monkeypatc
 
 def test_settings_api_and_cli(monkeypatch):
     client = TestClient(create_app())
-    out = client.patch("/api/v1/settings", json={"gemini_api_key": KEY, "ai_model": "google:x"})
+    out = client.patch("/api/v1/settings", json={"gemini_api_key": KEY, "llm_model": "9router:x"})
     assert out.status_code == 200
     by_key = {o["key"]: o for o in out.json()}
     assert by_key["gemini_api_key"]["value"] == "••••1234"
-    assert by_key["ai_model"] == {**by_key["ai_model"], "value": "google:x", "source": "db"}
+    assert by_key["llm_model"] == {**by_key["llm_model"], "value": "9router:x", "source": "db"}
+    assert "ai_model" not in by_key
     assert "text_model" not in by_key and "explainer_model" not in by_key
     assert client.patch("/api/v1/settings", json={"bogus": "1"}).status_code == 400
 
     monkeypatch.setattr(models, "build", lambda s, spec: TestModel(custom_output_text="OK"))
-    check = client.post("/api/v1/settings/check-ai").json()
-    assert check == {"model": "google:x", "ok": True, "message": "OK"}
+    check = client.post("/api/v1/settings/check-ai/llm_model").json()
+    assert (check["role"], check["model"], check["ok"]) == ("LLM", "9router:x", True)
+    vision = client.post("/api/v1/settings/check-ai/vision_model").json()
+    assert (vision["role"], vision["model"]) == ("Visual tagger", "claude-code:sonnet")
+    assert client.post("/api/v1/settings/check-ai/gemini_api_key").status_code == 400
 
     cli = CliRunner().invoke
-    assert cli(app, ["config", "set", "openai_api_key"], input="sk-rahasia-9999\n").exit_code == 0
+    set_key = cli(app, ["config", "set", "ninerouter_api_key"], input="sk-rahasia-9999\n")
+    assert set_key.exit_code == 0
     listed = cli(app, ["config", "list"]).output
     assert "••••9999" in listed and "sk-rahasia" not in listed
-    assert cli(app, ["config", "unset", "openai_api_key"]).exit_code == 0
+    assert cli(app, ["config", "unset", "ninerouter_api_key"]).exit_code == 0
     assert cli(app, ["config", "check"]).exit_code == 0
 
 
-def test_saved_text_model_becomes_the_one_ai_model(tmp_path):
+def test_saved_text_model_becomes_the_llm_and_vision_model(tmp_path):
     from alembic import command
     from sqlalchemy import create_engine, text
 
@@ -160,4 +162,22 @@ def test_saved_text_model_becomes_the_one_ai_model(tmp_path):
     command.upgrade(alembic_config(url), "head")
     with engine.begin() as c:
         rows = dict(c.execute(text("SELECT key, value FROM settings")).all())
-    assert rows == {"ai_model": "claude-code:sonnet"}
+    assert rows == {"llm_model": "claude-code:sonnet", "vision_model": "claude-code:sonnet"}
+
+
+def test_9router_models_come_from_its_gateway(monkeypatch):
+    import httpx
+
+    body = {"data": [{"id": "b", "capabilities": {"vision": True}}, {"id": "a"}]}
+
+    def up(url, **kw):
+        return httpx.Response(200, json=body, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", up)
+    assert models.router_models("http://x/v1/", None) == (["a", "b"], ["b"], "")
+
+    def down(url, **kw):
+        raise httpx.ConnectError("refused")
+
+    monkeypatch.setattr(httpx, "get", down)
+    assert models.router_models("http://x/v1", None)[2].startswith("9router tidak terjangkau")

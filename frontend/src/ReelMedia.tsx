@@ -1,63 +1,219 @@
-// Reel segments before the script: footage in (upload, URL, search) and its scenes.
-import { useState } from 'react'
+// Reel segments before the script: footage in (Media pool, URL, upload) and its scenes.
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import {
   api,
   errorMessage,
   fileUrl,
   type Media,
   type Scene,
-  type Footage,
+  type Found,
 } from './api/client'
 import { formatTime } from './labels'
-import { Empty } from './ui'
+import { VideoPlayer } from './Player'
+import { Empty, Modal } from './ui'
 
-const RIGHTS: Record<string, [string, string]> = {
-  free: ['Free license', 'badge-success'],
-  credit: ['CC BY · credited', 'badge-success'],
-  permission: ['Permission', 'badge-info'],
-  unknown: ['License unknown', 'badge-warning'],
+/**
+ * Loops one scene of a source video. A scene's `end` is the first frame of the next scene, so the
+ * last frame shown is `end - 1 frame`; the loop is checked on every presented frame (not on
+ * `timeupdate`, ~4 Hz, which lets the next scene's first frames flash). `start` is nudged half a
+ * frame in so rounding cannot land on the previous scene's last frame.
+ */
+function ScenePlayer({ src, scene, fps }: { src: string; scene: Scene; fps: number }) {
+  const video = useRef<HTMLVideoElement>(null)
+  const wantPlay = useRef(true)
+  const frame = 1 / fps
+  const first = scene.start + frame / 2
+  const last = scene.end - frame
+  const [time, setTime] = useState(scene.start)
+  const [paused, setPaused] = useState(false)
+  const seek = (t: number) => {
+    if (video.current) video.current.currentTime = Math.min(Math.max(t, first), last)
+  }
+
+  useEffect(() => {
+    const v = video.current
+    if (!v) return
+    let id = 0
+    const tick = (_: number, meta: VideoFrameCallbackMetadata) => {
+      setTime(meta.mediaTime)
+      // The last frame of the scene is on screen: stop before the next one is presented
+      if (meta.mediaTime >= last - frame / 2 && !v.paused) {
+        v.pause()
+        v.currentTime = first
+      }
+      id = v.requestVideoFrameCallback(tick)
+    }
+    id = v.requestVideoFrameCallback(tick)
+    const resume = () => wantPlay.current && v.paused && v.play()
+    v.addEventListener('seeked', resume)
+    return () => {
+      v.cancelVideoFrameCallback(id)
+      v.removeEventListener('seeked', resume)
+    }
+  }, [first, last, frame])
+
+  return (
+    <div className="space-y-2">
+      <video
+        ref={video}
+        src={src}
+        autoPlay
+        muted
+        playsInline
+        onLoadedMetadata={() => seek(first)}
+        onPlay={() => setPaused(false)}
+        onPause={() => setPaused(!wantPlay.current)}
+        className="aspect-video w-full rounded-field bg-black"
+      />
+      <input
+        type="range"
+        className="range range-primary range-xs w-full"
+        aria-label="Position within scene"
+        min={first}
+        max={last}
+        step={frame}
+        value={Math.min(Math.max(time, first), last)}
+        onChange={(e) => {
+          setTime(Number(e.target.value))
+          seek(Number(e.target.value))
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => {
+            wantPlay.current = paused
+            if (paused) video.current?.play()
+            else video.current?.pause()
+          }}
+        >
+          {paused ? 'Play' : 'Pause'}
+        </button>
+        {[-1, 1].map((d) => (
+          <button
+            key={d}
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              wantPlay.current = false
+              video.current?.pause()
+              seek(time + d * frame)
+            }}
+          >
+            {d < 0 ? '−1 frame' : '+1 frame'}
+          </button>
+        ))}
+        <select
+          className="select select-sm w-auto"
+          aria-label="Speed"
+          defaultValue="1"
+          onChange={(e) => video.current && (video.current.playbackRate = Number(e.target.value))}
+        >
+          {[0.25, 0.5, 1].map((r) => (
+            <option key={r} value={r}>
+              {r}×
+            </option>
+          ))}
+        </select>
+        <span className="ml-auto tabular-nums text-base-content/70">
+          frame {Math.round((time - scene.start) * fps) + 1} /{' '}
+          {Math.round((scene.end - scene.start) * fps)} · source {scene.start.toFixed(2)}–
+          {scene.end.toFixed(2)}
+        </span>
+      </div>
+    </div>
+  )
 }
 
 export function SceneGrid({
   projectId,
   scenes,
+  media,
   described = false,
 }: {
   projectId: string
   scenes: Scene[]
+  media: Media[]
   described?: boolean
 }) {
+  const [open, setOpen] = useState<number | null>(null)
   if (scenes.length === 0) return <Empty>Scenes appear once analysis is done.</Empty>
+  const current = open === null ? null : scenes[open]
+  const source = current && media.find((m) => m.id === current.media_id)
+  const file = source?.file
   return (
-    <ul
-      className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4"
-      aria-label={`${scenes.length} scenes`}
-    >
-      {scenes.map((sc) => (
-        <li key={sc.id} className="grid content-start gap-1 text-sm">
-          {sc.thumbnail && (
+    <>
+      <ul
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4"
+        aria-label={`${scenes.length} scenes`}
+      >
+        {scenes.map((sc, i) => {
+          const img = sc.thumbnail && (
             <img
               src={fileUrl(projectId, sc.thumbnail)}
               alt=""
               loading="lazy"
               className="aspect-video w-full rounded-field bg-base-300 object-cover"
             />
-          )}
-          <span className="text-xs text-base-content/60">
-            {formatTime(sc.start)}–{formatTime(sc.end)}
-          </span>
-          {described &&
-            (sc.description ? (
-              <>
-                <span>{sc.description}</span>
-                <span className="text-xs text-base-content/60">{sc.tags?.join(', ')}</span>
-              </>
-            ) : (
-              <span className="text-error">{sc.tag_error ?? 'Not described yet'}</span>
-            ))}
-        </li>
-      ))}
-    </ul>
+          )
+          return (
+            <li key={sc.id} className="grid content-start gap-1 text-sm">
+              {media.find((m) => m.id === sc.media_id)?.file ? (
+                <button
+                  type="button"
+                  onClick={() => setOpen(i)}
+                  aria-label={`Play scene ${formatTime(sc.start)}–${formatTime(sc.end)}`}
+                >
+                  {img}
+                </button>
+              ) : (
+                img
+              )}
+              <span className="text-xs text-base-content/60">
+                {formatTime(sc.start)}–{formatTime(sc.end)}
+              </span>
+              {described &&
+                (sc.description ? (
+                  <>
+                    <span>{sc.description}</span>
+                    <span className="text-xs text-base-content/60">{sc.tags?.join(', ')}</span>
+                  </>
+                ) : (
+                  <span className="text-error">{sc.tag_error ?? 'Not described yet'}</span>
+                ))}
+            </li>
+          )
+        })}
+      </ul>
+      <Modal
+        wide
+        open={open !== null}
+        onClose={() => setOpen(null)}
+        title={open === null ? '' : `Scene ${open + 1} of ${scenes.length}`}
+      >
+        {current && file && (
+          <>
+            <ScenePlayer key={current.id} src={fileUrl(projectId, file)} scene={current} fps={source?.fps ?? 25} />
+            {current.description && <p className="mt-2 text-sm">{current.description}</p>}
+            <div className="modal-action">
+              <button type="button" className="btn" disabled={open === 0} onClick={() => setOpen(open! - 1)}>
+                ← Previous
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={open === scenes.length - 1}
+                onClick={() => setOpen(open! + 1)}
+              >
+                Next →
+              </button>
+            </div>
+          </>
+        )}
+      </Modal>
+    </>
   )
 }
 
@@ -115,16 +271,6 @@ export function MediaPanel({
     finish(error)
   }
 
-  const permit = async (m: Media, granted: boolean) => {
-    const author = granted ? prompt('Owner to credit (channel or name)', m.author ?? '') : null
-    if (granted && author === null) return
-    const { error } = await api.PUT('/api/v1/projects/{project_id}/media/{media_id}/permission', {
-      params: { path: { ...path, media_id: m.id } },
-      body: { granted, author },
-    })
-    finish(error)
-  }
-
   return (
     <section aria-labelledby="media-title" className="space-y-3">
       <h3 id="media-title" className="font-semibold">
@@ -175,32 +321,19 @@ export function MediaPanel({
                   {` · ${m.scene_count} scenes`}
                   {m.error ? ` · ${m.error}` : ''}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-                  <span className={`badge badge-sm ${RIGHTS[m.rights]?.[1] ?? 'badge-ghost'}`}>
-                    {RIGHTS[m.rights]?.[0] ?? m.rights}
-                  </span>
-                  {m.author && <span className="text-base-content/60">{m.author}</span>}
-                  {(m.rights === 'unknown' || m.rights === 'permission') && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-xs"
-                      onClick={() => permit(m, m.rights === 'unknown')}
-                      disabled={disabled}
-                    >
-                      {m.rights === 'unknown' ? 'I have permission' : 'Remove permission'}
-                    </button>
-                  )}
-                </div>
+                {m.author && (
+                  <div className="mt-1 text-xs text-base-content/60">{m.author}</div>
+                )}
                 {m.file && (
                   <details className="mt-1">
                     <summary className="cursor-pointer text-sm link link-hover">Play</summary>
-                    <video
-                      controls
-                      preload="none"
-                      className="mt-2 max-h-[50vh] max-w-full rounded-box bg-black"
-                      src={fileUrl(projectId, m.file)}
-                      aria-label={`Media ${m.source}`}
-                    />
+                    <div className="mt-2">
+                      <VideoPlayer
+                        src={fileUrl(projectId, m.file)}
+                        label={`Media ${m.source}`}
+                        preload="none"
+                      />
+                    </div>
                   </details>
                 )}
               </div>
@@ -220,250 +353,110 @@ export function MediaPanel({
   )
 }
 
-const SOURCES = ['youtube', 'pexels', 'pixabay', 'archive'] as const
-const SOURCE_LABEL: Record<string, string> = {
-  youtube: 'YouTube',
-  pexels: 'Pexels',
-  pixabay: 'Pixabay',
-  archive: 'Archive.org',
-}
-
-export function DiscoverPanel({
+/** Candidates marked in the Media pool, minus what the project already holds: pick the clips
+ * this video is made from. They are added as media; the Ingest step downloads them. */
+export function PoolPanel({
   projectId,
+  media,
   disabled,
   onImported,
 }: {
   projectId: string
+  media: Media[]
   disabled: boolean
   onImported: () => void
 }) {
-  const [query, setQuery] = useState('')
-  const [sources, setSources] = useState<string[]>([...SOURCES])
-  const [minDuration, setMinDuration] = useState('')
-  const [maxDuration, setMaxDuration] = useState('')
-  const [freeOnly, setFreeOnly] = useState(false)
-  const [hideImported, setHideImported] = useState(true)
-  const [verticalOnly, setVerticalOnly] = useState(false)
-  const [results, setResults] = useState<Footage[]>()
-  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [pool, setPool] = useState<Found[]>()
   const [picked, setPicked] = useState<string[]>([])
-  const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState('')
-  const path = { project_id: projectId }
+  const [message, setMessage] = useState('')
 
-  const search = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    setStatus('')
-    const { data, error } = await api.GET('/api/v1/projects/{project_id}/discover', {
-      params: {
-        path,
-        query: {
-          q: query,
-          sources,
-          min_duration: minDuration ? Number(minDuration) : null,
-          max_duration: maxDuration ? Number(maxDuration) : null,
-          free_only: freeOnly,
-          hide_imported: hideImported,
-          vertical_only: verticalOnly,
-        },
-      },
-    })
-    setBusy(false)
-    setResults(data?.results)
-    setErrors(data?.errors ?? {})
-    setPicked([])
-    if (error) setStatus(errorMessage(error))
-  }
+  useEffect(() => {
+    api
+      .GET('/api/v1/finder/footage', { params: { query: { status: 'candidate' } } })
+      .then(({ data }) => setPool(data))
+  }, [])
 
-  const importPicked = async () => {
-    setBusy(true)
-    const { error } = await api.POST('/api/v1/projects/{project_id}/media/batch', {
-      params: { path },
-      body: { sources: picked },
+  const held = new Set(media.map((m) => m.source))
+  const free = pool?.filter((r) => !held.has(r.url))
+  const toggle = (id: string) =>
+    setPicked((was) => (was.includes(id) ? was.filter((x) => x !== id) : [...was, id]))
+
+  const add = async () => {
+    const { error } = await api.POST('/api/v1/finder/send', {
+      body: { project_id: projectId, ids: picked },
     })
-    setBusy(false)
-    if (error) return setStatus(errorMessage(error))
-    setResults(results?.map((r) => (picked.includes(r.url) ? { ...r, imported: true } : r)))
-    setStatus(`${picked.length} clips added. Run to download them.`)
+    if (error) return setMessage(errorMessage(error))
     setPicked([])
+    setMessage('')
     onImported()
   }
 
-  const toggle = <T,>(list: T[], item: T) =>
-    list.includes(item) ? list.filter((x) => x !== item) : [...list, item]
-
   return (
-    <section aria-labelledby="discover-title" className="space-y-3 border-t border-base-300 pt-6">
-      <h3 id="discover-title" className="font-semibold">
-        Find footage
-      </h3>
-      <form onSubmit={search} className="space-y-3 rounded-box bg-base-200 p-4">
-        <label htmlFor="discover-q" className="sr-only">
-          Keywords
-        </label>
-        <div className="join w-full">
-          <input
-            id="discover-q"
-            className="input join-item w-full"
-            placeholder="Keywords, e.g. keris forging"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            required
-          />
-          <button
-            type="submit"
-            className="btn btn-primary join-item"
-            disabled={busy || sources.length === 0}
-          >
-            {busy ? 'Searching...' : 'Search'}
-          </button>
-        </div>
-        <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
-          <legend className="sr-only">Sources</legend>
-          {SOURCES.map((src) => (
-            <label key={src} className="label cursor-pointer text-sm text-base-content">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-sm"
-                checked={sources.includes(src)}
-                onChange={() => setSources(toggle(sources, src))}
-              />
-              {SOURCE_LABEL[src]}
-            </label>
-          ))}
-        </fieldset>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-          <label className="flex items-center gap-2">
-            Duration
-            <input
-              type="number"
-              min={0}
-              className="input input-sm w-20"
-              placeholder="min"
-              aria-label="Minimum duration (seconds)"
-              value={minDuration}
-              onChange={(e) => setMinDuration(e.target.value)}
-            />
-            –
-            <input
-              type="number"
-              min={0}
-              className="input input-sm w-20"
-              placeholder="max"
-              aria-label="Maximum duration (seconds)"
-              value={maxDuration}
-              onChange={(e) => setMaxDuration(e.target.value)}
-            />
-            sec
-          </label>
-          <label className="label cursor-pointer whitespace-normal text-base-content">
-            <input
-              type="checkbox"
-              className="toggle toggle-sm"
-              checked={freeOnly}
-              onChange={() => setFreeOnly(!freeOnly)}
-            />
-            Free licenses only (editable & monetizable)
-          </label>
-          <label className="label cursor-pointer whitespace-normal text-base-content">
-            <input
-              type="checkbox"
-              className="toggle toggle-sm"
-              checked={hideImported}
-              onChange={() => setHideImported(!hideImported)}
-            />
-            Hide already imported
-          </label>
-          <label className="label cursor-pointer whitespace-normal text-base-content">
-            <input
-              type="checkbox"
-              className="toggle toggle-sm"
-              checked={verticalOnly}
-              onChange={() => setVerticalOnly(!verticalOnly)}
-            />
-            Vertical only (no crop needed)
-          </label>
-        </div>
-      </form>
-      {Object.entries(errors).map(([src, message]) => (
-        <p key={src} role="alert" className="alert alert-warning alert-soft text-sm">
-          {SOURCE_LABEL[src] ?? src}: {message}
-        </p>
-      ))}
-      {status && (
-        <p role="status" className="text-sm">
-          {status}
+    <section aria-labelledby="pool-title" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="pool-title" className="font-semibold">
+          From the Media pool
+        </h3>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={add}
+          disabled={disabled || picked.length === 0}
+        >
+          Add {picked.length || ''} to footage
+        </button>
+      </div>
+      {message && (
+        <p role="alert" className="alert alert-error alert-soft text-sm">
+          {message}
         </p>
       )}
-      {results && results.length === 0 && <Empty>No results.</Empty>}
-      {results && results.length > 0 && (
-        <>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm text-base-content/60">{results.length} results</span>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={importPicked}
-              disabled={disabled || busy || picked.length === 0}
-            >
-              Import {picked.length || ''} clips
-            </button>
-          </div>
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
-            {results.map((f) => (
-              <li
-                key={f.url}
-                className={`card border bg-base-100 ${
-                  picked.includes(f.url) ? 'border-primary ring-1 ring-primary' : 'border-base-300'
-                }`}
-              >
-                <label className="cursor-pointer">
-                  {f.thumbnail && (
-                    <img
-                      src={f.thumbnail}
-                      alt=""
-                      loading="lazy"
-                      className="aspect-video w-full rounded-t-box object-cover"
-                    />
-                  )}
-                  <div className="flex items-start gap-2 p-3 pb-0">
-                    <input
-                      type="checkbox"
-                      className="checkbox checkbox-sm checkbox-primary mt-0.5"
-                      checked={picked.includes(f.url)}
-                      disabled={f.imported}
-                      onChange={() => setPicked(toggle(picked, f.url))}
-                    />
-                    <strong className="line-clamp-2 text-sm">{f.title}</strong>
-                  </div>
-                </label>
-                <div className="grid gap-1 p-3 text-xs">
-                  <span className="text-base-content/60">
-                    {SOURCE_LABEL[f.source]}
-                    {f.duration ? ` · ${formatTime(f.duration)}` : ''}
-                    {f.author ? ` · ${f.author}` : ''}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className={`badge badge-sm ${f.free ? 'badge-success' : 'badge-ghost'}`}>
-                      {f.free ? 'Free license' : f.license}
-                    </span>
-                    {f.vertical && <span className="badge badge-sm badge-primary">Vertical</span>}
-                    {f.imported && <span className="badge badge-sm badge-info">imported</span>}
-                    <a
-                      className="link link-hover ml-auto"
-                      href={f.page}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      View source
-                    </a>
-                  </div>
+      {!free ? (
+        <span className="loading loading-spinner" aria-label="Loading" />
+      ) : free.length === 0 ? (
+        <Empty>
+          {pool?.length
+            ? 'Every candidate is already in this project.'
+            : 'The pool has no candidates yet.'}{' '}
+          <Link to="/pool" className="link">
+            Open the Media pool
+          </Link>
+        </Empty>
+      ) : (
+        <ul className="list rounded-box border border-base-300">
+          {free.map((r) => (
+            <li key={r.id} className="list-row items-center">
+              <input
+                type="checkbox"
+                className="checkbox"
+                checked={picked.includes(r.id)}
+                onChange={() => toggle(r.id)}
+                aria-label={`Select ${r.title ?? r.url}`}
+              />
+              {r.thumbnail ? (
+                <img
+                  src={r.thumbnail.replace(/^http:/, 'https:')}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  loading="lazy"
+                  className="size-16 rounded-box bg-base-300 object-cover"
+                />
+              ) : (
+                <div className="size-16 rounded-box bg-base-300" />
+              )}
+              <div className="list-col-grow min-w-0">
+                <a href={r.url} target="_blank" rel="noreferrer" className="link link-hover">
+                  {r.title ?? r.url}
+                </a>
+                <div className="text-xs text-base-content/60">
+                  {r.platform}
+                  {r.duration ? ` · ${formatTime(r.duration)}` : ''}
+                  {r.uploader ? ` · ${r.uploader}` : ''}
                 </div>
-              </li>
-            ))}
-          </ul>
-        </>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

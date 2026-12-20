@@ -1,6 +1,6 @@
 import shutil
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import select
@@ -9,20 +9,16 @@ from sqlalchemy.orm import Session
 from reelcraft.ai.scripting import TEMPLATES
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import runner
-from reelcraft.pipeline.themes import DEFAULT_THEME, THEMES, Dimension, Engine
+from reelcraft.services import review
 from reelcraft.storage import music
 from reelcraft.storage.files import project_dir
-from reelcraft.storage.models import Project
+from reelcraft.storage.models import Media, Project, Scene, StepRun
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
-Kind = Literal["reel", "explainer"]
-
-
 class ProjectCreate(BaseModel):
     name: Name
-    kind: Kind = "reel"
 
 
 class ProjectUpdate(BaseModel):
@@ -40,13 +36,21 @@ class ProjectOut(BaseModel):
 
     id: str
     name: str
-    kind: str
     topic: str | None
     template: str
     instructions: str | None
     music: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class ProjectSummary(ProjectOut):
+    """A project in the list, with where its pipeline stands."""
+
+    step: str | None  # running or failed step, else the next to run; None when all are done
+    status: str  # that step's status; "done" when step is None
+    thumbnail: str | None  # first scene's, relative to the project dir
+    approved: bool  # the owner approved the current render
 
 
 def _get(session: Session, project_id: str) -> Project:
@@ -57,17 +61,48 @@ def _get(session: Session, project_id: str) -> Project:
 
 
 def create(session: Session, data: ProjectCreate) -> ProjectOut:
-    project = Project(name=data.name, kind=data.kind)
-    if data.kind == "explainer":
-        project.template = DEFAULT_THEME
+    project = Project(name=data.name)
     session.add(project)
     session.flush()  # fills id and timestamps
     return ProjectOut.model_validate(project)
 
 
-def list_all(session: Session) -> list[ProjectOut]:
-    rows = session.scalars(select(Project).order_by(Project.created_at.desc()))
-    return [ProjectOut.model_validate(p) for p in rows]
+def _where(runs: dict[str, StepRun]) -> tuple[str | None, str]:
+    ordered = [(s, runs[s].status if s in runs else "pending") for s in runner.STEPS]
+    for wanted in (runner.BUSY, ("failed",)):
+        hit = next(((s, st) for s, st in ordered if st in wanted), None)
+        if hit:
+            return hit
+    return next(((s, st) for s, st in ordered if st != "done"), (None, "done"))
+
+
+def list_all(session: Session) -> list[ProjectSummary]:
+    # Two queries for the whole list, and no writes: ensure_runs would insert rows on a GET
+    runs: dict[str, dict[str, StepRun]] = {}
+    for run in session.scalars(select(StepRun)):
+        runs.setdefault(run.project_id, {})[run.step] = run
+    thumbs: dict[str, str | None] = {}
+    first_scenes = (
+        select(Media.project_id, Scene.thumbnail)
+        .join(Scene, Scene.media_id == Media.id)
+        .where(Scene.thumbnail.is_not(None))
+        .order_by(Media.created_at, Scene.position)
+    )
+    for project_id, thumb in session.execute(first_scenes):
+        thumbs.setdefault(project_id, thumb)
+    out = []
+    for p in session.scalars(select(Project).order_by(Project.created_at.desc())):
+        step, status = _where(runs.get(p.id, {}))
+        out.append(
+            ProjectSummary(
+                **ProjectOut.model_validate(p).model_dump(),
+                step=step,
+                status=status,
+                thumbnail=thumbs.get(p.id),
+                approved=review.approved(session, p),
+            )
+        )
+    return out
 
 
 def get(session: Session, project_id: str) -> ProjectOut:
@@ -80,10 +115,8 @@ def update(session: Session, project_id: str, data: ProjectUpdate) -> ProjectOut
     for required in ("name", "template"):
         if fields.get(required, "") is None:
             del fields[required]
-    storyboard = project.kind == "explainer"
-    choices = THEMES if storyboard else TEMPLATES
-    if "template" in fields and fields["template"] not in choices:
-        raise ReelcraftError(f"Template tidak dikenal. Pilihan: {', '.join(choices)}")
+    if "template" in fields and fields["template"] not in TEMPLATES:
+        raise ReelcraftError(f"Template tidak dikenal. Pilihan: {', '.join(TEMPLATES)}")
     for key in ("topic", "instructions", "music"):
         if key in fields:
             fields[key] = (fields[key] or "").strip() or None
@@ -94,7 +127,7 @@ def update(session: Session, project_id: str, data: ProjectUpdate) -> ProjectOut
     changed = {k for k, v in fields.items() if getattr(project, k) != v}
     if changed & {"topic", "template", "instructions"}:
         # the old script no longer fits
-        runner.invalidate(session, project_id, "storyboard" if storyboard else "script")
+        runner.invalidate(session, project_id, "script")
     elif "music" in changed:
         runner.invalidate(session, project_id, "render")
     for field, value in fields.items():
@@ -124,21 +157,6 @@ def resolve_id(session: Session, prefix: str) -> str:
 def templates() -> dict[str, str]:
     """Narration presets: key to description (empty for the free-form one)."""
     return TEMPLATES
-
-
-class ThemeOut(BaseModel):
-    key: str
-    label: str
-    dimension: Dimension
-    engine: Engine
-
-
-def themes() -> list[ThemeOut]:
-    """Explainer themes in menu order; the theme decides the engine."""
-    return [
-        ThemeOut(key=k, label=t.label, dimension=t.dimension, engine=t.engine)
-        for k, t in THEMES.items()
-    ]
 
 
 def music_moods() -> list[str]:

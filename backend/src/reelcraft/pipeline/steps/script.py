@@ -5,7 +5,7 @@ import structlog
 from sqlalchemy import select
 
 from reelcraft.ai import scripting
-from reelcraft.ai.models import configured_model, retrying
+from reelcraft.ai.models import llm_model, retrying
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.media.download import about, is_url
 from reelcraft.pipeline.context import StepContext
@@ -16,7 +16,9 @@ from reelcraft.storage.models import Media, Project, Scene
 log = structlog.get_logger(__name__)
 
 SECONDS = 50  # narration length aimed for: inside the reel standard (qc.render.REEL_SECONDS)
-SEC_PER_LINE = 4.5  # one picked shot per spoken line
+SEC_PER_SHOT = 4.5  # footage the story needs, as the edit cuts it
+SHOTS = round(SECONDS / SEC_PER_SHOT)
+SEC_PER_LINE = 7.5  # a sentence runs on over a few cuts; its picked shot opens it
 LINES = round(SECONDS / SEC_PER_LINE)
 LONG_ENOUGH = 2.5  # a shot that can carry one line without a second cut
 
@@ -44,15 +46,15 @@ def run(ctx: StepContext) -> None:
         )
     ctx.progress(5, "Membaca judul video sumber")
     source = _source(sources)
-    model = configured_model()
+    model = llm_model()
     hook = None
-    if len(scenes) > LINES:
+    if len(scenes) > SHOTS:
         ctx.progress(15, "Memilih satu topik dari footage")
         listing = [(start, desc) for _, start, _, desc in scenes]
-        story = retrying(lambda: asyncio.run(scripting.story(model, listing, LINES, source, topic)))
+        story = retrying(lambda: asyncio.run(scripting.story(model, listing, SHOTS, source, topic)))
         a, b = sorted((max(story.start, 0), min(story.end, len(scenes) - 1)))
         # Too few usable shots for the line count: widen evenly rather than trust the model
-        while sum(d >= LONG_ENOUGH for _, _, d, _ in scenes[a : b + 1]) < LINES and (
+        while sum(d >= LONG_ENOUGH for _, _, d, _ in scenes[a : b + 1]) < SHOTS and (
             a > 0 or b < len(scenes) - 1
         ):
             a, b = max(0, a - 1), min(len(scenes) - 1, b + 1)
@@ -99,7 +101,7 @@ def pick(
     rest = [sc for sc in long if sc is not first]
     m = min(n - 1, len(rest))
     slices = [rest[k * len(rest) // m : (k + 1) * len(rest) // m] for k in range(m)]
-    return [first, *(max(part, key=lambda sc: min(sc[2], SEC_PER_LINE)) for part in slices)]
+    return [first, *(max(part, key=lambda sc: min(sc[2], SEC_PER_SHOT)) for part in slices)]
 
 
 def _source(sources: list[str]) -> str:

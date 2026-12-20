@@ -1,6 +1,5 @@
-"""What waits for the owner's decision (PRODUCT.md, Tinjau): explainer stills to approve,
-Autopilot videos to approve for a posting slot, and failed runs. Approving a render is what
-lets Autopilot post it; rejecting one sends the note back to the step that made its content."""
+"""What waits for the owner's decision (PRODUCT.md, Tinjau): rendered videos to approve for
+download, and failed runs. Rejecting one sends the note back to the script."""
 
 from datetime import datetime
 from typing import Literal
@@ -11,26 +10,28 @@ from sqlalchemy.orm import Session
 
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.pipeline import qc, runner
-from reelcraft.services import explainer, publishing
+from reelcraft.pipeline.steps.render import OUTPUT
 from reelcraft.services.qc import IssueOut
 from reelcraft.storage.db import session_scope, utcnow
-from reelcraft.storage.files import project_dir
-from reelcraft.storage.models import Niche, Post, Project, StepRun
+from reelcraft.storage.files import project_dir, project_file
+from reelcraft.storage.models import Project, StepRun
 
-Reason = Literal["stills", "post", "failed"]
+Reason = Literal["post", "failed"]
 
 
 class ReviewItem(BaseModel):
     project_id: str
     name: str
-    kind: str
-    autopilot: bool
-    niche: str | None
-    reason: Reason  # stills to approve, a video to approve for a slot, or a failed run
+    reason: Reason  # a video to approve, or a failed run
     step: str  # where to look
     detail: str | None  # the failed step's error
     issues: list[IssueOut]  # QC findings a person should judge, for a video
     since: datetime | None
+
+
+def rendered(session: Session, project_id: str) -> bool:
+    run = session.get(StepRun, (project_id, "render"))
+    return bool(run and run.status == "done" and project_file(project_id, OUTPUT))
 
 
 def approved(session: Session, project: Project) -> bool:
@@ -42,7 +43,7 @@ def approved(session: Session, project: Project) -> bool:
 
 def _issues(project: Project) -> list[IssueOut]:
     folder = project_dir(project.id)
-    reports = [qc.load(folder, step) for step in qc.GATES[project.kind]]
+    reports = [qc.load(folder, step) for step in qc.GATES]
     return [
         IssueOut.model_validate(i, from_attributes=True)
         for r in reports
@@ -53,13 +54,9 @@ def _issues(project: Project) -> list[IssueOut]:
 
 
 def _item(session: Session, project: Project, run: StepRun, reason: Reason) -> ReviewItem:
-    niche = session.get(Niche, project.niche_id) if project.niche_id else None
     return ReviewItem(
         project_id=project.id,
         name=project.name,
-        kind=project.kind,
-        autopilot=project.autopilot,
-        niche=niche.theme if niche else None,
         reason=reason,
         step=run.step,
         detail=run.error if reason == "failed" else None,
@@ -79,17 +76,7 @@ def pending(session: Session) -> list[ReviewItem]:
         status = {r.step: r for r in runs}
         if failed:
             items.append(_item(session, project, failed, "failed"))
-        elif project.kind == "explainer" and not project.autopilot:
-            stills, voice = status["stills"], status["voice"]
-            if stills.status == "done" and voice.status == "pending":
-                items.append(_item(session, project, stills, "stills"))
-        if (
-            not failed
-            and project.autopilot
-            and publishing.rendered(session, project.id)
-            and not approved(session, project)
-            and not session.scalar(select(Post.id).where(Post.project_id == project.id).limit(1))
-        ):
+        if not failed and rendered(session, project.id) and not approved(session, project):
             items.append(_item(session, project, status["render"], "post"))
     return sorted(items, key=lambda i: i.since or utcnow())
 
@@ -102,18 +89,17 @@ def _project(session: Session, project_id: str) -> Project:
 
 
 def approve(session: Session, project_id: str) -> None:
-    """The current render may go out: Autopilot gives it the next free slot."""
+    """The current render is good: it leaves the review list, ready to download."""
     project = _project(session, project_id)
     runner.ensure_idle(session, project_id)
-    if not publishing.rendered(session, project_id):
+    if not rendered(session, project_id):
         raise ReelcraftError("Render video dulu sebelum disetujui")
     project.approved_at = utcnow()
     session.flush()
 
 
 def reject(project_id: str, note: str) -> None:
-    """Make the video again with the note: an explainer's agent revises its storyboard, a
-    reel's script gets the note as an instruction. The run goes on as far as it may."""
+    """Make the video again: the note becomes an instruction for its script."""
     note = note.strip()
     if not note:
         raise ReelcraftError("Tulis apa yang perlu diperbaiki")
@@ -121,10 +107,6 @@ def reject(project_id: str, note: str) -> None:
         project = _project(s, project_id)
         runner.ensure_idle(s, project_id)
         project.approved_at = None
-        kind = project.kind
-        if kind == "reel":  # the note stays in the brief, so later reruns keep it too
-            project.instructions = "\n".join(filter(None, [project.instructions, note]))
-    if kind == "explainer":
-        explainer.revise(project_id, note)
-    else:
-        runner.claim(project_id, "script", None, queue=True)
+        # the note stays in the brief, so later reruns keep it too
+        project.instructions = "\n".join(filter(None, [project.instructions, note]))
+    runner.claim(project_id, "script", None, queue=True)

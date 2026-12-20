@@ -36,7 +36,7 @@ def queue(session: Session) -> list[ActiveStep]:
         .join(Project, Project.id == StepRun.project_id)
         .where(StepRun.status.in_(runner.BUSY))
     ).all()
-    order = list(dict.fromkeys([*runner.STEPS, *runner.EXPLAINER_STEPS]))
+    order = list(runner.STEPS)
 
     def key(row: tuple[StepRun, str]) -> tuple[bool, float, int]:
         run = row[0]

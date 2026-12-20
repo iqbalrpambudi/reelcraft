@@ -9,12 +9,12 @@ from reelcraft.storage.db import session_scope
 
 app = typer.Typer(help="Tinjau: yang menunggu keputusan Anda.")
 console = Console()
-REASON = {"stills": "stills menunggu approve", "post": "siap tayang", "failed": "gagal"}
+REASON = {"post": "siap tayang", "failed": "gagal"}
 
 
 @app.callback(invoke_without_command=True)
 def list_(ctx: typer.Context) -> None:
-    """Daftar stills yang perlu di-approve, video Autopilot siap tayang, dan run yang gagal."""
+    """Daftar video siap disetujui dan run yang gagal."""
     if ctx.invoked_subcommand:
         return
     with session_scope() as s:
@@ -30,7 +30,7 @@ def list_(ctx: typer.Context) -> None:
 
 @app.command("approve")
 def approve(project: ProjectId) -> None:
-    """Setujui render untuk tayang; Autopilot memberinya slot kosong berikutnya."""
+    """Setujui render; video siap diunduh."""
     with user_errors(), session_scope() as s:
         review.approve(s, projects.resolve_id(s, project))
     console.print("Disetujui.")
@@ -41,7 +41,7 @@ def reject(
     project: ProjectId,
     note: Annotated[str, typer.Argument(help="Apa yang perlu diperbaiki.")],
 ) -> None:
-    """Buat ulang video dengan catatan (storyboard explainer, atau naskah reel)."""
+    """Buat ulang video dengan catatan untuk naskahnya."""
     with user_errors():
         with session_scope() as s:
             pid = projects.resolve_id(s, project)

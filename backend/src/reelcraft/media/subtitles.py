@@ -7,8 +7,9 @@ from reelcraft.core.errors import ReelcraftError
 
 WIDTH, HEIGHT = 1080, 1920
 FONT_SIZE = 64
-# Above the caption and buttons the Shorts / Reels UI draws over the bottom quarter
-MARGIN_BOTTOM = 480
+# Where the bottom of the text sits, in percent from the top of the frame: above the caption
+# and buttons the Shorts / Reels UI draws over the bottom quarter
+POSITION = 75
 
 
 def _rgb(hex_color: str) -> tuple[int, int, int]:
@@ -18,26 +19,37 @@ def _rgb(hex_color: str) -> tuple[int, int, int]:
 
 
 def karaoke(
-    segments: list[dict], font: str, highlight: str, dest: Path, group_size: int = 1
+    segments: list[dict],
+    font: str,
+    highlight: str,
+    dest: Path,
+    group_size: int = 1,
+    *,
+    size: int = FONT_SIZE,
+    position: int = POSITION,
+    outline: int = 3,
+    opacity: int = 100,
+    text_color: str = "#FFFFFF",
 ) -> None:
     """Words `group_size` at a time, uppercase; in a group of several, the spoken one is coloured.
     One word stays white, like popular Shorts."""
     if not 1 <= group_size <= 3:
         raise ReelcraftError(f"Jumlah kata subtitle harus 1 sampai 3, bukan {group_size}")
     r, g, b = _rgb(highlight)
+    alpha = round(255 * (100 - opacity) / 100)  # ASS alpha: 0 opaque, 255 invisible
     color = f"&H{b:02X}{g:02X}{r:02X}&"
     subs = SSAFile()
     subs.info.update({"PlayResX": str(WIDTH), "PlayResY": str(HEIGHT)})
     subs.styles["Default"] = SSAStyle(
         fontname=font,
-        fontsize=FONT_SIZE,
+        fontsize=size,
         bold=True,
-        primarycolor=Color(255, 255, 255),
-        outlinecolor=Color(0, 0, 0),
-        outline=3,
+        primarycolor=Color(*_rgb(text_color), alpha),
+        outlinecolor=Color(0, 0, 0, alpha),
+        outline=outline,
         shadow=0,
         alignment=Alignment.BOTTOM_CENTER,
-        marginv=MARGIN_BOTTOM,
+        marginv=round(HEIGHT * (100 - position) / 100),
     )
     for seg in segments:
         # Braces would open an override block; drop them from spoken text

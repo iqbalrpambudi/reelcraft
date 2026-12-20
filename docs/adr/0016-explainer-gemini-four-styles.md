@@ -1,6 +1,6 @@
 # 0016. Explainer: hanya Gemini, empat gaya, storyboard lebih cepat
 
-Tanggal: 2026-11-25. Status: diterima; daftar gaya diganti tema di ADR 0019. Melanjutkan ADR 0011 (suara explainer Gemini).
+Tanggal: 2026-11-25. Status: digantikan ADR 0020; daftar gaya diganti tema di ADR 0019. Melanjutkan ADR 0011 (suara explainer Gemini).
 
 ## Konteks
 

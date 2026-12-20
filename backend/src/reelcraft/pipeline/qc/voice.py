@@ -3,8 +3,10 @@
 import json
 from pathlib import Path
 
+from reelcraft.ai.tts import RATE
+from reelcraft.media.audio import anomalies
 from reelcraft.pipeline.qc import Issue
-from reelcraft.pipeline.steps.voice import TIMINGS
+from reelcraft.pipeline.steps.voice import AUDIO, TIMINGS, read_pcm
 
 
 def check(project_dir: Path) -> list[Issue]:
@@ -17,6 +19,19 @@ def check(project_dir: Path) -> list[Issue]:
     if duration > 90:
         issues.append(
             Issue("too-long", "major", f"Suara {duration:.0f} detik; Reels Facebook maksimal 90.")
+        )
+    audio = project_dir / AUDIO
+    for start, end in anomalies(read_pcm(audio), RATE) if audio.is_file() else []:
+        # The segment being spoken there; None when it is after the last word
+        seg = next((i for i, g in enumerate(timings["segments"]) if start < g["end"]), None)
+        where = f"segmen {seg + 1}" if seg is not None else "setelah kata terakhir"
+        issues.append(
+            Issue(
+                "clipping",
+                "blocker",
+                f"Bunyi keras tidak wajar di {start:.2f}-{end:.2f} d ({where}); ulangi step voice.",
+                segment=seg,
+            )
         )
     for i, seg in enumerate(timings["segments"]):
         if seg["end"] <= seg["start"] or not seg.get("words"):

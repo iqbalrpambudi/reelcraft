@@ -1,6 +1,6 @@
 # 0012. Satu model AI untuk reel dan explainer
 
-Tanggal: 2026-11-22. Status: diterima. Menggantikan sebagian ADR 0008 (poin 3, model storyboard)
+Tanggal: 2026-11-22. Status: digantikan ADR 0023. Menggantikan sebagian ADR 0008 (poin 3, model storyboard)
 dan ADR 0010 (poin 1, satu model per tugas).
 
 ## Konteks

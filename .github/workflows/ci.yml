@@ -28,8 +28,8 @@ jobs:
       - name: Install ffmpeg
         run: command -v ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - run: uv sync --locked
-      - run: uv run ruff check . ../engines/anicraft
-      - run: uv run ruff format --check . ../engines/anicraft
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
       - run: uv run basedpyright
       - run: uv run lint-imports
       - name: Migrations match models

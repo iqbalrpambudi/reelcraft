@@ -9,7 +9,7 @@ from rich.table import Table
 from reelcraft.cli.common import ProjectId, user_errors
 from reelcraft.core.errors import ReelcraftError
 from reelcraft.services import projects
-from reelcraft.services.projects import Kind, ProjectCreate, ProjectOut, ProjectUpdate
+from reelcraft.services.projects import ProjectCreate, ProjectOut, ProjectUpdate
 from reelcraft.storage.db import session_scope
 
 app = typer.Typer(help="Kelola project.", no_args_is_help=True)
@@ -37,11 +37,10 @@ def _validated[T](model: type[T], **data: object) -> T:
 @app.command("new")
 def new(
     name: Annotated[str, typer.Argument(help="Nama project.")],
-    kind: Annotated[Kind, typer.Option(help="reel atau explainer.")] = "reel",
 ) -> None:
     """Buat project baru."""
     with user_errors(), session_scope() as s:
-        _show(projects.create(s, _validated(ProjectCreate, name=name, kind=kind)))
+        _show(projects.create(s, _validated(ProjectCreate, name=name)))
 
 
 @app.command("list")

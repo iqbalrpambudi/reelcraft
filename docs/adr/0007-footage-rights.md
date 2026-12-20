@@ -1,6 +1,6 @@
 # 0007. Hak pakai footage: lisensi bebas, CC BY, atau izin
 
-Tanggal: 2026-11-21. Status: diterima.
+Tanggal: 2026-11-21. Status: digantikan ADR 0020 (hak footage diurus pemilik di luar aplikasi).
 
 ## Konteks
 

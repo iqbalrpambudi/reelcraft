@@ -3,11 +3,10 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
+import httpx
 from pydantic_ai.exceptions import ModelConnectionError, ModelHTTPError, UnexpectedModelBehavior
 from pydantic_ai.models import Model
-from pydantic_ai.models.google import GoogleModel
 from pydantic_ai.models.openai import OpenAIChatModel
-from pydantic_ai.providers.google import GoogleProvider
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
 from sqlalchemy.orm import Session
@@ -19,7 +18,7 @@ from reelcraft.storage.db import session_scope
 
 # Seconds before each retry of a 5xx; "overloaded" came in bursts of tens of seconds when tested
 RETRY_WAITS = (5, 15, 45)
-# Per request; without it an overloaded Gemini kept the connection open for many minutes
+# Per request; without it an overloaded provider kept the connection open for many minutes
 TIMEOUT = 120
 
 # pydantic-ai prints an observability banner on first run; it would land in CLI output
@@ -44,30 +43,50 @@ def build(session: Session, spec: str) -> Model:
         raise ReelcraftError(f"Model '{spec}' harus berformat provider:model")
     if provider in cli.PROVIDERS:  # the user's Claude Code / Antigravity subscription
         return cli.model(provider, name)
-    if provider == "google":
-        key = settings.get(session, "gemini_api_key")
-        if not key:
-            raise ReelcraftError("Gemini API key belum diatur. Isi di Settings.")
-        return GoogleModel(name, provider=GoogleProvider(api_key=key), settings=_LIMITS)
-    if provider == "openai":
-        base_url = settings.get(session, "openai_base_url")
-        key = settings.get(session, "openai_api_key")
-        if not key and not base_url:
-            raise ReelcraftError("OpenAI API key belum diatur. Isi di Settings.")
-        # Local servers (Ollama, LM Studio) ignore the key but the client requires one
+    if provider == "9router":  # local gateway; any model it serves, subscriptions included
+        key = settings.get(session, "ninerouter_api_key")
+        base_url = settings.get(session, "ninerouter_base_url")
         return OpenAIChatModel(
             name, provider=OpenAIProvider(base_url=base_url, api_key=key or "-"), settings=_LIMITS
         )
-    choices = ", ".join(["google", "openai", *cli.PROVIDERS])
+    choices = ", ".join(["9router", *cli.PROVIDERS])
     raise ReelcraftError(f"Provider '{provider}' tidak dikenal. Pilihan: {choices}")
 
 
-def configured_model() -> Model:
-    """The one model of Settings, for every task (PRODUCT.md: one configuration)."""
+def _configured(key: str) -> Model:
     with session_scope() as s:
-        spec = settings.get(s, "ai_model")
-        assert spec is not None  # it has a default
+        spec = settings.get(s, key)
+        assert spec is not None  # both have a default
         return build(s, spec)
+
+
+def llm_model() -> Model:
+    """Text model of Settings: story, script, direction."""
+    return _configured("llm_model")
+
+
+def vision_model() -> Model:
+    """Image model of Settings (the visual tagger): scene descriptions and crops."""
+    return _configured("vision_model")
+
+
+def router_models(base_url: str, key: str | None) -> tuple[list[str], list[str], str]:
+    """(all models, those with vision, why none) served by the 9router gateway."""
+    try:
+        res = httpx.get(
+            f"{base_url.rstrip('/')}/models",
+            headers={"Authorization": f"Bearer {key}"} if key else {},
+            timeout=3,
+        )
+        res.raise_for_status()
+        data = res.json()["data"]
+        return (
+            sorted(m["id"] for m in data),
+            sorted(m["id"] for m in data if (m.get("capabilities") or {}).get("vision")),
+            "",
+        )
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
+        return [], [], f"9router tidak terjangkau di {base_url} ({type(e).__name__})"
 
 
 def error_kind(status: int) -> type[ReelcraftError]:

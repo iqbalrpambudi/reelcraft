@@ -47,6 +47,7 @@ class ProviderInfo(BaseModel):
     label: str
     available: bool
     models: list[str]
+    vision_models: list[str] = []  # the ones that can look at images
     message: str = ""  # why it is unavailable
 
 
@@ -175,6 +176,7 @@ def detect() -> list[ProviderInfo]:
                 label=LABELS[provider],
                 available=bool(models),
                 models=models,
+                vision_models=models,  # both CLIs open image files
                 message=message,
             )
         )

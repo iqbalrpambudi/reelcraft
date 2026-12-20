@@ -68,7 +68,7 @@ def test_url_media_goes_through_downloader(sample_video, monkeypatch):
     def fake_download(url, stem, on_progress):
         on_progress(50)
         stem.parent.mkdir(parents=True, exist_ok=True)
-        site = {"license": "Creative Commons Attribution license (reuse allowed)", "channel": "C"}
+        site = {"channel": "C"}
         return shutil.copy(sample_video, stem.with_suffix(".mp4")), site
 
     monkeypatch.setattr(ingest, "download", fake_download)
@@ -77,7 +77,7 @@ def test_url_media_goes_through_downloader(sample_video, monkeypatch):
     assert _statuses(pid)["analyze"] == "pending"
     with session_scope() as s:
         m = s.scalars(select(Media).where(Media.project_id == pid)).one()
-        assert (m.rights, m.author) == ("credit", "C")  # the site's licence, kept for credits
+        assert m.author == "C"  # the uploader, kept for credits
 
 
 def test_cancel_request_stops_at_next_progress(sample_video, monkeypatch):

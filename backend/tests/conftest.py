@@ -82,8 +82,8 @@ def offline_vision(monkeypatch) -> None:
     from reelcraft.media import framing
     from reelcraft.pipeline.steps import render, tag
 
-    monkeypatch.setattr(tag, "configured_model", lambda: FunctionModel(_describe_every_image))
-    monkeypatch.setattr(render, "configured_model", lambda: FunctionModel(_frame_every_image))
+    monkeypatch.setattr(tag, "vision_model", lambda: FunctionModel(_describe_every_image))
+    monkeypatch.setattr(render, "vision_model", lambda: FunctionModel(_frame_every_image))
     monkeypatch.setattr(framing, "_face_model", lambda: None)
 
 
@@ -95,9 +95,7 @@ def offline_script_and_voice(monkeypatch) -> None:
     """Script, TTS and Whisper offline: 1 s of silence, heard as the script's words."""
     from reelcraft.pipeline.steps import script, voice
 
-    monkeypatch.setattr(
-        script, "configured_model", lambda: TestModel(custom_output_args=FAKE_SCRIPT)
-    )
+    monkeypatch.setattr(script, "llm_model", lambda: TestModel(custom_output_args=FAKE_SCRIPT))
     monkeypatch.setattr(voice, "synthesize", lambda text: _wav(b"\0\0" * 24_000))
     # Silence fails the listening check; its own tests call it directly
     from reelcraft.pipeline.qc import render as render_gate
@@ -105,7 +103,7 @@ def offline_script_and_voice(monkeypatch) -> None:
     monkeypatch.setattr(
         render_gate,
         "listen",
-        SimpleNamespace(check=lambda video, speech: [], loud_sfx=lambda voice, sfx: []),
+        SimpleNamespace(check=lambda video, speech: []),
     )
 
     def heard(audio, model, report) -> list[Word]:

@@ -12,7 +12,7 @@ from reelcraft.api.deps import get_session
 from reelcraft.pipeline import runner
 from reelcraft.services import discovery, media, pipeline, qc, scripts, timeline
 from reelcraft.services.discovery import DiscoverOut
-from reelcraft.services.media import MediaOut, PermissionIn, SceneOut
+from reelcraft.services.media import MediaOut, SceneOut
 from reelcraft.services.pipeline import StepRunOut
 from reelcraft.services.qc import ReportOut
 from reelcraft.services.scripts import ScriptText
@@ -75,7 +75,7 @@ def discover_footage(
     hide_imported: bool = False,
     vertical_only: bool = False,
 ) -> DiscoverOut:
-    """Search footage on YouTube, Pexels, Pixabay and Archive.org."""
+    """Search footage on YouTube."""
     return discovery.search(
         db,
         project_id,
@@ -93,12 +93,6 @@ def discover_footage(
 @router.post("/media/upload", status_code=201)
 def upload_media(project_id: str, file: UploadFile, db: Db) -> MediaOut:
     return media.upload(db, project_id, file.filename or "upload.mp4", file.file)
-
-
-@router.put("/media/{media_id}/permission")
-def set_media_permission(project_id: str, media_id: str, data: PermissionIn, db: Db) -> MediaOut:
-    """Mark footage as used with its owner's permission (or the user's own), or undo that."""
-    return media.set_permission(db, project_id, media_id, data)
 
 
 @router.delete("/media/{media_id}", status_code=204)

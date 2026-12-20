@@ -30,8 +30,8 @@ def check(project_dir: Path) -> list[Issue]:
 
 
 def narration(segments: list[str], fixable: bool) -> list[Issue]:
-    """The checks on spoken lines, for a reel's script or an explainer's scenes; `fixable` says
-    whether `fix` can repair them (only the script is ours to rewrite)."""
+    """The checks on spoken lines, for a reel's script;
+    `fixable` says whether `fix` can repair them."""
     issues = []
     for i, text in enumerate(segments):
         words = _count(text)

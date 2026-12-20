@@ -1,8 +1,8 @@
 # Panduan Reelcraft
 
-Reelcraft membuat video pendek vertikal (YouTube Shorts, Facebook Reels) dari footage: cari atau tambah video sumber, AI menulis naskah dan membacakannya, scene dicocokkan dengan narasi, lalu video dirender lengkap dengan subtitle karaoke dan musik. Hasilnya bisa langsung diposting, atau biarkan Autopilot membuat dan menjadwalkan video sendiri.
+Reelcraft membuat video pendek vertikal dari footage: cari atau tambah video sumber, AI menulis naskah dan membacakannya, scene dicocokkan dengan narasi, lalu video dirender lengkap dengan subtitle karaoke dan musik. Hasilnya diunduh dan diposting di luar Reelcraft,
 
-Semua berjalan di komputer Anda. Yang keluar ke internet hanya panggilan ke AI (Gemini atau OpenAI-compatible), pencarian footage, dan upload ke platform.
+Semua berjalan di komputer Anda. Yang keluar ke internet hanya panggilan ke AI (Gemini atau OpenAI-compatible), dan pencarian footage.
 
 ## 1. Pasang
 
@@ -40,20 +40,19 @@ Buka **Settings** di dashboard (atau `reelcraft config set <nama>`):
 | Setting | Untuk | Dapatkan di |
 |---|---|---|
 | Gemini API key | naskah, deskripsi scene, suara (TTS) | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
-| Pexels / Pixabay API key | cari footage berlisensi bebas (opsional) | pexels.com/api, pixabay.com/api/docs |
 
 Klik **Uji koneksi AI** untuk memastikan key dan model bekerja. API key disimpan terenkripsi di database lokal. Model bisa diganti: `provider:model` dengan provider `google`, `openai` untuk layanan OpenAI-compatible (OpenRouter, Ollama, LM Studio lewat *base URL*), atau `claude-code` / `antigravity` untuk CLI yang sudah login di komputer ini.
 
-Satu setting **AI model** dipakai untuk semua tugas: naskah, ide, deskripsi scene, crop, dan storyboard explainer. Storyboard hanya bisa ditulis oleh `claude-code:*` atau `antigravity:*` (agent yang menulis file). Bila model sering lambat atau tidak menjawab, ganti ke `google:gemini-flash-lite-latest`. Setiap panggilan AI dibatasi 120 detik lalu dicoba ulang beberapa kali.
+Satu setting **AI model** dipakai untuk semua tugas: naskah, ide, deskripsi scene, crop. Bila model sering lambat atau tidak menjawab, ganti ke `google:gemini-flash-lite-latest`. Setiap panggilan AI dibatasi 120 detik lalu dicoba ulang beberapa kali.
 
 ## 4. Membuat video
 
-Ada dua jenis project, dipilih saat membuat project: **Reel** dipotong dari footage, **Explainer** dianimasikan oleh engine `engines/remotion/`. Langkah di bawah untuk reel; explainer ada di bagian berikutnya.
+Setiap project adalah reel yang dipotong dari footage (ADR 0020).
 
-1. **Buat project** di halaman depan.
-2. **Ambil media**: tempel URL video (YouTube, dll.), path file, atau unggah. Atau pakai **Cari footage**: satu pencarian ke YouTube, Pexels, Pixabay, dan Archive.org, dengan filter durasi dan *lisensi bebas* (public domain, CC BY, CC BY-SA: boleh diedit dan dimonetisasi). Centang beberapa hasil lalu **Impor**.
+1. **New project** di halaman **Studio** (nama, topik opsional).
+2. **Footage**: di fase Footage, centang klip dari **Media pool** (kandidat hasil kurasi Anda) lalu **Add to footage**; yang sudah ada di project tidak muncul lagi. Video lain bisa ditempel sebagai URL, path file, atau diunggah.
 3. **Naskah**: isi *topik*, pilih *template* gaya pembuka (auto, kenapa, proses, fakta, bebas), tambahkan instruksi bila perlu, dan pilih musik latar.
-4. Klik **Jalankan**. Pipeline berjalan berurutan dan progresnya tampil live:
+4. Halaman project dibagi lima fase: **Footage → Analysis → Script → Voice & clips → Result**. Tiap fase punya satu baris petunjuk dan satu tombol utama di bar bawah (mis. *Download footage*, *Write script*, *Make preview*, *Render final video*). Tombol itu menjalankan semua step yang belum selesai sampai akhir fase yang dibuka, dan nonaktif selama ada perubahan naskah/urutan klip yang belum disimpan. Pipeline berjalan berurutan dan progresnya tampil live:
 
 | Step | Isi |
 |---|---|
@@ -66,16 +65,9 @@ Ada dua jenis project, dipilih saat membuat project: **Reel** dipotong dari foot
 | Pratinjau | render cepat setengah ukuran |
 | Render | 1080×1920, subtitle karaoke, musik yang mengecil saat narasi |
 
-Klik kartu step untuk melihat dan mengubah hasilnya: edit naskah, putar suara per kalimat, ubah urutan klip, putar pratinjau. **Jalankan ulang dari sini** mengulang step itu dan semua sesudahnya. **Pratinjau** menjalankan sampai pratinjau saja, untuk mengecek potongan sebelum render penuh.
+Klik nama fase di stepper untuk melihat dan mengubah hasilnya: edit naskah, putar suara per kalimat, ubah urutan klip, putar pratinjau. Menu **⋯** berisi *Redo* fase ini (mengulang fase itu dan semua sesudahnya), *Redo everything*, dan *Delete project*.
 
 Musik latar: taruh file audio di `~/.reelcraft/music/<mood>/`, misalnya `~/.reelcraft/music/santai/lagu.mp3`. Setiap folder menjadi satu pilihan mood. Tampilan subtitle, background (smart: crop otomatis ke subjek, blur, cover, atau warna); crop smart per klip bisa dikoreksi di segmen Susun klip (Focus dan Crop), watermark, dan model whisper diatur di Settings.
-
-### Explainer
-
-1. **Buat project** dengan jenis *Explainer (animated)*.
-2. **Storyboard**: isi topik, pilih gaya (globe, geo-map, papercut, dll.), tambahkan instruksi bila perlu, lalu **Save & write storyboard**. AI model (harus `claude-code:*` atau `antigravity:*`) meriset fakta, menulis naskah dan storyboard, lalu membuat stills.
-3. **Stills & approval**: periksa narasi per scene dan key frame. Minta perubahan lewat **Revise**, atau klik **Approve & render**.
-4. Setelah disetujui, suara (Gemini, satu take) dibuat lalu video dirender dan dicek QC dengar: jeda panjang, SFX lebih keras dari narator, klik, dan loudness. **Run** melanjutkan dari step yang belum selesai, tetapi tidak pernah melewati stills yang belum disetujui. Storyboard yang ditulis ulang perlu disetujui lagi.
 
 ### QC (kontrol kualitas)
 
@@ -86,46 +78,17 @@ Setelah Naskah, Suara, Susun klip, dan Render, hasilnya dicek otomatis. Catatan 
 
 Naskah dari AI otomatis dirapikan: label seperti `Narator:` atau `[MUSIK]` dihapus, kalimat yang terlalu panjang dipecah, yang terlalu pendek digabung. Untuk naskah yang Anda tulis sendiri, klik **Perbaiki otomatis** (atau `reelcraft qc <project> --fix`).
 
-## 5. Posting
+## Media pool
 
-Hubungkan akun di **Settings → Akun posting**. Keduanya butuh aplikasi developer milik Anda sendiri (gratis). *Redirect URI* yang harus didaftarkan ditampilkan di halaman itu; harus sama persis dengan alamat yang Anda pakai membuka dashboard (`127.0.0.1` dan `localhost` dianggap berbeda).
+Halaman **Media pool** mengumpulkan footage dari Bilibili (kata kunci) dan TikTok (akun). Tambahkan sumber, klik **Search more**, centang video yang cocok lalu tandai **Candidate** atau **Reject**. Video yang sudah ditandai tidak muncul lagi, dan tiap pencarian berikutnya melanjutkan ke hasil yang lebih dalam. Kandidat itulah yang dipilih fase **Footage** di tiap project; langkah Ingest yang mengunduhnya. Video yang ditemukan di tempat lain bisa ditempel di **Add by URL**.
 
-**YouTube**
-1. [console.cloud.google.com](https://console.cloud.google.com): buat project, aktifkan **YouTube Data API v3**.
-2. *OAuth consent screen*: tipe External, tambahkan email Anda sebagai *test user*.
-3. *Credentials → Create OAuth client ID*: tipe **Web application**, isi *Authorized redirect URI*.
-4. Salin client ID dan secret ke Settings, lalu klik **Hubungkan** di YouTube.
+## 5. Hasil video
 
-Selama aplikasi berstatus *Testing*, Google mencabut izin setelah 7 hari: hubungkan ulang, atau ubah status ke *In production*. Video yang diunggah lewat project API yang belum lolos audit YouTube dikunci *private* oleh YouTube; ajukan audit di Google bila ingin video publik.
+Fase **Result** menampilkan pratinjau dan video final, tombol **Download video**, serta Approve/kirim balik bila video belum disetujui. Posting dilakukan di luar Reelcraft (ADR 0020).
 
-**Facebook Page**
-1. [developers.facebook.com](https://developers.facebook.com): buat app tipe Business, tambahkan produk **Facebook Login**.
-2. Di *Valid OAuth Redirect URIs*, isi redirect URI dari Settings.
-3. Salin App ID dan App secret ke Settings, klik **Hubungkan**, dan pilih **satu** Page tujuan saat login.
+## 6. Review
 
-Lalu buka step **Render**, isi judul dan deskripsi, pilih platform, dan **Unggah sekarang** atau isi waktu tayang lalu **Jadwalkan**. Video diunggah segera; bila dijadwalkan, platform yang menayangkannya pada waktu itu, jadi komputer tidak perlu menyala tepat pada jam tayang. Semua posting terlihat di halaman **Jobs**. Yang gagal bisa diulang.
-
-## 6. Autopilot
-
-Autopilot membuat video sendiri dan mengisi jadwal posting.
-
-**Niche** diatur di halaman **Channel**: setiap niche punya tema (AI memilih ide di dalamnya) dan format, yaitu reel atau explainer dengan gayanya. Autopilot bergiliran dari atas ke bawah, satu video per giliran, dan ide baru tidak mengulang video terakhir di niche yang sama. Dari CLI: `reelcraft niche list | add | rm`.
-
-Jadwal diatur di **Settings → Channel**:
-
-| Setting | Contoh | Arti |
-|---|---|---|
-| Autopilot | `on` | nyalakan |
-| Jam produksi | `12:00,18:00` | tiap jam ini satu video baru mulai dibuat |
-| Slot posting | `07:00,17:00` | jam tayang harian |
-| Platform | `youtube,facebook` | akun harus sudah terhubung |
-| Ukuran pool | `4` | produksi berhenti bila 4 video yang dibuat belum terjadwal (termasuk yang menunggu Review) |
-
-Pada jam produksi, AI mengusulkan ide untuk niche berikutnya (judul, topik, kata kunci). Untuk reel, footage berlisensi dicari; explainer digambar oleh engine. Lalu pipeline penuh berjalan. Video yang selesai menunggu di halaman **Review**: tonton, lalu **Approve for a slot** (video mengisi slot kosong terdekat di setiap platform) atau tulis catatan dan **Make again with this note**. Catatan untuk reel masuk ke instruksi naskah; untuk explainer menjadi revisi storyboard. Review juga memuat stills explainer yang menunggu approve dan project yang gagal. Dari CLI: `reelcraft review`, `reelcraft review approve <project>`, `reelcraft review reject <project> "<catatan>"`.
-
-Status, pool, niche berikutnya, dan slot kosong tampil di halaman **Channel**; **Buat video sekarang** membuat satu tanpa menunggu jam produksi. Autopilot hanya berjalan selama `reelcraft serve` atau service menyala.
-
-Tanpa key Pexels/Pixabay, footage Autopilot banyak berasal dari YouTube milik orang lain dan bisa membawa watermark atau klaim hak cipta. Isi key Pexels/Pixabay, dan tonton video di Review sebelum menyetujuinya.
+Tab **Ready for review** di Studio memuat video yang sudah dirender tapi belum disetujui; project yang gagal ada di tab **Needs action**. Tonton, lalu **Approve** (siap diunduh) atau tulis catatan dan **Make again with this note**. Catatan masuk ke instruksi naskah. Dari CLI: `reelcraft review`, `reelcraft review approve <project>`, `reelcraft review reject <project> "<catatan>"`.
 
 ## 7. CLI
 
@@ -141,9 +104,6 @@ reelcraft run 6c75                     # lanjut dari step yang belum selesai
 reelcraft run 6c75 --from voice        # ulang dari step tertentu
 reelcraft script 6c75                  # edit naskah di $EDITOR
 reelcraft qc 6c75 --fix
-reelcraft publish 6c75 --to youtube --to facebook --at "2026-12-01 07:00"
-reelcraft posts
-reelcraft autopilot [--now]
 reelcraft jobs                         # antrean dan riwayat run
 reelcraft logs -f --level warning      # log server dan CLI
 reelcraft config list | set | unset | check

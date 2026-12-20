@@ -15,4 +15,5 @@ def test_cli_version():
 def test_api_health_and_version():
     client = TestClient(create_app())
     assert client.get("/api/v1/health").json() == {"status": "ok"}
-    assert client.get("/api/v1/version").json() == {"version": __version__}
+    body = client.get("/api/v1/version").json()
+    assert body["version"] == __version__

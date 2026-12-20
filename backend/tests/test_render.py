@@ -143,3 +143,72 @@ def test_finish_brings_quiet_narration_to_minus_14_lufs(tmp_path):
     ).stderr
     lufs = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", report)[-1])
     assert lufs == pytest.approx(-14, abs=1.5)
+
+
+def test_karaoke_style_reaches_the_ass_file(tmp_path):
+    subtitles.karaoke(
+        [{"words": WORDS}], "Arial", "#FFE600", tmp_path / "s.ass",
+        size=90, outline=7, opacity=50, text_color="#00FF00",
+    )  # fmt: skip
+    style = pysubs2.load(str(tmp_path / "s.ass")).styles["Default"]
+    assert (style.fontsize, style.outline) == (90, 7)
+    assert (style.primarycolor.g, style.primarycolor.a) == (255, 128)  # 50% opaque
+
+
+def test_style_preview_uses_unsaved_values_and_rejects_bad_ones():
+    from fastapi.testclient import TestClient
+
+    from reelcraft.api.app import create_app
+
+    client = TestClient(create_app())
+    ok = client.post(
+        "/api/v1/settings/style-preview", json={"watermark": "@mark", "subtitle_size": "90"}
+    )
+    assert ok.status_code == 200 and ok.content.startswith(b"\x89PNG")
+    bad = client.post("/api/v1/settings/style-preview", json={"watermark_opacity": "150"})
+    assert bad.status_code == 400 and "watermark_opacity" in bad.json()["detail"]
+    bad = client.post("/api/v1/settings/style-preview", json={"watermark_font": "A'b"})
+    assert bad.status_code == 400
+
+
+def test_bundled_fonts_are_drawn(tmp_path):
+    def png(font: str) -> bytes:
+        work = tmp_path / font.replace(" ", "")
+        work.mkdir()
+        subtitles.karaoke(render.SAMPLE, font, "#FFE600", work / "subs.ass")
+        render.still(work, work / "o.png", "@mark", render.Mark(font))
+        return (work / "o.png").read_bytes()
+
+    assert len({png(f) for f in ("Arial", "Plus Jakarta Sans", "Montserrat", "Oswald")}) == 4
+
+
+def test_font_suggestions_include_every_bundled_font():
+    from reelcraft.media import fonts
+
+    assert set(fonts.BUNDLED) <= set(settings.FONTS)
+
+
+def test_subtitle_position_sets_the_bottom_margin(tmp_path):
+    subtitles.karaoke([], "Arial", "#FFE600", tmp_path / "s.ass", position=50)
+    assert pysubs2.load(str(tmp_path / "s.ass")).styles["Default"].marginv == 960
+
+
+def test_fixed_watermark_stays_put_and_unknown_spot_is_rejected(tmp_path):
+    from reelcraft.pipeline.steps.render import look, mark_of
+
+    seconds = render.WATERMARK_HOP * 2
+    lavfi = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i"]
+    subprocess.run(
+        [*lavfi, f"color=c=gray:s=540x960:d={seconds}", str(tmp_path / "video.mp4")], check=True
+    )
+    subprocess.run([*lavfi, f"sine=d={seconds}", str(tmp_path / "voice.wav")], check=True)
+    subtitles.karaoke([], "Arial", "#FFE600", tmp_path / "subs.ass")
+    mark = render.Mark(position="top-right")
+    render.finish(
+        tmp_path, tmp_path / "voice.wav", None, "@mark", seconds, tmp_path / "o.mp4", mark=mark
+    )
+    top_right = "120:50:420:0"
+    for t in (1, render.WATERMARK_HOP + 1):  # a hopping mark would have left by the second
+        assert len(set(_pixels(tmp_path / "o.mp4", t, top_right))) > 3
+    with session_scope() as s, pytest.raises(ReelcraftError, match="Posisi watermark"):
+        mark_of(look(s, {"watermark_position": "bottom"}))

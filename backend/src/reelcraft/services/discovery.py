@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 
 from reelcraft.core.errors import NotFound, ReelcraftError
 from reelcraft.media import discover
-from reelcraft.storage import settings
 from reelcraft.storage.models import Media, Project
 
 
@@ -49,12 +48,11 @@ def search(
     if not query:
         raise ReelcraftError("Kata kunci pencarian kosong")
     sources = sources or list(discover.SOURCES)
-    keys = {s: settings.get(session, f"{s}_api_key") for s in ("pexels", "pixabay")}
     imported = set(session.scalars(select(Media.source).where(Media.project_id == project_id)))
 
     def one(source: str) -> list[discover.Footage] | str:
         try:
-            return discover.search(source, query, limit, keys.get(source), free_only, vertical_only)
+            return discover.search(source, query, limit, free_only)
         except ReelcraftError as e:
             return str(e)
 
